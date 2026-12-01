@@ -2,7 +2,12 @@
 
 ## Unreleased
 
+- Nothing yet.
+
+## 0.1.0-alpha.3
+
 - Desktop: post from the home screen.
+- Android app (Compose) with sign-in, home, like and boost, and posting. The APK is signed with the debug key for now, so Android will warn about it.
 
 ## 0.1.0-alpha.2
 
