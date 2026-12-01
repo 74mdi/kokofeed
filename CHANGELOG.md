@@ -9,7 +9,7 @@
 - Web: search for people and posts, a profile view with follow, mute and block, and drafts that survive closing the composer.
 - Core: search, profiles and relationship changes for both networks, also available to the Android and iOS bindings.
 - iOS CI builds the simulator app for arm64 only, and the app now compiles on CI.
-- Web design pass: underline tabs, larger action targets, pressed states for like and boost, skip link, reduced-motion and forced-colors support.
+- Web design pass: a welcome line on sign-in, rails in the thread view, notification markers, underline tabs, larger action targets, pressed states for like and boost, skip link, reduced-motion and forced-colors support.
 
 Verified live with a real Bluesky account through the Rust core (scripted run, not the UI): sign-in, home timeline, older page, token refresh, like and unlike, search, profile lookup and notifications. Posting, follow, mute and block, Mastodon, and every client UI are still never run signed in. Search and profile screens are not in the Android and iOS apps yet.
 
