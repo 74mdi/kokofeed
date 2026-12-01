@@ -1,72 +1,14 @@
-use std::collections::VecDeque;
-use std::sync::Mutex;
-use std::time::Duration;
-
+use super::testing::{status, ScriptedTransport, Step};
 use super::*;
 
-/// A transport that plays back scripted answers and records what was asked and how long it waited.
-struct Fake {
-    script: Mutex<VecDeque<Result<Response, NetError>>>,
-    sent: Mutex<Vec<Request>>,
-    slept: Mutex<Vec<Duration>>,
-    now: i64,
+fn resp(code: u16, headers: &[(&str, &str)]) -> Result<Response, NetError> {
+    status(code, headers, "")
 }
-
-impl Fake {
-    fn new(script: Vec<Result<Response, NetError>>) -> Fake {
-        Fake {
-            script: Mutex::new(script.into()),
-            sent: Mutex::default(),
-            slept: Mutex::default(),
-            now: 1_000_000,
-        }
-    }
-    fn slept_ms(&self) -> Vec<u128> {
-        self.slept
-            .lock()
-            .unwrap()
-            .iter()
-            .map(Duration::as_millis)
-            .collect()
-    }
-}
-
-impl Transport for Fake {
-    fn send<'a>(&'a self, req: &'a Request) -> BoxFuture<'a, Result<Response, NetError>> {
-        self.sent.lock().unwrap().push(req.clone());
-        let next = self
-            .script
-            .lock()
-            .unwrap()
-            .pop_front()
-            .unwrap_or(Err(NetError::Unreachable("script ran out".into())));
-        Box::pin(async move { next })
-    }
-    fn sleep(&self, d: Duration) -> BoxFuture<'_, ()> {
-        self.slept.lock().unwrap().push(d);
-        Box::pin(async {})
-    }
-    fn now_ms(&self) -> i64 {
-        self.now
-    }
-    fn random(&self) -> f64 {
-        1.0
-    }
-}
-
-fn resp(status: u16, headers: &[(&str, &str)]) -> Result<Response, NetError> {
-    Ok(Response {
-        status,
-        headers: headers
-            .iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect(),
-        body: Vec::new(),
-    })
-}
-
-fn client(script: Vec<Result<Response, NetError>>) -> Client<Fake> {
-    Client::new(Fake::new(script), "kokofeed-test/0 (+https://example.test)")
+fn client(script: Vec<Result<Response, NetError>>) -> Client<ScriptedTransport> {
+    Client::new(
+        ScriptedTransport::new(script.into_iter().map(Step::any).collect()),
+        "kokofeed-test/0 (+https://example.test)",
+    )
 }
 
 #[tokio::test]
@@ -75,7 +17,7 @@ async fn adds_user_agent_once() {
     c.execute(Request::get("https://a.example/x"))
         .await
         .unwrap();
-    let headers = c.transport().sent.lock().unwrap()[0].headers.clone();
+    let headers = c.transport().requests()[0].headers.clone();
     assert_eq!(
         headers,
         [(
@@ -87,7 +29,7 @@ async fn adds_user_agent_once() {
     c.execute(Request::get("https://a.example/x").header("user-agent", "mine"))
         .await
         .unwrap();
-    assert_eq!(c.transport().sent.lock().unwrap()[0].headers.len(), 1);
+    assert_eq!(c.transport().requests()[0].headers.len(), 1);
 }
 
 #[tokio::test]
@@ -100,7 +42,7 @@ async fn client_errors_are_returned_not_retried() {
             .status,
         404
     );
-    assert_eq!(c.transport().sent.lock().unwrap().len(), 1);
+    assert_eq!(c.transport().requests().len(), 1);
 }
 
 #[tokio::test]
@@ -126,10 +68,7 @@ async fn gives_up_after_the_attempt_limit_and_returns_the_last_answer() {
             .status,
         500
     );
-    assert_eq!(
-        c.transport().sent.lock().unwrap().len() as u32,
-        MAX_ATTEMPTS
-    );
+    assert_eq!(c.transport().requests().len() as u32, MAX_ATTEMPTS);
 }
 
 #[tokio::test]
@@ -142,7 +81,7 @@ async fn posts_are_not_repeated_after_a_server_error_unless_marked_safe() {
             .status,
         500
     );
-    assert_eq!(c.transport().sent.lock().unwrap().len(), 1);
+    assert_eq!(c.transport().requests().len(), 1);
     let c = client(vec![resp(500, &[]), resp(200, &[])]);
     assert_eq!(
         c.execute(Request::post("https://a.example/", vec![1]).retry_safe())
@@ -259,5 +198,5 @@ async fn bad_urls_never_reach_the_transport() {
         c.execute(Request::get("nonsense")).await,
         Err(NetError::InvalidUrl)
     );
-    assert!(c.transport().sent.lock().unwrap().is_empty());
+    assert!(c.transport().requests().is_empty());
 }

@@ -18,6 +18,8 @@ tokio = { version = "1", features = ["net", "time"], optional = true }
 
 [features]
 native = ["dep:reqwest", "dep:tokio"]
+# A scripted transport for tests in other crates.
+test-util = []
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros", "time"] }

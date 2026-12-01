@@ -15,6 +15,8 @@ mod client;
 mod error;
 #[cfg(feature = "native")]
 mod native;
+#[cfg(any(test, feature = "test-util"))]
+pub mod testing;
 mod types;
 mod url_check;
 
