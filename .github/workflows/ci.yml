@@ -51,6 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/check-metadata.py
+      - run: python3 scripts/prose-check.py
   secrets:
     runs-on: ubuntu-latest
     steps:
