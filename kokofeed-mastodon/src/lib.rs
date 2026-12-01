@@ -13,10 +13,16 @@
 
 mod error;
 mod instance;
+mod oauth;
 
 pub use error::MastodonError;
 pub use instance::{
     fetch_instance, parse_instance, parse_version, InstanceInfo, MediaLimits, Software, Version,
+};
+
+pub use oauth::{
+    authorize_url, exchange_code, parse_callback, register_app, revoke, state_from_random,
+    AppCredentials, Pkce, Token, SCOPES,
 };
 
 #[cfg(test)]

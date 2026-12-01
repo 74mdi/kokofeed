@@ -20,7 +20,7 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 ## Phase 2 (in progress): networking and Mastodon
 
 - [x] `kokofeed-http`: transport trait, retrying client, rate-limit handling, public-address checks. 15 tests against a scripted fake transport (**tested**). The reqwest transport (rustls, DNS filter, size and redirect limits) has 2 unit tests plus 1 live test against bsky.social and a rebinding name, run by hand (**tested**, live test not in CI). Android certificate-verifier setup is **untested**.
-- [ ] `kokofeed-mastodon` (in progress): instance detection (v2 with v1 fallback, software and capability flags, PKCE confirmation) done, 10 tests against recorded mastodon.social and GoToSocial fixtures (**tested**). OAuth, REST, sanitizer, streaming and push are **not written yet**.
+- [ ] `kokofeed-mastodon` (in progress): instance detection (v2 with v1 fallback, software and capability flags, PKCE confirmation) done, 10 tests against recorded mastodon.social and GoToSocial fixtures (**tested**). OAuth (app registration, PKCE S256, state check, token, revoke) done, 8 more tests (18 total, **tested** against scripted responses, not yet against a live server). REST, sanitizer, streaming and push are **not written yet**.
 
 ## Not started
 

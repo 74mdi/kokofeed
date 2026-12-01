@@ -9,6 +9,10 @@ pub enum MastodonError {
     NotMastodon,
     #[error("the server said no ({status}): {message}")]
     Http { status: u16, message: String },
+    #[error("the sign-in answer did not match this request, so it was ignored")]
+    StateMismatch,
+    #[error("sign-in was declined: {0}")]
+    Denied(String),
     #[error("the server sent something this app could not read: {0}")]
     BadResponse(String),
 }

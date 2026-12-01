@@ -226,3 +226,183 @@ async fn reports_errors_in_plain_terms() {
         Err(MastodonError::NotMastodon)
     );
 }
+
+mod oauth_tests {
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64::Engine;
+    use url::Url;
+
+    use super::*;
+
+    const REDIRECT: &str = "dev.pages.kokofeed:/oauth/mastodon";
+
+    fn creds() -> AppCredentials {
+        AppCredentials {
+            client_id: "cid".to_owned(),
+            client_secret: "csecret".to_owned(),
+        }
+    }
+
+    fn pkce() -> Pkce {
+        Pkce::from_random(&[7; 32])
+    }
+
+    fn body_of(c: &Client<ScriptedTransport>, i: usize) -> String {
+        String::from_utf8(c.transport().requests()[i].body.clone()).unwrap()
+    }
+
+    #[test]
+    fn pkce_matches_the_rfc_7636_vector() {
+        let bytes = URL_SAFE_NO_PAD
+            .decode("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+            .unwrap();
+        let arr: [u8; 32] = bytes.try_into().unwrap();
+        let p = Pkce::from_random(&arr);
+        assert_eq!(p.verifier, "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
+        assert_eq!(p.challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+    }
+
+    #[test]
+    fn authorize_url_carries_pkce_and_state() {
+        let origin = origin_from_input("mastodon.social").unwrap();
+        let u = authorize_url(&origin, &creds(), REDIRECT, "st", &pkce()).unwrap();
+        let url = Url::parse(&u).unwrap();
+        assert_eq!(url.path(), "/oauth/authorize");
+        let q: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+        assert_eq!(q["response_type"], "code");
+        assert_eq!(q["scope"], "read write follow push");
+        assert_eq!(q["state"], "st");
+        assert_eq!(q["code_challenge_method"], "S256");
+        assert_eq!(q["code_challenge"], pkce().challenge);
+        assert_eq!(q["redirect_uri"], REDIRECT);
+    }
+
+    #[test]
+    fn callback_checks_state_before_anything_else() {
+        let ok = format!("{REDIRECT}?code=abc&state=st");
+        assert_eq!(parse_callback(&ok, "st").unwrap(), "abc");
+        assert_eq!(
+            parse_callback(&ok, "other"),
+            Err(MastodonError::StateMismatch)
+        );
+        let no_state = format!("{REDIRECT}?code=abc");
+        assert_eq!(
+            parse_callback(&no_state, "st"),
+            Err(MastodonError::StateMismatch)
+        );
+        let denied = format!("{REDIRECT}?error=access_denied&state=st");
+        assert_eq!(
+            parse_callback(&denied, "st"),
+            Err(MastodonError::Denied("access_denied".to_owned()))
+        );
+        let empty = format!("{REDIRECT}?state=st");
+        assert!(matches!(
+            parse_callback(&empty, "st"),
+            Err(MastodonError::BadResponse(_))
+        ));
+        assert!(parse_callback("not a url", "st").is_err());
+    }
+
+    #[tokio::test]
+    async fn registers_an_app_with_the_full_scope_set() {
+        let c = client(vec![Step::on(
+            "POST https://mastodon.social/api/v1/apps",
+            json_ok(r#"{"id":"1","client_id":"cid","client_secret":"csecret","name":"Kokofeed"}"#),
+        )]);
+        let origin = origin_from_input("mastodon.social").unwrap();
+        let got = register_app(
+            &c,
+            &origin,
+            "Kokofeed",
+            REDIRECT,
+            "https://kokofeed.pages.dev",
+        )
+        .await
+        .unwrap();
+        assert_eq!(got, creds());
+        let body = body_of(&c, 0);
+        assert!(body.contains("scopes=read+write+follow+push"));
+        assert!(body.contains("redirect_uris=dev.pages.kokofeed"));
+    }
+
+    #[tokio::test]
+    async fn registration_rejects_empty_credentials_and_errors() {
+        let origin = origin_from_input("example.social").unwrap();
+        let c = client(vec![Step::any(json_ok(
+            r#"{"client_id":"","client_secret":"x"}"#,
+        ))]);
+        assert!(matches!(
+            register_app(&c, &origin, "K", REDIRECT, "https://x.example").await,
+            Err(MastodonError::BadResponse(_))
+        ));
+        let c = client(vec![Step::any(status(
+            422,
+            &[],
+            r#"{"error":"Validation failed"}"#,
+        ))]);
+        assert_eq!(
+            register_app(&c, &origin, "K", REDIRECT, "https://x.example").await,
+            Err(MastodonError::Http {
+                status: 422,
+                message: "Validation failed".to_owned()
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn exchanges_the_code_with_the_verifier() {
+        let c = client(vec![Step::on(
+            "POST https://mastodon.social/oauth/token",
+            json_ok(
+                r#"{"access_token":"tok","token_type":"Bearer","scope":"read write follow push","created_at":1700000000}"#,
+            ),
+        )]);
+        let origin = origin_from_input("mastodon.social").unwrap();
+        let t = exchange_code(&c, &origin, &creds(), REDIRECT, "abc", &pkce())
+            .await
+            .unwrap();
+        assert_eq!(t.access_token, "tok");
+        assert_eq!(t.created_at, Some(1_700_000_000));
+        let body = body_of(&c, 0);
+        assert!(body.contains("grant_type=authorization_code"));
+        assert!(body.contains(&format!("code_verifier={}", pkce().verifier)));
+    }
+
+    #[tokio::test]
+    async fn a_failed_exchange_is_an_error_and_secrets_stay_out_of_debug() {
+        let origin = origin_from_input("mastodon.social").unwrap();
+        let c = client(vec![Step::any(status(
+            400,
+            &[],
+            r#"{"error":"invalid_grant"}"#,
+        ))]);
+        assert!(
+            exchange_code(&c, &origin, &creds(), REDIRECT, "bad", &pkce())
+                .await
+                .is_err()
+        );
+        let t = Token {
+            access_token: "tok-secret".to_owned(),
+            scope: "read".to_owned(),
+            created_at: None,
+        };
+        assert!(!format!("{t:?}").contains("tok-secret"));
+        assert!(!format!("{:?}", creds()).contains("csecret"));
+    }
+
+    #[tokio::test]
+    async fn revokes_the_token() {
+        let c = client(vec![Step::on(
+            "POST https://mastodon.social/oauth/revoke",
+            json_ok("{}"),
+        )]);
+        let origin = origin_from_input("mastodon.social").unwrap();
+        let t = Token {
+            access_token: "tok".to_owned(),
+            scope: String::new(),
+            created_at: None,
+        };
+        revoke(&c, &origin, &creds(), &t).await.unwrap();
+        assert!(body_of(&c, 0).contains("token=tok"));
+    }
+}
