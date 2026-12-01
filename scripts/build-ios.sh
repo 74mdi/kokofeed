@@ -5,8 +5,8 @@ set -eu
 cd "$(dirname "$0")/.."
 rm -rf ios/Generated ios/Frameworks target/ios-bindings target/ios-headers
 mkdir -p ios/Generated ios/Frameworks target/ios-headers
-cargo build --release -p kokofeed-ffi --target aarch64-apple-ios
-cargo build --release -p kokofeed-ffi --target aarch64-apple-ios-sim
+cargo rustc --release -p kokofeed-ffi --lib --crate-type staticlib --target aarch64-apple-ios
+cargo rustc --release -p kokofeed-ffi --lib --crate-type staticlib --target aarch64-apple-ios-sim
 cargo build -p kokofeed-ffi --features bindgen
 cargo run -q -p kokofeed-ffi --features bindgen --bin uniffi-bindgen -- \
   generate --library target/debug/libkokofeed_ffi.dylib --language swift --out-dir target/ios-bindings
