@@ -12,6 +12,7 @@
 )]
 
 mod api;
+mod compose;
 mod discovery;
 mod dpop;
 mod error;
@@ -21,6 +22,7 @@ mod oauth;
 mod xrpc;
 
 pub use api::{BlueskyApi, RecordRef};
+pub use compose::{Draft, ImageUpload};
 pub use discovery::{
     discover_auth_server, parse_auth_server, parse_protected_resource, AuthServer,
 };

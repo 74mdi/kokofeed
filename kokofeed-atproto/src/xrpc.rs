@@ -75,7 +75,24 @@ impl<T: Transport> AuthedClient<T> {
         let url = self.endpoint(nsid, &[]).await?;
         let bytes = serde_json::to_vec(body)
             .map_err(|e| AtprotoError::BadResponse(format!("request body: {e}")))?;
-        decode(self.send(Method::Post, &url, Some(bytes)).await?)
+        decode(
+            self.send(Method::Post, &url, Some((bytes, "application/json")))
+                .await?,
+        )
+    }
+
+    /// Upload raw bytes, such as an image, with their own content type.
+    pub async fn upload<R: DeserializeOwned>(
+        &self,
+        nsid: &str,
+        content_type: &str,
+        bytes: Vec<u8>,
+    ) -> Result<R, AtprotoError> {
+        let url = self.endpoint(nsid, &[]).await?;
+        decode(
+            self.send(Method::Post, &url, Some((bytes, content_type)))
+                .await?,
+        )
     }
 
     /// A procedure whose answer carries nothing the caller needs. Many write calls answer with
@@ -88,7 +105,9 @@ impl<T: Transport> AuthedClient<T> {
         let url = self.endpoint(nsid, &[]).await?;
         let bytes = serde_json::to_vec(body)
             .map_err(|e| AtprotoError::BadResponse(format!("request body: {e}")))?;
-        let res = self.send(Method::Post, &url, Some(bytes)).await?;
+        let res = self
+            .send(Method::Post, &url, Some((bytes, "application/json")))
+            .await?;
         if res.is_success() {
             Ok(())
         } else {
@@ -111,7 +130,7 @@ impl<T: Transport> AuthedClient<T> {
         &self,
         method: Method,
         url: &str,
-        body: Option<Vec<u8>>,
+        body: Option<(Vec<u8>, &str)>,
     ) -> Result<Response, AtprotoError> {
         let mut refreshed = false;
         let mut nonce_retried = false;
@@ -131,7 +150,9 @@ impl<T: Transport> AuthedClient<T> {
                 access_token: Some(&snap.access_token),
             })?;
             let mut req = match &body {
-                Some(b) => Request::post(url, b.clone()).header("Content-Type", "application/json"),
+                Some((b, content_type)) => {
+                    Request::post(url, b.clone()).header("Content-Type", content_type)
+                }
                 None => Request::get(url),
             };
             req = req

@@ -1422,3 +1422,288 @@ mod api_tests {
         assert_eq!(split_at_uri("https://d/c/r"), None);
     }
 }
+
+mod compose_tests {
+    use kokofeed_http::testing::{json_ok, status, ScriptedTransport, Step};
+    use kokofeed_http::Client;
+    use kokofeed_model::{AccountId, RemoteId, ReplyRef};
+    use serde_json::{json, Value};
+
+    use crate::compose::{find_spans, Span};
+    use crate::{
+        AtprotoError, AuthedClient, BlueskyApi, DpopKey, Draft, ImageUpload, OAuthClient,
+        RecordRef, Session,
+    };
+
+    fn authed(steps: Vec<Step>) -> AuthedClient<ScriptedTransport> {
+        let mut n = 0u32;
+        AuthedClient::new(
+            Client::new(
+                ScriptedTransport::new(steps).with_clock(1_764_600_612_345),
+                "kokofeed-test/0",
+            ),
+            OAuthClient {
+                client_id: "https://kokofeed.pages.dev/oauth/client-metadata-web.json".to_owned(),
+                redirect_uri: "https://kokofeed.pages.dev/oauth/callback".to_owned(),
+            },
+            DpopKey::from_random(&[42; 32]).unwrap(),
+            Session {
+                did: "did:plc:me".to_owned(),
+                handle: Some("me.test".to_owned()),
+                pds: "https://pds.example".to_owned(),
+                issuer: "https://bsky.social".to_owned(),
+                token_endpoint: "https://bsky.social/oauth/token".to_owned(),
+                revocation_endpoint: None,
+                access_token: "at".to_owned(),
+                refresh_token: "rt".to_owned(),
+                expires_at_ms: 1_764_600_612_345 + 900_000,
+                scope: "atproto".to_owned(),
+                auth_nonce: None,
+                pds_nonce: None,
+            },
+            Box::new(move || {
+                n += 1;
+                format!("j{n}")
+            }),
+            Box::new(|_: &Session| {}),
+        )
+    }
+
+    fn spans(text: &str) -> Vec<(String, Span)> {
+        find_spans(text)
+            .into_iter()
+            .map(|f| (text[f.start..f.end].to_owned(), f.span))
+            .collect()
+    }
+
+    #[test]
+    fn links_tags_and_mentions_are_found_by_byte_position() {
+        let text = "🦋 look https://example.com/a?b=1, #rust_lang and @alice.test!";
+        let got = spans(text);
+        assert_eq!(got.len(), 3);
+        assert_eq!(
+            got[0],
+            (
+                "https://example.com/a?b=1".to_owned(),
+                Span::Link("https://example.com/a?b=1".to_owned())
+            )
+        );
+        assert_eq!(
+            got[1],
+            ("#rust_lang".to_owned(), Span::Tag("rust_lang".to_owned()))
+        );
+        assert_eq!(
+            got[2],
+            (
+                "@alice.test".to_owned(),
+                Span::Mention("alice.test".to_owned())
+            )
+        );
+    }
+
+    #[test]
+    fn near_misses_are_left_alone() {
+        assert!(spans("mail me at a@example.com").is_empty());
+        assert!(spans("issue #123 and #42").is_empty());
+        assert!(spans("not a link: httpx://x.y and http://").is_empty());
+        assert!(spans("@nodots and @bad_handle.test").is_empty());
+        let wrapped = spans("(see https://en.wikipedia.org/wiki/Rust_(language)) ok");
+        assert_eq!(wrapped.len(), 1);
+        assert_eq!(
+            wrapped[0].0,
+            "https://en.wikipedia.org/wiki/Rust_(language)"
+        );
+        // A tag inside a link is part of the link.
+        assert_eq!(spans("https://example.com/#top").len(), 1);
+    }
+
+    fn created() -> Step {
+        Step::any(json_ok(
+            r#"{"uri":"at://did:plc:me/app.bsky.feed.post/3kpost","cid":"bafypost"}"#,
+        ))
+    }
+
+    fn record_of(c: &AuthedClient<ScriptedTransport>, i: usize) -> Value {
+        let r = &c.http().transport().requests()[i];
+        serde_json::from_slice::<Value>(&r.body).unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_plain_post_gets_its_facets_and_nothing_else() {
+        let c = authed(vec![
+            Step::on(
+                "GET https://alice.test/.well-known/atproto-did",
+                status(200, &[], "did:plc:abcdefghijklmnopqrstuvwx"),
+            ),
+            created(),
+        ]);
+        let draft = Draft {
+            text: "hi @alice.test #rust https://example.com".to_owned(),
+            languages: vec!["en".to_owned()],
+            ..Draft::default()
+        };
+        let made = BlueskyApi::new(&c, AccountId("a".to_owned()))
+            .create_post(&draft)
+            .await
+            .unwrap();
+        assert_eq!(made.cid, "bafypost");
+        let body = record_of(&c, 1);
+        assert_eq!(body["repo"], "did:plc:me");
+        assert_eq!(body["collection"], "app.bsky.feed.post");
+        let rec = &body["record"];
+        assert_eq!(rec["$type"], "app.bsky.feed.post");
+        assert_eq!(rec["createdAt"], "2025-12-01T14:50:12.345Z");
+        assert_eq!(rec["langs"], json!(["en"]));
+        assert!(rec.get("embed").is_none() && rec.get("reply").is_none());
+        let features: Vec<&str> = rec["facets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["features"][0]["$type"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            features,
+            [
+                "app.bsky.richtext.facet#mention",
+                "app.bsky.richtext.facet#tag",
+                "app.bsky.richtext.facet#link"
+            ]
+        );
+        assert_eq!(rec["facets"][0]["features"][0]["did"], "did:plc:abcdefghijklmnopqrstuvwx");
+        assert_eq!(
+            rec["facets"][0]["index"],
+            json!({"byteStart": 3, "byteEnd": 14})
+        );
+    }
+
+    #[tokio::test]
+    async fn an_unknown_handle_stays_plain_text() {
+        let c = authed(vec![
+            Step::any(status(404, &[], "")),
+            Step::any(status(
+                400,
+                &[],
+                r#"{"error":"InvalidRequest","message":"Unable to resolve handle"}"#,
+            )),
+            created(),
+        ]);
+        let draft = Draft {
+            text: "hello @ghost.test".to_owned(),
+            ..Draft::default()
+        };
+        BlueskyApi::new(&c, AccountId("a".to_owned()))
+            .create_post(&draft)
+            .await
+            .unwrap();
+        let rec = record_of(&c, c.http().transport().requests().len() - 1);
+        assert!(rec["record"].get("facets").is_none());
+    }
+
+    #[tokio::test]
+    async fn replies_quotes_and_images_travel_together() {
+        let c = authed(vec![
+            Step::any(json_ok(
+                r#"{"blob":{"$type":"blob","ref":{"$link":"bafyimg"},"mimeType":"image/png","size":4}}"#,
+            )),
+            created(),
+        ]);
+        let draft = Draft {
+            text: "look".to_owned(),
+            reply: Some(ReplyRef {
+                parent: RemoteId("at://did:plc:a/app.bsky.feed.post/p".to_owned()),
+                parent_cid: Some("cp".to_owned()),
+                root: RemoteId("at://did:plc:a/app.bsky.feed.post/r".to_owned()),
+                root_cid: Some("cr".to_owned()),
+            }),
+            quote: Some(RecordRef {
+                uri: "at://did:plc:b/app.bsky.feed.post/q".to_owned(),
+                cid: "cq".to_owned(),
+            }),
+            images: vec![ImageUpload {
+                bytes: vec![1, 2, 3, 4],
+                mime: "image/png".to_owned(),
+                alt: "a cat".to_owned(),
+                width: Some(40),
+                height: Some(30),
+            }],
+            languages: vec![],
+        };
+        BlueskyApi::new(&c, AccountId("a".to_owned()))
+            .create_post(&draft)
+            .await
+            .unwrap();
+        let upload = &c.http().transport().requests()[0];
+        assert!(upload.url.ends_with("com.atproto.repo.uploadBlob"));
+        assert_eq!(upload.body, vec![1, 2, 3, 4]);
+        assert!(upload
+            .headers
+            .iter()
+            .any(|(k, v)| k == "Content-Type" && v == "image/png"));
+        let rec = &record_of(&c, 1)["record"];
+        assert_eq!(
+            rec["reply"]["root"],
+            json!({"uri":"at://did:plc:a/app.bsky.feed.post/r","cid":"cr"})
+        );
+        assert_eq!(rec["reply"]["parent"]["cid"], "cp");
+        let embed = &rec["embed"];
+        assert_eq!(embed["$type"], "app.bsky.embed.recordWithMedia");
+        assert_eq!(embed["record"]["record"]["cid"], "cq");
+        let image = &embed["media"]["images"][0];
+        assert_eq!(image["alt"], "a cat");
+        assert_eq!(image["image"]["ref"]["$link"], "bafyimg");
+        assert_eq!(image["aspectRatio"], json!({"width":40,"height":30}));
+    }
+
+    #[tokio::test]
+    async fn bad_drafts_never_reach_the_network() {
+        let c = authed(vec![]);
+        let api = BlueskyApi::new(&c, AccountId("a".to_owned()));
+        let img = ImageUpload {
+            bytes: vec![1],
+            mime: "image/png".to_owned(),
+            alt: String::new(),
+            width: None,
+            height: None,
+        };
+        let cases = [
+            Draft::default(),
+            Draft {
+                text: "  ".to_owned(),
+                ..Draft::default()
+            },
+            Draft {
+                text: "x".to_owned(),
+                images: vec![img.clone(); 5],
+                ..Draft::default()
+            },
+            Draft {
+                text: "x".to_owned(),
+                images: vec![ImageUpload {
+                    mime: "image/bmp".to_owned(),
+                    ..img
+                }],
+                ..Draft::default()
+            },
+            Draft {
+                text: "x".to_owned(),
+                reply: Some(ReplyRef {
+                    parent: RemoteId("p".to_owned()),
+                    parent_cid: None,
+                    root: RemoteId("r".to_owned()),
+                    root_cid: Some("c".to_owned()),
+                }),
+                ..Draft::default()
+            },
+        ];
+        for draft in &cases {
+            assert!(
+                matches!(
+                    api.create_post(draft).await,
+                    Err(AtprotoError::InvalidPost(_))
+                ),
+                "{draft:?}"
+            );
+        }
+        assert!(c.http().transport().requests().is_empty());
+    }
+}

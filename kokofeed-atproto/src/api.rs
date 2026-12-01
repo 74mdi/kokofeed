@@ -27,7 +27,7 @@ pub struct RecordRef {
 }
 
 pub struct BlueskyApi<'a, T: Transport> {
-    client: &'a AuthedClient<T>,
+    pub(crate) client: &'a AuthedClient<T>,
     account: AccountId,
 }
 
