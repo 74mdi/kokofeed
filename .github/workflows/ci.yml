@@ -98,4 +98,4 @@ jobs:
         run: |
           xcodegen generate
           xcodebuild build -project Kokofeed.xcodeproj -scheme Kokofeed -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO
