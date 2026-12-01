@@ -72,13 +72,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
       - run: cargo install cargo-ndk --locked
       - name: native library and bindings
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/$(ls "$ANDROID_SDK_ROOT/ndk" | sort -V | tail -1)"
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           sh scripts/build-android.sh
       - name: debug build
         working-directory: android
