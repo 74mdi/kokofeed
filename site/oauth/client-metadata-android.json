@@ -1,0 +1,19 @@
+{
+  "client_id": "https://kokofeed.pages.dev/oauth/client-metadata-android.json",
+  "client_name": "Kokofeed",
+  "client_uri": "https://kokofeed.pages.dev",
+  "application_type": "native",
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "scope": "atproto transition:generic",
+  "token_endpoint_auth_method": "none",
+  "dpop_bound_access_tokens": true,
+  "redirect_uris": [
+    "dev.pages.kokofeed:/oauth/callback"
+  ]
+}

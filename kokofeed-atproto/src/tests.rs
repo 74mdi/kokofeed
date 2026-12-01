@@ -1569,7 +1569,10 @@ mod compose_tests {
                 "app.bsky.richtext.facet#link"
             ]
         );
-        assert_eq!(rec["facets"][0]["features"][0]["did"], "did:plc:abcdefghijklmnopqrstuvwx");
+        assert_eq!(
+            rec["facets"][0]["features"][0]["did"],
+            "did:plc:abcdefghijklmnopqrstuvwx"
+        );
         assert_eq!(
             rec["facets"][0]["index"],
             json!({"byteStart": 3, "byteEnd": 14})

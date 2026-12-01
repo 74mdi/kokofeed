@@ -24,8 +24,17 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 
 ## Phase 3 (in progress): AT Protocol
 
-- [ ] `kokofeed-atproto` (in progress): identity (handle validation, handle to DID over HTTPS with the public Bluesky resolver as fallback, DID documents for did:plc and did:web, PDS extraction with a public-https check, handle verified both ways) and authorization server discovery with the profile checks (PAR required, S256, ES256 DPoP, iss parameter, client metadata documents). 16 tests against recorded bsky.app and bsky.social documents (**tested**, scripted, not live in CI). DNS TXT handle lookups are not done (the transport has no DNS). DPoP key and ES256 proofs done (the RFC 9449 example proof verifies against its own embedded key; our proofs verify with the same checker; ath and nonce covered). 21 tests total. **Not written yet:** PAR and token calls, refresh rotation, XRPC, feed mapping, posting.
+- [ ] `kokofeed-atproto` (**never run against a live Bluesky account**, 60 tests against scripted responses and recorded bsky.app fixtures, **tested** that way only):
+  - Identity: handle validation, handle to DID over HTTPS with the public Bluesky resolver as fallback, DID documents for did:plc and did:web, PDS extraction with a public-https check, handle verified both ways. DNS TXT lookups are not done (the transport has no DNS).
+  - Authorization server discovery with the profile checks (PAR, S256, ES256 DPoP, iss parameter, client metadata documents).
+  - DPoP: ES256 proofs, the RFC 9449 example proof verifies against its embedded key.
+  - OAuth: PAR, PKCE S256, state and iss checks, nonce retry, token exchange with account check, rotating refresh, revoke.
+  - XRPC: proofs bound to the token (ath), server nonces, one shared refresh for calls made together, rotated tokens handed to a save callback before use.
+  - Mapping from recorded bsky.app feed and thread answers: posts, reposts, quotes, images, video, link cards, facets by byte offset, replies, threads with hidden-branch markers.
+  - Calls: timeline, custom feed, list feed, author feed, likes, thread, profile, search, notifications with their posts, like, repost, follow, block, mute and the undo calls, posts with facets, mentions, images, replies and quotes, delete.
+  - Native client metadata for desktop, android and ios added to the site (**not yet deployed or checked live**).
+  - **Not done:** saved feed lists, moderation labeler subscriptions, drafts sync, video upload, link-card preview on compose, a real login against a live server.
 
 ## Not started
 
-Phases 1 to 8 from the brief. Nothing past phase 0 exists yet. No client builds, no protocol code.
+Phases 4 to 8 from the brief. No client builds exist yet.
