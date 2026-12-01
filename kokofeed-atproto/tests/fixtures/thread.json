@@ -1,0 +1,567 @@
+{
+ "thread": {
+  "post": {
+   "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2ozugncr22j",
+   "cid": "bafyreidcyxhxojsqiicafyah4sa6qqf474nm7kamvfddkamqzywtzlrng4",
+   "author": {
+    "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+    "handle": "bsky.app",
+    "displayName": "Bluesky",
+    "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+    "associated": {
+     "chat": {
+      "allowIncoming": "none"
+     },
+     "activitySubscription": {
+      "allowSubscriptions": "followers"
+     }
+    },
+    "labels": [],
+    "createdAt": "2023-04-12T04:53:57.057Z",
+    "verification": {
+     "verifications": [],
+     "verifiedStatus": "none",
+     "trustedVerifierStatus": "valid"
+    },
+    "status": {
+     "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.actor.status/self",
+     "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+     "record": {
+      "$type": "app.bsky.actor.status",
+      "createdAt": "2026-10-20T16:00:37.680Z",
+      "durationMinutes": 60,
+      "embed": {
+       "$type": "app.bsky.embed.external",
+       "external": {
+        "$type": "app.bsky.embed.external#external",
+        "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+        "thumb": {
+         "$type": "blob",
+         "ref": {
+          "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+         },
+         "mimeType": "image/jpeg",
+         "size": 195438
+        },
+        "title": "e.w. niedermeyer is live on Streamplace",
+        "uri": "https://stream.place/niedermeyer.online"
+       }
+      },
+      "status": "app.bsky.actor.status#live"
+     },
+     "status": "app.bsky.actor.status#live",
+     "embed": {
+      "external": {
+       "uri": "https://stream.place/niedermeyer.online",
+       "title": "e.w. niedermeyer is live on Streamplace",
+       "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+       "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+      },
+      "$type": "app.bsky.embed.external#view"
+     },
+     "labels": [],
+     "expiresAt": "2026-10-20T17:00:37.680Z",
+     "isActive": false
+    }
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "createdAt": "2026-11-19T21:39:02.924Z",
+    "langs": [
+     "en"
+    ],
+    "reply": {
+     "parent": {
+      "cid": "bafyreicukrrriqobyd7rnkyheos3afuubvwrqddmhvjjkxu4bpt6bz2jnq",
+      "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitysuc2j"
+     },
+     "root": {
+      "cid": "bafyreihjpuz225u5djer7b6oqj5aszoqcblsjogyzlkr2ipw65cz3sk45m",
+      "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j"
+     }
+    },
+    "text": "View counts\u2014now available in beta\u2014appear on posts from Nov 18 and later with 100+ views. \n\nAgain, they only appear on your own posts, and only you can see them. Enable beta features in settings to try them out, and let us know what you think."
+   },
+   "bookmarkCount": 25,
+   "replyCount": 82,
+   "repostCount": 74,
+   "likeCount": 1502,
+   "quoteCount": 30,
+   "indexedAt": "2026-11-19T21:39:03.262Z",
+   "labels": []
+  },
+  "parent": {
+   "post": {
+    "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitysuc2j",
+    "cid": "bafyreicukrrriqobyd7rnkyheos3afuubvwrqddmhvjjkxu4bpt6bz2jnq",
+    "author": {
+     "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+     "handle": "bsky.app",
+     "displayName": "Bluesky",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+     "associated": {
+      "chat": {
+       "allowIncoming": "none"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2023-04-12T04:53:57.057Z",
+     "verification": {
+      "verifications": [],
+      "verifiedStatus": "none",
+      "trustedVerifierStatus": "valid"
+     },
+     "status": {
+      "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.actor.status/self",
+      "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+      "record": {
+       "$type": "app.bsky.actor.status",
+       "createdAt": "2026-10-20T16:00:37.680Z",
+       "durationMinutes": 60,
+       "embed": {
+        "$type": "app.bsky.embed.external",
+        "external": {
+         "$type": "app.bsky.embed.external#external",
+         "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+         "thumb": {
+          "$type": "blob",
+          "ref": {
+           "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+          },
+          "mimeType": "image/jpeg",
+          "size": 195438
+         },
+         "title": "e.w. niedermeyer is live on Streamplace",
+         "uri": "https://stream.place/niedermeyer.online"
+        }
+       },
+       "status": "app.bsky.actor.status#live"
+      },
+      "status": "app.bsky.actor.status#live",
+      "embed": {
+       "external": {
+        "uri": "https://stream.place/niedermeyer.online",
+        "title": "e.w. niedermeyer is live on Streamplace",
+        "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+        "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+       },
+       "$type": "app.bsky.embed.external#view"
+      },
+      "labels": [],
+      "expiresAt": "2026-10-20T17:00:37.680Z",
+      "isActive": false
+     }
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "createdAt": "2026-11-19T18:33:36.814Z",
+     "embed": {
+      "$type": "app.bsky.embed.video",
+      "alt": "A video demonstrating the new share sheet. Kiki (a cat) has posted a snarling selfie with the text \"My face when someone says they're 'not really a cat person.' Send this to someone who needs to hear it.\" When the share button is tapped, we see the share sheet pop up with profile images of Kiki's animal friends, plus icons of messaging and social apps on Kiki's phone. Kiki chooses \"Messages\" and shares the post with Hoagie, a dog. Hoagie needed to hear it!",
+      "aspectRatio": {
+       "height": 1620,
+       "width": 1080
+      },
+      "presentation": "default",
+      "video": {
+       "$type": "blob",
+       "ref": {
+        "$link": "bafkreiapzmyzxc72yow7zhko4fgykat7ppbcvnz4wv7okwcwnesbasy5um"
+       },
+       "mimeType": "video/mp4",
+       "size": 3889332
+      }
+     },
+     "langs": [
+      "en"
+     ],
+     "reply": {
+      "parent": {
+       "cid": "bafyreihjpuz225u5djer7b6oqj5aszoqcblsjogyzlkr2ipw65cz3sk45m",
+       "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j"
+      },
+      "root": {
+       "cid": "bafyreihjpuz225u5djer7b6oqj5aszoqcblsjogyzlkr2ipw65cz3sk45m",
+       "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j"
+      }
+     },
+     "text": "We\u2019ve also made it easier to share posts from Bluesky. When you tap the arrow icon on mobile, you\u2019ll now have the option of sharing directly to your other apps."
+    },
+    "embed": {
+     "cid": "bafkreiapzmyzxc72yow7zhko4fgykat7ppbcvnz4wv7okwcwnesbasy5um",
+     "playlist": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreiapzmyzxc72yow7zhko4fgykat7ppbcvnz4wv7okwcwnesbasy5um/playlist.m3u8",
+     "thumbnail": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreiapzmyzxc72yow7zhko4fgykat7ppbcvnz4wv7okwcwnesbasy5um/thumbnail.jpg",
+     "alt": "A video demonstrating the new share sheet. Kiki (a cat) has posted a snarling selfie with the text \"My face when someone says they're 'not really a cat person.' Send this to someone who needs to hear it.\" When the share button is tapped, we see the share sheet pop up with profile images of Kiki's animal friends, plus icons of messaging and social apps on Kiki's phone. Kiki chooses \"Messages\" and shares the post with Hoagie, a dog. Hoagie needed to hear it!",
+     "aspectRatio": {
+      "height": 1620,
+      "width": 1080
+     },
+     "presentation": "default",
+     "$type": "app.bsky.embed.video#view"
+    },
+    "bookmarkCount": 43,
+    "replyCount": 49,
+    "repostCount": 112,
+    "likeCount": 1856,
+    "quoteCount": 15,
+    "indexedAt": "2026-11-19T18:33:38.544Z",
+    "labels": []
+   },
+   "parent": {
+    "post": {
+     "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j",
+     "cid": "bafyreihjpuz225u5djer7b6oqj5aszoqcblsjogyzlkr2ipw65cz3sk45m",
+     "author": {
+      "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+      "handle": "bsky.app",
+      "displayName": "Bluesky",
+      "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+      "associated": {
+       "chat": {
+        "allowIncoming": "none"
+       },
+       "activitySubscription": {
+        "allowSubscriptions": "followers"
+       }
+      },
+      "labels": [],
+      "createdAt": "2023-04-12T04:53:57.057Z",
+      "verification": {
+       "verifications": [],
+       "verifiedStatus": "none",
+       "trustedVerifierStatus": "valid"
+      },
+      "status": {
+       "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.actor.status/self",
+       "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+       "record": {
+        "$type": "app.bsky.actor.status",
+        "createdAt": "2026-10-20T16:00:37.680Z",
+        "durationMinutes": 60,
+        "embed": {
+         "$type": "app.bsky.embed.external",
+         "external": {
+          "$type": "app.bsky.embed.external#external",
+          "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+          "thumb": {
+           "$type": "blob",
+           "ref": {
+            "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+           },
+           "mimeType": "image/jpeg",
+           "size": 195438
+          },
+          "title": "e.w. niedermeyer is live on Streamplace",
+          "uri": "https://stream.place/niedermeyer.online"
+         }
+        },
+        "status": "app.bsky.actor.status#live"
+       },
+       "status": "app.bsky.actor.status#live",
+       "embed": {
+        "external": {
+         "uri": "https://stream.place/niedermeyer.online",
+         "title": "e.w. niedermeyer is live on Streamplace",
+         "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+         "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+        },
+        "$type": "app.bsky.embed.external#view"
+       },
+       "labels": [],
+       "expiresAt": "2026-10-20T17:00:37.680Z",
+       "isActive": false
+      }
+     },
+     "record": {
+      "$type": "app.bsky.feed.post",
+      "createdAt": "2026-11-19T18:33:36.813Z",
+      "embed": {
+       "$type": "app.bsky.embed.video",
+       "alt": "A video demonstrating the new post views feature\u2014now in beta. Hoagie the dog has posted, \"Day 47 of asking for a second breakfast. Morale remains high.\" We zoom in and see the view count pop up in small gray type between the date and the reply settings.",
+       "aspectRatio": {
+        "height": 1728,
+        "width": 1080
+       },
+       "presentation": "default",
+       "video": {
+        "$type": "blob",
+        "ref": {
+         "$link": "bafkreiavlqznqay24hdpwzzr7tjsy65gbjggiwug2djr6nfw7lszaztrk4"
+        },
+        "mimeType": "video/mp4",
+        "size": 2269702
+       }
+      },
+      "facets": [
+       {
+        "features": [
+         {
+          "$type": "app.bsky.richtext.facet#link",
+          "uri": "https://bsky.app/settings/beta-features"
+         }
+        ],
+        "index": {
+         "byteEnd": 257,
+         "byteStart": 233
+        }
+       }
+      ],
+      "langs": [
+       "en"
+      ],
+      "text": "v1.138 is live!\n\nView counts are available in beta! Now you can see how many people your posts are reaching. The numbers are private \u2014 they only appear on your own posts and only to you. To turn them on, enable beta features here: bsky.app/settings/bet.... Let us know what you think."
+     },
+     "embed": {
+      "cid": "bafkreiavlqznqay24hdpwzzr7tjsy65gbjggiwug2djr6nfw7lszaztrk4",
+      "playlist": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreiavlqznqay24hdpwzzr7tjsy65gbjggiwug2djr6nfw7lszaztrk4/playlist.m3u8",
+      "thumbnail": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreiavlqznqay24hdpwzzr7tjsy65gbjggiwug2djr6nfw7lszaztrk4/thumbnail.jpg",
+      "alt": "A video demonstrating the new post views feature\u2014now in beta. Hoagie the dog has posted, \"Day 47 of asking for a second breakfast. Morale remains high.\" We zoom in and see the view count pop up in small gray type between the date and the reply settings.",
+      "aspectRatio": {
+       "height": 1728,
+       "width": 1080
+      },
+      "presentation": "default",
+      "$type": "app.bsky.embed.video#view"
+     },
+     "bookmarkCount": 222,
+     "replyCount": 794,
+     "repostCount": 378,
+     "likeCount": 2896,
+     "quoteCount": 1178,
+     "indexedAt": "2026-11-19T18:33:38.543Z",
+     "labels": [],
+     "threadgate": {
+      "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.threadgate/3n2opitxdyc2j",
+      "cid": "bafyreidxct6gv2dpd2avrof3eotx4cga2gaw4smafvqagevgxeegqckuxi",
+      "record": {
+       "$type": "app.bsky.feed.threadgate",
+       "createdAt": "2026-11-22T00:49:18.001Z",
+       "hiddenReplies": [
+        "at://did:plc:tiu2alxqdxwbxctgom5pqxyj/app.bsky.feed.post/3n2p5exql3c2s"
+       ],
+       "post": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j"
+      },
+      "lists": []
+     }
+    },
+    "threadContext": {},
+    "$type": "app.bsky.feed.defs#threadViewPost"
+   },
+   "threadContext": {},
+   "$type": "app.bsky.feed.defs#threadViewPost"
+  },
+  "replies": [
+   {
+    "post": {
+     "uri": "at://did:plc:zxdifzcqvq7cdmuix57pso3x/app.bsky.feed.post/3n2p3byhzys2q",
+     "cid": "bafyreihqdsxszz7y52cf6pyipif6tjbp6g52ob5p3hj77ilrifkcaguoiy",
+     "author": {
+      "did": "did:plc:zxdifzcqvq7cdmuix57pso3x",
+      "handle": "ohvulpecula.bsky.social",
+      "displayName": "Fox is getting visceral",
+      "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:zxdifzcqvq7cdmuix57pso3x/bafkreibz5brzcvypemqrsfupwrogpswu53zy6buusyfbtiyghfqoojmoti",
+      "associated": {
+       "activitySubscription": {
+        "allowSubscriptions": "followers"
+       }
+      },
+      "labels": [
+       {
+        "src": "did:plc:zxdifzcqvq7cdmuix57pso3x",
+        "uri": "at://did:plc:zxdifzcqvq7cdmuix57pso3x/app.bsky.actor.profile/self",
+        "cid": "bafyreicxenzezt6mfdldltzmdnkfsielk2nxlc4cpef2gdqkva5nfb2b3m",
+        "val": "!no-unauthenticated",
+        "cts": "2024-11-14T07:49:48.340Z"
+       }
+      ],
+      "createdAt": "2024-11-14T07:49:48.975Z"
+     },
+     "record": {
+      "$type": "app.bsky.feed.post",
+      "createdAt": "2026-11-19T22:04:31.576Z",
+      "langs": [
+       "en"
+      ],
+      "reply": {
+       "parent": {
+        "cid": "bafyreidcyxhxojsqiicafyah4sa6qqf474nm7kamvfddkamqzywtzlrng4",
+        "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2ozugncr22j"
+       },
+       "root": {
+        "cid": "bafyreihjpuz225u5djer7b6oqj5aszoqcblsjogyzlkr2ipw65cz3sk45m",
+        "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j"
+       }
+      },
+      "text": "I do not want this"
+     },
+     "bookmarkCount": 0,
+     "replyCount": 0,
+     "repostCount": 0,
+     "likeCount": 21,
+     "quoteCount": 0,
+     "indexedAt": "2026-11-19T22:04:32.046Z",
+     "labels": []
+    },
+    "replies": [],
+    "threadContext": {},
+    "$type": "app.bsky.feed.defs#threadViewPost"
+   },
+   {
+    "post": {
+     "uri": "at://did:plc:yfoabtlw6in6yfybk7i7idev/app.bsky.feed.post/3n2pmd753wk27",
+     "cid": "bafyreicn3tsxlfe5nepcgr5s2kzmn4gd7m7fva73qco7v3rlkt6ycwg7vi",
+     "author": {
+      "did": "did:plc:yfoabtlw6in6yfybk7i7idev",
+      "handle": "battlemasker.bsky.social",
+      "displayName": "Battle Masker",
+      "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:yfoabtlw6in6yfybk7i7idev/bafkreiaev5ucg6eyokxle2u3dp6fgxhcvykdmegtqei66bbukgiisf24me",
+      "associated": {
+       "chat": {
+        "allowIncoming": "all"
+       },
+       "activitySubscription": {
+        "allowSubscriptions": "followers"
+       }
+      },
+      "labels": [],
+      "createdAt": "2023-12-11T20:43:46.904Z"
+     },
+     "record": {
+      "$type": "app.bsky.feed.post",
+      "createdAt": "2026-11-20T03:09:25.723Z",
+      "langs": [
+       "en"
+      ],
+      "reply": {
+       "parent": {
+        "cid": "bafyreidcyxhxojsqiicafyah4sa6qqf474nm7kamvfddkamqzywtzlrng4",
+        "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2ozugncr22j"
+       },
+       "root": {
+        "cid": "bafyreihjpuz225u5djer7b6oqj5aszoqcblsjogyzlkr2ipw65cz3sk45m",
+        "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j"
+       }
+      },
+      "text": "you prolly won't get 100 view since you wanna make a blacklist of all transgender users"
+     },
+     "bookmarkCount": 0,
+     "replyCount": 0,
+     "repostCount": 0,
+     "likeCount": 1,
+     "quoteCount": 0,
+     "indexedAt": "2026-11-20T03:09:26.242Z",
+     "labels": []
+    },
+    "replies": [],
+    "threadContext": {},
+    "$type": "app.bsky.feed.defs#threadViewPost"
+   },
+   {
+    "post": {
+     "uri": "at://did:plc:x4ug4cbrc7divc32qiyumbul/app.bsky.feed.post/3n2p3wejmak24",
+     "cid": "bafyreiay3nher5royqgt2vp7ed227q23z4b5dp25kylmcm4tcg6ji5244e",
+     "author": {
+      "did": "did:plc:x4ug4cbrc7divc32qiyumbul",
+      "handle": "martinfff.bsky.social",
+      "displayName": "martin_fff",
+      "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:x4ug4cbrc7divc32qiyumbul/bafkreib55bi3pq72nljeieh2hxq4g6eky6l5oqcvclm64iwe2dinsd4rpm",
+      "associated": {
+       "chat": {
+        "allowIncoming": "following"
+       },
+       "activitySubscription": {
+        "allowSubscriptions": "followers"
+       }
+      },
+      "labels": [],
+      "createdAt": "2023-07-03T17:32:40.184Z"
+     },
+     "record": {
+      "$type": "app.bsky.feed.post",
+      "createdAt": "2026-11-19T22:15:55.297Z",
+      "langs": [
+       "en"
+      ],
+      "reply": {
+       "parent": {
+        "cid": "bafyreidcyxhxojsqiicafyah4sa6qqf474nm7kamvfddkamqzywtzlrng4",
+        "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2ozugncr22j"
+       },
+       "root": {
+        "cid": "bafyreihjpuz225u5djer7b6oqj5aszoqcblsjogyzlkr2ipw65cz3sk45m",
+        "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j"
+       }
+      },
+      "text": "No, DO NOT WANT."
+     },
+     "bookmarkCount": 0,
+     "replyCount": 1,
+     "repostCount": 0,
+     "likeCount": 4,
+     "quoteCount": 0,
+     "indexedAt": "2026-11-19T22:15:56.053Z",
+     "labels": []
+    },
+    "replies": [
+     {
+      "post": {
+       "uri": "at://did:plc:vdx5vpo6xh2amd6oqwhwkxkr/app.bsky.feed.post/3n2p4jkggz22n",
+       "cid": "bafyreifjp7xrbejktx2iis5xnsh24xrio72fpsruhpbjy3bdawtj2xkqn4",
+       "author": {
+        "did": "did:plc:vdx5vpo6xh2amd6oqwhwkxkr",
+        "handle": "bloggerhythms.bsky.social",
+        "displayName": "Charlie Ricci",
+        "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:vdx5vpo6xh2amd6oqwhwkxkr/bafkreihsgmweylwmqzeameqmdqtqdl3zga3r6o7ypabgoajljrmva24ory",
+        "associated": {
+         "chat": {
+          "allowIncoming": "all",
+          "allowGroupInvites": "all"
+         },
+         "activitySubscription": {
+          "allowSubscriptions": "followers"
+         }
+        },
+        "labels": [],
+        "createdAt": "2024-10-26T01:52:40.010Z"
+       },
+       "record": {
+        "$type": "app.bsky.feed.post",
+        "createdAt": "2026-11-19T22:26:39.020Z",
+        "langs": [
+         "en"
+        ],
+        "reply": {
+         "parent": {
+          "cid": "bafyreiay3nher5royqgt2vp7ed227q23z4b5dp25kylmcm4tcg6ji5244e",
+          "uri": "at://did:plc:x4ug4cbrc7divc32qiyumbul/app.bsky.feed.post/3n2p3wejmak24"
+         },
+         "root": {
+          "cid": "bafyreihjpuz225u5djer7b6oqj5aszoqcblsjogyzlkr2ipw65cz3sk45m",
+          "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j"
+         }
+        },
+        "text": "Yes, want!!!"
+       },
+       "bookmarkCount": 0,
+       "replyCount": 0,
+       "repostCount": 0,
+       "likeCount": 2,
+       "quoteCount": 0,
+       "indexedAt": "2026-11-19T22:26:40.342Z",
+       "labels": []
+      },
+      "threadContext": {},
+      "$type": "app.bsky.feed.defs#threadViewPost"
+     }
+    ],
+    "threadContext": {},
+    "$type": "app.bsky.feed.defs#threadViewPost"
+   }
+  ],
+  "threadContext": {},
+  "$type": "app.bsky.feed.defs#threadViewPost"
+ }
+}

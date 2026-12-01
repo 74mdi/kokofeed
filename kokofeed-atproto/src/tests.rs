@@ -1050,3 +1050,167 @@ mod xrpc_tests {
         );
     }
 }
+
+mod mapping_tests {
+    use kokofeed_model::{Block, Inline, MediaKind, QuotedPost, ThreadNode, Visibility};
+    use serde_json::json;
+
+    use crate::mapping::{map_feed, map_thread, rich_text, FeedResponse};
+
+    const FEED: &str = include_str!("../tests/fixtures/feed-bsky-app.json");
+    const THREAD: &str = include_str!("../tests/fixtures/thread.json");
+
+    fn feed() -> kokofeed_model::FeedPage {
+        let response: FeedResponse = serde_json::from_str(FEED).unwrap();
+        map_feed(&response)
+    }
+
+    fn inlines(rt: &kokofeed_model::RichText) -> &Vec<Inline> {
+        match rt.blocks.first() {
+            Some(Block::Paragraph { inlines }) => inlines,
+            other => panic!("expected a paragraph, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_recorded_feed_maps_every_post() {
+        let page = feed();
+        assert_eq!(page.posts.len(), 6);
+        assert!(page.next_cursor.is_some());
+        for post in &page.posts {
+            assert!(post.author.remote_id.0.starts_with("did:plc:"));
+            assert!(post.id.0.starts_with("at://did:plc:"));
+            assert!(post.cid.is_some());
+            assert_eq!(post.visibility, Visibility::Public);
+            assert!(post
+                .url
+                .as_deref()
+                .is_some_and(|u| u.starts_with("https://bsky.app/profile/")));
+        }
+    }
+
+    #[test]
+    fn reposts_name_who_reposted() {
+        let page = feed();
+        let boosted: Vec<_> = page
+            .posts
+            .iter()
+            .filter(|p| p.boosted_by.is_some())
+            .collect();
+        assert_eq!(boosted.len(), 3);
+        assert!(boosted.iter().all(|p| p
+            .boosted_by
+            .as_ref()
+            .is_some_and(|b| b.handle == "bsky.app")));
+    }
+
+    #[test]
+    fn quotes_images_video_and_cards_come_through() {
+        let page = feed();
+        assert!(page
+            .posts
+            .iter()
+            .any(|p| matches!(p.quote.as_deref(), Some(QuotedPost::Available { .. }))));
+        let images = page
+            .posts
+            .iter()
+            .find(|p| p.media.first().is_some_and(|m| m.kind == MediaKind::Image))
+            .unwrap();
+        assert!(images
+            .media
+            .iter()
+            .all(|m| m.url.starts_with("https://") && m.preview_url.is_some()));
+        let video = page
+            .posts
+            .iter()
+            .find(|p| p.media.first().is_some_and(|m| m.kind == MediaKind::Video))
+            .unwrap();
+        assert!(video.media.first().unwrap().url.ends_with(".m3u8"));
+        assert!(page.posts.iter().any(|p| p.card.is_some()));
+    }
+
+    #[test]
+    fn replies_carry_both_root_and_parent() {
+        let page = feed();
+        let reply = page.posts.iter().find(|p| p.reply.is_some()).unwrap();
+        let r = reply.reply.as_ref().unwrap();
+        assert!(r.parent_cid.is_some() && r.root_cid.is_some());
+        assert!(r.root.0.starts_with("at://"));
+    }
+
+    #[test]
+    fn facets_use_byte_offsets_so_emoji_do_not_shift_links() {
+        let text = "hi 🦋 see example.com #cool @you.test";
+        let start = text.find("example.com").unwrap();
+        let tag = text.find("#cool").unwrap();
+        let men = text.find("@you.test").unwrap();
+        let facets = json!([
+            {"index":{"byteStart":start,"byteEnd":start + 11},"features":[{"$type":"app.bsky.richtext.facet#link","uri":"https://example.com/x"}]},
+            {"index":{"byteStart":tag,"byteEnd":tag + 5},"features":[{"$type":"app.bsky.richtext.facet#tag","tag":"cool"}]},
+            {"index":{"byteStart":men,"byteEnd":men + 9},"features":[{"$type":"app.bsky.richtext.facet#mention","did":"did:plc:abc"}]},
+        ]);
+        let rt = rich_text(text, Some(&facets));
+        let parts = inlines(&rt);
+        assert!(parts.contains(&Inline::Link {
+            text: "example.com".to_owned(),
+            url: "https://example.com/x".to_owned()
+        }));
+        assert!(parts.contains(&Inline::Hashtag {
+            tag: "cool".to_owned()
+        }));
+        assert!(parts.contains(&Inline::Mention {
+            label: "@you.test".to_owned(),
+            target: "did:plc:abc".to_owned()
+        }));
+        assert_eq!(rt.to_plain(), text);
+    }
+
+    #[test]
+    fn broken_facets_are_ignored_and_the_text_survives() {
+        let text = "héllo\nworld";
+        let facets = json!([
+            {"index":{"byteStart":2,"byteEnd":4},"features":[{"$type":"app.bsky.richtext.facet#tag","tag":"x"}]},
+            {"index":{"byteStart":0,"byteEnd":900},"features":[{"$type":"app.bsky.richtext.facet#tag","tag":"x"}]},
+            {"index":{"byteStart":5,"byteEnd":3},"features":[{"$type":"app.bsky.richtext.facet#tag","tag":"x"}]},
+            {"index":{"byteStart":0,"byteEnd":3},"features":[{"$type":"app.bsky.richtext.facet#link","uri":"javascript:alert(1)"}]},
+        ]);
+        let rt = rich_text(text, Some(&facets));
+        assert_eq!(rt.to_plain(), text);
+        assert!(inlines(&rt)
+            .iter()
+            .all(|i| !matches!(i, Inline::Link { .. })));
+        assert!(inlines(&rt).contains(&Inline::LineBreak));
+    }
+
+    #[test]
+    fn a_recorded_thread_runs_root_to_replies() {
+        let v: serde_json::Value = serde_json::from_str(THREAD).unwrap();
+        let t = map_thread(&v["thread"]);
+        assert_eq!(t.ancestors.len(), 2);
+        assert!(matches!(t.focus, ThreadNode::Post { .. }));
+        assert_eq!(t.replies.len(), 3);
+        assert!(t
+            .replies
+            .iter()
+            .all(|r| matches!(r.node, ThreadNode::Post { .. })));
+        let (ThreadNode::Post { post: root }, ThreadNode::Post { post: parent }) =
+            (&t.ancestors[0], &t.ancestors[1])
+        else {
+            panic!("ancestors should be posts");
+        };
+        assert!(root.created_at <= parent.created_at);
+    }
+
+    #[test]
+    fn hidden_branches_stay_visible_as_markers() {
+        let thread = json!({
+            "$type": "app.bsky.feed.defs#threadViewPost",
+            "post": {"uri":"at://did:plc:a/app.bsky.feed.post/1","cid":"c","author":{"did":"did:plc:a","handle":"a.test"},"record":{"text":"hi","createdAt":"2026-01-01T00:00:00Z"}},
+            "parent": {"$type":"app.bsky.feed.defs#blockedPost","uri":"at://x"},
+            "replies": [{"$type":"app.bsky.feed.defs#notFoundPost","uri":"at://y","notFound":true}]
+        });
+        let t = map_thread(&thread);
+        assert_eq!(t.ancestors, vec![ThreadNode::Blocked]);
+        assert_eq!(t.replies[0].node, ThreadNode::NotFound);
+    }
+}

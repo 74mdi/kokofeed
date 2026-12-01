@@ -109,3 +109,7 @@ The transport trait only does HTTP, so `_atproto` DNS TXT records cannot be read
 ## 017: atproto OAuth state lives in plain structs
 
 Login and refresh are free functions over a Transport. PendingLogin and Session are plain data the platform layer stores in the keystore. Nonces are kept per server and replayed once on use_dpop_nonce.
+
+## 018: Bluesky mapping skips bad posts instead of failing the page
+
+A feed item with no usable time or missing required fields is dropped. The rest of the page still shows. Facet offsets are bytes; facets that are out of range, split a character or overlap are ignored and the plain text is kept. Only http and https links become links. Quotes nest two levels, then fold.

@@ -1,0 +1,1217 @@
+{
+ "feed": [
+  {
+   "post": {
+    "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n3fbpqxoj227",
+    "cid": "bafyreidnn4x4zb2egxstpgwha4bfu2232mvq5ixygsevt4bvosvzynrsvu",
+    "author": {
+     "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+     "handle": "bsky.app",
+     "displayName": "Bluesky",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+     "associated": {
+      "chat": {
+       "allowIncoming": "none"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2023-04-12T04:53:57.057Z",
+     "verification": {
+      "verifications": [],
+      "verifiedStatus": "none",
+      "trustedVerifierStatus": "valid"
+     },
+     "status": {
+      "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.actor.status/self",
+      "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+      "record": {
+       "$type": "app.bsky.actor.status",
+       "createdAt": "2026-10-20T16:00:37.680Z",
+       "durationMinutes": 60,
+       "embed": {
+        "$type": "app.bsky.embed.external",
+        "external": {
+         "$type": "app.bsky.embed.external#external",
+         "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+         "thumb": {
+          "$type": "blob",
+          "ref": {
+           "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+          },
+          "mimeType": "image/jpeg",
+          "size": 195438
+         },
+         "title": "e.w. niedermeyer is live on Streamplace",
+         "uri": "https://stream.place/niedermeyer.online"
+        }
+       },
+       "status": "app.bsky.actor.status#live"
+      },
+      "status": "app.bsky.actor.status#live",
+      "embed": {
+       "external": {
+        "uri": "https://stream.place/niedermeyer.online",
+        "title": "e.w. niedermeyer is live on Streamplace",
+        "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+        "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+       },
+       "$type": "app.bsky.embed.external#view"
+      },
+      "labels": [],
+      "expiresAt": "2026-10-20T17:00:37.680Z",
+      "isActive": false
+     }
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "createdAt": "2026-11-28T17:58:10.156Z",
+     "embed": {
+      "$type": "app.bsky.embed.record",
+      "record": {
+       "cid": "bafyreife3kjivaoiu5wt7ul46aedmjug6oyslnnu2wr5ac7oeuwxbvxqbe",
+       "uri": "at://did:plc:epihigio3d7un7u3gpqiy5gv/app.bsky.feed.post/3n3fbkrxm5k2t"
+      }
+     },
+     "langs": [
+      "en"
+     ],
+     "text": "That's just science \ud83d\udc47"
+    },
+    "embed": {
+     "record": {
+      "uri": "at://did:plc:epihigio3d7un7u3gpqiy5gv/app.bsky.feed.post/3n3fbkrxm5k2t",
+      "cid": "bafyreife3kjivaoiu5wt7ul46aedmjug6oyslnnu2wr5ac7oeuwxbvxqbe",
+      "author": {
+       "did": "did:plc:epihigio3d7un7u3gpqiy5gv",
+       "handle": "drandrewthaler.bsky.social",
+       "displayName": "Andrew D Thaler",
+       "pronouns": "he/him",
+       "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:epihigio3d7un7u3gpqiy5gv/bafkreicf23i6lgd5a2mb6bexvat2la6tbrpsekjxa72ymdmpos3cjh4ofy",
+       "associated": {
+        "chat": {
+         "allowIncoming": "following"
+        },
+        "activitySubscription": {
+         "allowSubscriptions": "followers"
+        }
+       },
+       "labels": [],
+       "createdAt": "2023-05-02T19:06:50.480Z",
+       "verification": {
+        "verifications": [
+         {
+          "issuer": "did:plc:z72i7hdynmk6r22z27h6tvur",
+          "issuerDisplayName": "Bluesky",
+          "issuerHandle": "bsky.app",
+          "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.graph.verification/3ms76io4si72q",
+          "isValid": true,
+          "createdAt": "2026-08-03T18:57:47.701Z"
+         }
+        ],
+        "verifiedStatus": "valid",
+        "trustedVerifierStatus": "none"
+       }
+      },
+      "value": {
+       "$type": "app.bsky.feed.post",
+       "createdAt": "2026-11-28T17:55:23.430Z",
+       "embed": {
+        "$type": "app.bsky.embed.record",
+        "record": {
+         "cid": "bafyreien5msrv6y7amljhykjgw7hvpb47f4yu5jssovizpyre66m2xoeby",
+         "uri": "at://did:plc:uc2yqahntlmpbxxxbnokjoog/app.bsky.feed.post/3n3fag7ierc2r"
+        }
+       },
+       "langs": [
+        "en"
+       ],
+       "text": "Bluesky now travelling faster than shockwaves. \n\nI know we make The Juice jokes too much, but the first time it became clear that Twitter was a thing was the 2011 DC quake when the tweets hit faster than the quake."
+      },
+      "labels": [],
+      "likeCount": 361,
+      "replyCount": 1,
+      "repostCount": 55,
+      "quoteCount": 4,
+      "indexedAt": "2026-11-28T17:55:23.146Z",
+      "embeds": [
+       {
+        "record": {
+         "uri": "at://did:plc:uc2yqahntlmpbxxxbnokjoog/app.bsky.feed.post/3n3fag7ierc2r",
+         "cid": "bafyreien5msrv6y7amljhykjgw7hvpb47f4yu5jssovizpyre66m2xoeby",
+         "author": {
+          "did": "did:plc:uc2yqahntlmpbxxxbnokjoog",
+          "handle": "celestelabedz.bsky.social",
+          "displayName": "Celeste Labedz",
+          "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:uc2yqahntlmpbxxxbnokjoog/bafkreigmrhg6vf46kpoetukdfq4cykxs3wipczrclz5jbo3y5rlxc6oizy",
+          "associated": {
+           "chat": {
+            "allowIncoming": "following"
+           },
+           "activitySubscription": {
+            "allowSubscriptions": "followers"
+           }
+          },
+          "labels": [],
+          "createdAt": "2023-05-02T17:06:01.898Z"
+         },
+         "value": {
+          "$type": "app.bsky.feed.post",
+          "createdAt": "2026-11-28T17:34:56.098Z",
+          "embed": {
+           "$type": "app.bsky.embed.record",
+           "record": {
+            "cid": "bafyreiagsbulo2bmyg3ws77ezm3zhbqyndnqwibdqmjpzpkw5iuzx2om5a",
+            "uri": "at://did:plc:555c53zqgqs55yh6gvttf5uv/app.bsky.feed.post/3n3fa7dmq5c2w"
+           }
+          },
+          "langs": [
+           "en"
+          ],
+          "text": "I saw this post before receiving my USGS ENS text message.\n\nBluesky has the juice."
+         },
+         "labels": [],
+         "likeCount": 402,
+         "replyCount": 9,
+         "repostCount": 36,
+         "quoteCount": 3,
+         "opThreadPostIndex": 1,
+         "opThreadPostCount": 2,
+         "indexedAt": "2026-11-28T17:34:56.442Z",
+         "$type": "app.bsky.embed.record#viewRecord"
+        },
+        "$type": "app.bsky.embed.record#view"
+       }
+      ],
+      "$type": "app.bsky.embed.record#viewRecord"
+     },
+     "$type": "app.bsky.embed.record#view"
+    },
+    "bookmarkCount": 43,
+    "replyCount": 31,
+    "repostCount": 509,
+    "likeCount": 7974,
+    "quoteCount": 6,
+    "indexedAt": "2026-11-28T17:58:10.343Z",
+    "labels": []
+   }
+  },
+  {
+   "post": {
+    "uri": "at://did:plc:5ih5t6rz2qpq6ef6menpbogb/app.bsky.feed.post/3n3axw5wqu22q",
+    "cid": "bafyreifeu5uvyuwmraimc7jwrgbvjdwh7ctema46w4skf4xiwvwlswgz7u",
+    "author": {
+     "did": "did:plc:5ih5t6rz2qpq6ef6menpbogb",
+     "handle": "pawlbologna.bsky.social",
+     "displayName": "Paul",
+     "pronouns": "he/him",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:5ih5t6rz2qpq6ef6menpbogb/bafkreiaghzoclz2fbampxqze7kqj43fnoj7yeufjnleqstdqtud76c67za",
+     "associated": {
+      "chat": {
+       "allowIncoming": "all"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2023-05-05T13:29:09.679Z"
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "createdAt": "2026-11-27T00:52:08.709Z",
+     "embed": {
+      "$type": "app.bsky.embed.record",
+      "record": {
+       "cid": "bafyreidgq7obamutn5ymk7u62nbspkn4ztbv3uujvfov7kj6nsuwxnbri4",
+       "uri": "at://did:plc:vpkhqolt662uhesyj6nxm7ys/app.bsky.feed.generator/infreq"
+      }
+     },
+     "langs": [
+      "en"
+     ],
+     "text": "The quiet posters feed is really good. See your quieter follows and give them some Thanksgiving gratitude."
+    },
+    "embed": {
+     "record": {
+      "uri": "at://did:plc:vpkhqolt662uhesyj6nxm7ys/app.bsky.feed.generator/infreq",
+      "cid": "bafyreidgq7obamutn5ymk7u62nbspkn4ztbv3uujvfov7kj6nsuwxnbri4",
+      "did": "did:web:feeds.bluesky.day",
+      "creator": {
+       "did": "did:plc:vpkhqolt662uhesyj6nxm7ys",
+       "handle": "why.bsky.world",
+       "displayName": "Why",
+       "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:vpkhqolt662uhesyj6nxm7ys/bafkreiaapfwlbewgzbbutzg5yjk34tggeuctx3pq3hqasmy7iprrym6q4i",
+       "associated": {
+        "chat": {
+         "allowIncoming": "all"
+        },
+        "activitySubscription": {
+         "allowSubscriptions": "mutuals"
+        },
+        "germ": {
+         "showButtonTo": "usersIFollow",
+         "messageMeUrl": "https://landing.ger.mx/newUser"
+        }
+       },
+       "labels": [],
+       "createdAt": "2022-11-17T01:04:43.624Z",
+       "description": "Wandering Wizard Utopian\n\nGeneral Partner @mana.inc\n\n\ud83c\udf33",
+       "indexedAt": "2026-07-10T20:15:17.065Z"
+      },
+      "displayName": "Quiet Posters",
+      "description": "Posts from your quieter followers",
+      "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:vpkhqolt662uhesyj6nxm7ys/bafkreigpxhbzcwowt3fu6zrhdlen5hdw4onza2lnzg4rv7h5oddvhy4rpq",
+      "likeCount": 16836,
+      "labels": [],
+      "indexedAt": "2024-05-22T09:23:47.233Z",
+      "$type": "app.bsky.feed.defs#generatorView"
+     },
+     "$type": "app.bsky.embed.record#view"
+    },
+    "bookmarkCount": 103,
+    "replyCount": 26,
+    "repostCount": 116,
+    "likeCount": 1530,
+    "quoteCount": 9,
+    "indexedAt": "2026-11-27T00:52:09.147Z",
+    "labels": [],
+    "threadgate": {
+     "uri": "at://did:plc:5ih5t6rz2qpq6ef6menpbogb/app.bsky.feed.threadgate/3n3axw5wqu22q",
+     "cid": "bafyreifr6kflh3xp7clm2hr5nttxxu5jfgow6fbbqgc5o3azvmu5wfkrb4",
+     "record": {
+      "$type": "app.bsky.feed.threadgate",
+      "createdAt": "2026-11-30T22:02:08.720Z",
+      "hiddenReplies": [
+       "at://did:plc:542jb2yvipt7coa54zgtbdab/app.bsky.feed.post/3n3aywybavi2x",
+       "at://did:plc:yq2rla5nv4w47uptnkmaldl5/app.bsky.feed.post/3n3f7i7od5u2c",
+       "at://did:plc:5naauqt3yjczsagpeabdoj6g/app.bsky.feed.post/3n3kq7tcq3525"
+      ],
+      "post": "at://did:plc:5ih5t6rz2qpq6ef6menpbogb/app.bsky.feed.post/3n3axw5wqu22q"
+     },
+     "lists": []
+    }
+   },
+   "reason": {
+    "by": {
+     "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+     "handle": "bsky.app",
+     "displayName": "Bluesky",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+     "associated": {
+      "chat": {
+       "allowIncoming": "none"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2023-04-12T04:53:57.057Z",
+     "verification": {
+      "verifications": [],
+      "verifiedStatus": "none",
+      "trustedVerifierStatus": "valid"
+     },
+     "status": {
+      "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.actor.status/self",
+      "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+      "record": {
+       "$type": "app.bsky.actor.status",
+       "createdAt": "2026-10-20T16:00:37.680Z",
+       "durationMinutes": 60,
+       "embed": {
+        "$type": "app.bsky.embed.external",
+        "external": {
+         "$type": "app.bsky.embed.external#external",
+         "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+         "thumb": {
+          "$type": "blob",
+          "ref": {
+           "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+          },
+          "mimeType": "image/jpeg",
+          "size": 195438
+         },
+         "title": "e.w. niedermeyer is live on Streamplace",
+         "uri": "https://stream.place/niedermeyer.online"
+        }
+       },
+       "status": "app.bsky.actor.status#live"
+      },
+      "status": "app.bsky.actor.status#live",
+      "embed": {
+       "external": {
+        "uri": "https://stream.place/niedermeyer.online",
+        "title": "e.w. niedermeyer is live on Streamplace",
+        "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+        "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+       },
+       "$type": "app.bsky.embed.external#view"
+      },
+      "labels": [],
+      "expiresAt": "2026-10-20T17:00:37.680Z",
+      "isActive": false
+     }
+    },
+    "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.repost/3n3ayhbqgz62k",
+    "cid": "bafyreidfy4dx345koe3ecgw7lg74eygwkg6mqfqq3e3lvowh4pwi554lka",
+    "indexedAt": "2026-11-27T01:01:43.244Z",
+    "$type": "app.bsky.feed.defs#reasonRepost"
+   }
+  },
+  {
+   "post": {
+    "uri": "at://did:plc:dalbbospvxinrzc7a5clbnyj/app.bsky.feed.post/3n2xthjwiac22",
+    "cid": "bafyreicahfeh6pb3htyefflu7fcjjle7pqetqypmx2ko3ymvr6hbo2fi3e",
+    "author": {
+     "did": "did:plc:dalbbospvxinrzc7a5clbnyj",
+     "handle": "odpomery.bsky.social",
+     "displayName": "Owen D. Pomery",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:dalbbospvxinrzc7a5clbnyj/bafkreigbxpqxwqgngqy35jgpzh7pguqtklvfbffjr523hubgpcqgobnc5e",
+     "associated": {
+      "chat": {
+       "allowIncoming": "none",
+       "allowGroupInvites": "none"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2024-11-14T20:04:04.822Z"
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "createdAt": "2026-11-23T09:38:25.356Z",
+     "embed": {
+      "$type": "app.bsky.embed.video",
+      "aspectRatio": {
+       "height": 1302,
+       "width": 800
+      },
+      "presentation": "gif",
+      "video": {
+       "$type": "blob",
+       "ref": {
+        "$link": "bafkreidgg5yet4cavzeyh3hdljkh5ttfum7o27rqjvhyqpf7gslt55irsu"
+       },
+       "mimeType": "video/mp4",
+       "size": 714970
+      }
+     },
+     "facets": [
+      {
+       "$type": "app.bsky.richtext.facet",
+       "features": [
+        {
+         "$type": "app.bsky.richtext.facet#mention",
+         "did": "did:plc:z72i7hdynmk6r22z27h6tvur"
+        }
+       ],
+       "index": {
+        "byteEnd": 47,
+        "byteStart": 38
+       }
+      }
+     ],
+     "langs": [
+      "en"
+     ],
+     "text": "Night and day illustrations I did for @bsky.app earlier this year!"
+    },
+    "embed": {
+     "cid": "bafkreidgg5yet4cavzeyh3hdljkh5ttfum7o27rqjvhyqpf7gslt55irsu",
+     "playlist": "https://video.bsky.app/watch/did%3Aplc%3Adalbbospvxinrzc7a5clbnyj/bafkreidgg5yet4cavzeyh3hdljkh5ttfum7o27rqjvhyqpf7gslt55irsu/playlist.m3u8",
+     "thumbnail": "https://video.bsky.app/watch/did%3Aplc%3Adalbbospvxinrzc7a5clbnyj/bafkreidgg5yet4cavzeyh3hdljkh5ttfum7o27rqjvhyqpf7gslt55irsu/thumbnail.jpg",
+     "aspectRatio": {
+      "height": 1302,
+      "width": 800
+     },
+     "presentation": "gif",
+     "$type": "app.bsky.embed.video#view"
+    },
+    "bookmarkCount": 48,
+    "replyCount": 25,
+    "repostCount": 133,
+    "likeCount": 2552,
+    "quoteCount": 4,
+    "indexedAt": "2026-11-23T09:38:28.548Z",
+    "labels": []
+   },
+   "reason": {
+    "by": {
+     "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+     "handle": "bsky.app",
+     "displayName": "Bluesky",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+     "associated": {
+      "chat": {
+       "allowIncoming": "none"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2023-04-12T04:53:57.057Z",
+     "verification": {
+      "verifications": [],
+      "verifiedStatus": "none",
+      "trustedVerifierStatus": "valid"
+     },
+     "status": {
+      "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.actor.status/self",
+      "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+      "record": {
+       "$type": "app.bsky.actor.status",
+       "createdAt": "2026-10-20T16:00:37.680Z",
+       "durationMinutes": 60,
+       "embed": {
+        "$type": "app.bsky.embed.external",
+        "external": {
+         "$type": "app.bsky.embed.external#external",
+         "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+         "thumb": {
+          "$type": "blob",
+          "ref": {
+           "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+          },
+          "mimeType": "image/jpeg",
+          "size": 195438
+         },
+         "title": "e.w. niedermeyer is live on Streamplace",
+         "uri": "https://stream.place/niedermeyer.online"
+        }
+       },
+       "status": "app.bsky.actor.status#live"
+      },
+      "status": "app.bsky.actor.status#live",
+      "embed": {
+       "external": {
+        "uri": "https://stream.place/niedermeyer.online",
+        "title": "e.w. niedermeyer is live on Streamplace",
+        "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+        "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+       },
+       "$type": "app.bsky.embed.external#view"
+      },
+      "labels": [],
+      "expiresAt": "2026-10-20T17:00:37.680Z",
+      "isActive": false
+     }
+    },
+    "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.repost/3n2ykhgqo5v2u",
+    "cid": "bafyreidm2fnbqecws7i623s32n74gesolceolk6thy6c3a27dcb7odagq4",
+    "indexedAt": "2026-11-23T16:29:58.241Z",
+    "$type": "app.bsky.feed.defs#reasonRepost"
+   }
+  },
+  {
+   "post": {
+    "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2ozugncr22j",
+    "cid": "bafyreidcyxhxojsqiicafyah4sa6qqf474nm7kamvfddkamqzywtzlrng4",
+    "author": {
+     "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+     "handle": "bsky.app",
+     "displayName": "Bluesky",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+     "associated": {
+      "chat": {
+       "allowIncoming": "none"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2023-04-12T04:53:57.057Z",
+     "verification": {
+      "verifications": [],
+      "verifiedStatus": "none",
+      "trustedVerifierStatus": "valid"
+     },
+     "status": {
+      "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.actor.status/self",
+      "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+      "record": {
+       "$type": "app.bsky.actor.status",
+       "createdAt": "2026-10-20T16:00:37.680Z",
+       "durationMinutes": 60,
+       "embed": {
+        "$type": "app.bsky.embed.external",
+        "external": {
+         "$type": "app.bsky.embed.external#external",
+         "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+         "thumb": {
+          "$type": "blob",
+          "ref": {
+           "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+          },
+          "mimeType": "image/jpeg",
+          "size": 195438
+         },
+         "title": "e.w. niedermeyer is live on Streamplace",
+         "uri": "https://stream.place/niedermeyer.online"
+        }
+       },
+       "status": "app.bsky.actor.status#live"
+      },
+      "status": "app.bsky.actor.status#live",
+      "embed": {
+       "external": {
+        "uri": "https://stream.place/niedermeyer.online",
+        "title": "e.w. niedermeyer is live on Streamplace",
+        "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+        "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+       },
+       "$type": "app.bsky.embed.external#view"
+      },
+      "labels": [],
+      "expiresAt": "2026-10-20T17:00:37.680Z",
+      "isActive": false
+     }
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "createdAt": "2026-11-19T21:39:02.924Z",
+     "langs": [
+      "en"
+     ],
+     "reply": {
+      "parent": {
+       "cid": "bafyreicukrrriqobyd7rnkyheos3afuubvwrqddmhvjjkxu4bpt6bz2jnq",
+       "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitysuc2j"
+      },
+      "root": {
+       "cid": "bafyreihjpuz225u5djer7b6oqj5aszoqcblsjogyzlkr2ipw65cz3sk45m",
+       "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j"
+      }
+     },
+     "text": "View counts\u2014now available in beta\u2014appear on posts from Nov 18 and later with 100+ views. \n\nAgain, they only appear on your own posts, and only you can see them. Enable beta features in settings to try them out, and let us know what you think."
+    },
+    "bookmarkCount": 25,
+    "replyCount": 82,
+    "repostCount": 74,
+    "likeCount": 1502,
+    "quoteCount": 30,
+    "indexedAt": "2026-11-19T21:39:03.262Z",
+    "labels": []
+   },
+   "reply": {
+    "root": {
+     "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j",
+     "cid": "bafyreihjpuz225u5djer7b6oqj5aszoqcblsjogyzlkr2ipw65cz3sk45m",
+     "author": {
+      "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+      "handle": "bsky.app",
+      "displayName": "Bluesky",
+      "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+      "associated": {
+       "chat": {
+        "allowIncoming": "none"
+       },
+       "activitySubscription": {
+        "allowSubscriptions": "followers"
+       }
+      },
+      "labels": [],
+      "createdAt": "2023-04-12T04:53:57.057Z",
+      "verification": {
+       "verifications": [],
+       "verifiedStatus": "none",
+       "trustedVerifierStatus": "valid"
+      },
+      "status": {
+       "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.actor.status/self",
+       "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+       "record": {
+        "$type": "app.bsky.actor.status",
+        "createdAt": "2026-10-20T16:00:37.680Z",
+        "durationMinutes": 60,
+        "embed": {
+         "$type": "app.bsky.embed.external",
+         "external": {
+          "$type": "app.bsky.embed.external#external",
+          "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+          "thumb": {
+           "$type": "blob",
+           "ref": {
+            "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+           },
+           "mimeType": "image/jpeg",
+           "size": 195438
+          },
+          "title": "e.w. niedermeyer is live on Streamplace",
+          "uri": "https://stream.place/niedermeyer.online"
+         }
+        },
+        "status": "app.bsky.actor.status#live"
+       },
+       "status": "app.bsky.actor.status#live",
+       "embed": {
+        "external": {
+         "uri": "https://stream.place/niedermeyer.online",
+         "title": "e.w. niedermeyer is live on Streamplace",
+         "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+         "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+        },
+        "$type": "app.bsky.embed.external#view"
+       },
+       "labels": [],
+       "expiresAt": "2026-10-20T17:00:37.680Z",
+       "isActive": false
+      }
+     },
+     "record": {
+      "$type": "app.bsky.feed.post",
+      "createdAt": "2026-11-19T18:33:36.813Z",
+      "embed": {
+       "$type": "app.bsky.embed.video",
+       "alt": "A video demonstrating the new post views feature\u2014now in beta. Hoagie the dog has posted, \"Day 47 of asking for a second breakfast. Morale remains high.\" We zoom in and see the view count pop up in small gray type between the date and the reply settings.",
+       "aspectRatio": {
+        "height": 1728,
+        "width": 1080
+       },
+       "presentation": "default",
+       "video": {
+        "$type": "blob",
+        "ref": {
+         "$link": "bafkreiavlqznqay24hdpwzzr7tjsy65gbjggiwug2djr6nfw7lszaztrk4"
+        },
+        "mimeType": "video/mp4",
+        "size": 2269702
+       }
+      },
+      "facets": [
+       {
+        "features": [
+         {
+          "$type": "app.bsky.richtext.facet#link",
+          "uri": "https://bsky.app/settings/beta-features"
+         }
+        ],
+        "index": {
+         "byteEnd": 257,
+         "byteStart": 233
+        }
+       }
+      ],
+      "langs": [
+       "en"
+      ],
+      "text": "v1.138 is live!\n\nView counts are available in beta! Now you can see how many people your posts are reaching. The numbers are private \u2014 they only appear on your own posts and only to you. To turn them on, enable beta features here: bsky.app/settings/bet.... Let us know what you think."
+     },
+     "embed": {
+      "cid": "bafkreiavlqznqay24hdpwzzr7tjsy65gbjggiwug2djr6nfw7lszaztrk4",
+      "playlist": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreiavlqznqay24hdpwzzr7tjsy65gbjggiwug2djr6nfw7lszaztrk4/playlist.m3u8",
+      "thumbnail": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreiavlqznqay24hdpwzzr7tjsy65gbjggiwug2djr6nfw7lszaztrk4/thumbnail.jpg",
+      "alt": "A video demonstrating the new post views feature\u2014now in beta. Hoagie the dog has posted, \"Day 47 of asking for a second breakfast. Morale remains high.\" We zoom in and see the view count pop up in small gray type between the date and the reply settings.",
+      "aspectRatio": {
+       "height": 1728,
+       "width": 1080
+      },
+      "presentation": "default",
+      "$type": "app.bsky.embed.video#view"
+     },
+     "bookmarkCount": 222,
+     "replyCount": 794,
+     "repostCount": 378,
+     "likeCount": 2896,
+     "quoteCount": 1178,
+     "indexedAt": "2026-11-19T18:33:38.543Z",
+     "labels": [],
+     "threadgate": {
+      "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.threadgate/3n2opitxdyc2j",
+      "cid": "bafyreidxct6gv2dpd2avrof3eotx4cga2gaw4smafvqagevgxeegqckuxi",
+      "record": {
+       "$type": "app.bsky.feed.threadgate",
+       "createdAt": "2026-11-22T00:49:18.001Z",
+       "hiddenReplies": [
+        "at://did:plc:tiu2alxqdxwbxctgom5pqxyj/app.bsky.feed.post/3n2p5exql3c2s"
+       ],
+       "post": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j"
+      },
+      "lists": []
+     },
+     "$type": "app.bsky.feed.defs#postView"
+    },
+    "parent": {
+     "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitysuc2j",
+     "cid": "bafyreicukrrriqobyd7rnkyheos3afuubvwrqddmhvjjkxu4bpt6bz2jnq",
+     "author": {
+      "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+      "handle": "bsky.app",
+      "displayName": "Bluesky",
+      "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+      "associated": {
+       "chat": {
+        "allowIncoming": "none"
+       },
+       "activitySubscription": {
+        "allowSubscriptions": "followers"
+       }
+      },
+      "labels": [],
+      "createdAt": "2023-04-12T04:53:57.057Z",
+      "verification": {
+       "verifications": [],
+       "verifiedStatus": "none",
+       "trustedVerifierStatus": "valid"
+      },
+      "status": {
+       "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.actor.status/self",
+       "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+       "record": {
+        "$type": "app.bsky.actor.status",
+        "createdAt": "2026-10-20T16:00:37.680Z",
+        "durationMinutes": 60,
+        "embed": {
+         "$type": "app.bsky.embed.external",
+         "external": {
+          "$type": "app.bsky.embed.external#external",
+          "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+          "thumb": {
+           "$type": "blob",
+           "ref": {
+            "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+           },
+           "mimeType": "image/jpeg",
+           "size": 195438
+          },
+          "title": "e.w. niedermeyer is live on Streamplace",
+          "uri": "https://stream.place/niedermeyer.online"
+         }
+        },
+        "status": "app.bsky.actor.status#live"
+       },
+       "status": "app.bsky.actor.status#live",
+       "embed": {
+        "external": {
+         "uri": "https://stream.place/niedermeyer.online",
+         "title": "e.w. niedermeyer is live on Streamplace",
+         "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+         "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+        },
+        "$type": "app.bsky.embed.external#view"
+       },
+       "labels": [],
+       "expiresAt": "2026-10-20T17:00:37.680Z",
+       "isActive": false
+      }
+     },
+     "record": {
+      "$type": "app.bsky.feed.post",
+      "createdAt": "2026-11-19T18:33:36.814Z",
+      "embed": {
+       "$type": "app.bsky.embed.video",
+       "alt": "A video demonstrating the new share sheet. Kiki (a cat) has posted a snarling selfie with the text \"My face when someone says they're 'not really a cat person.' Send this to someone who needs to hear it.\" When the share button is tapped, we see the share sheet pop up with profile images of Kiki's animal friends, plus icons of messaging and social apps on Kiki's phone. Kiki chooses \"Messages\" and shares the post with Hoagie, a dog. Hoagie needed to hear it!",
+       "aspectRatio": {
+        "height": 1620,
+        "width": 1080
+       },
+       "presentation": "default",
+       "video": {
+        "$type": "blob",
+        "ref": {
+         "$link": "bafkreiapzmyzxc72yow7zhko4fgykat7ppbcvnz4wv7okwcwnesbasy5um"
+        },
+        "mimeType": "video/mp4",
+        "size": 3889332
+       }
+      },
+      "langs": [
+       "en"
+      ],
+      "reply": {
+       "parent": {
+        "cid": "bafyreihjpuz225u5djer7b6oqj5aszoqcblsjogyzlkr2ipw65cz3sk45m",
+        "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j"
+       },
+       "root": {
+        "cid": "bafyreihjpuz225u5djer7b6oqj5aszoqcblsjogyzlkr2ipw65cz3sk45m",
+        "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2opitxdyc2j"
+       }
+      },
+      "text": "We\u2019ve also made it easier to share posts from Bluesky. When you tap the arrow icon on mobile, you\u2019ll now have the option of sharing directly to your other apps."
+     },
+     "embed": {
+      "cid": "bafkreiapzmyzxc72yow7zhko4fgykat7ppbcvnz4wv7okwcwnesbasy5um",
+      "playlist": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreiapzmyzxc72yow7zhko4fgykat7ppbcvnz4wv7okwcwnesbasy5um/playlist.m3u8",
+      "thumbnail": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreiapzmyzxc72yow7zhko4fgykat7ppbcvnz4wv7okwcwnesbasy5um/thumbnail.jpg",
+      "alt": "A video demonstrating the new share sheet. Kiki (a cat) has posted a snarling selfie with the text \"My face when someone says they're 'not really a cat person.' Send this to someone who needs to hear it.\" When the share button is tapped, we see the share sheet pop up with profile images of Kiki's animal friends, plus icons of messaging and social apps on Kiki's phone. Kiki chooses \"Messages\" and shares the post with Hoagie, a dog. Hoagie needed to hear it!",
+      "aspectRatio": {
+       "height": 1620,
+       "width": 1080
+      },
+      "presentation": "default",
+      "$type": "app.bsky.embed.video#view"
+     },
+     "bookmarkCount": 43,
+     "replyCount": 49,
+     "repostCount": 112,
+     "likeCount": 1856,
+     "quoteCount": 15,
+     "indexedAt": "2026-11-19T18:33:38.544Z",
+     "labels": [],
+     "$type": "app.bsky.feed.defs#postView"
+    },
+    "grandparentAuthor": {
+     "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+     "handle": "bsky.app",
+     "displayName": "Bluesky",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+     "associated": {
+      "chat": {
+       "allowIncoming": "none"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2023-04-12T04:53:57.057Z",
+     "verification": {
+      "verifications": [],
+      "verifiedStatus": "none",
+      "trustedVerifierStatus": "valid"
+     },
+     "status": {
+      "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.actor.status/self",
+      "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+      "record": {
+       "$type": "app.bsky.actor.status",
+       "createdAt": "2026-10-20T16:00:37.680Z",
+       "durationMinutes": 60,
+       "embed": {
+        "$type": "app.bsky.embed.external",
+        "external": {
+         "$type": "app.bsky.embed.external#external",
+         "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+         "thumb": {
+          "$type": "blob",
+          "ref": {
+           "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+          },
+          "mimeType": "image/jpeg",
+          "size": 195438
+         },
+         "title": "e.w. niedermeyer is live on Streamplace",
+         "uri": "https://stream.place/niedermeyer.online"
+        }
+       },
+       "status": "app.bsky.actor.status#live"
+      },
+      "status": "app.bsky.actor.status#live",
+      "embed": {
+       "external": {
+        "uri": "https://stream.place/niedermeyer.online",
+        "title": "e.w. niedermeyer is live on Streamplace",
+        "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+        "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+       },
+       "$type": "app.bsky.embed.external#view"
+      },
+      "labels": [],
+      "expiresAt": "2026-10-20T17:00:37.680Z",
+      "isActive": false
+     }
+    }
+   },
+   "opThreadPostIndex": 3,
+   "opThreadPostCount": 3
+  },
+  {
+   "post": {
+    "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2m24be4e223",
+    "cid": "bafyreidmek54k7omtngzcobp6dwrszrcmulo77uhgo2uttgmm5vwkwcdda",
+    "author": {
+     "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+     "handle": "bsky.app",
+     "displayName": "Bluesky",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+     "associated": {
+      "chat": {
+       "allowIncoming": "none"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2023-04-12T04:53:57.057Z",
+     "verification": {
+      "verifications": [],
+      "verifiedStatus": "none",
+      "trustedVerifierStatus": "valid"
+     },
+     "status": {
+      "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.actor.status/self",
+      "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+      "record": {
+       "$type": "app.bsky.actor.status",
+       "createdAt": "2026-10-20T16:00:37.680Z",
+       "durationMinutes": 60,
+       "embed": {
+        "$type": "app.bsky.embed.external",
+        "external": {
+         "$type": "app.bsky.embed.external#external",
+         "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+         "thumb": {
+          "$type": "blob",
+          "ref": {
+           "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+          },
+          "mimeType": "image/jpeg",
+          "size": 195438
+         },
+         "title": "e.w. niedermeyer is live on Streamplace",
+         "uri": "https://stream.place/niedermeyer.online"
+        }
+       },
+       "status": "app.bsky.actor.status#live"
+      },
+      "status": "app.bsky.actor.status#live",
+      "embed": {
+       "external": {
+        "uri": "https://stream.place/niedermeyer.online",
+        "title": "e.w. niedermeyer is live on Streamplace",
+        "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+        "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+       },
+       "$type": "app.bsky.embed.external#view"
+      },
+      "labels": [],
+      "expiresAt": "2026-10-20T17:00:37.680Z",
+      "isActive": false
+     }
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "createdAt": "2026-11-18T17:05:26.596Z",
+     "embed": {
+      "$type": "app.bsky.embed.images",
+      "images": [
+       {
+        "alt": "Graphic showing the Germ DM button at the top of a Bluesky profile.",
+        "aspectRatio": {
+         "height": 2400,
+         "width": 2400
+        },
+        "image": {
+         "$type": "blob",
+         "ref": {
+          "$link": "bafkreiau3zyexluy3ri4q4az2fiiagzsmn5x4drfv2pttv7z4bzxd7nopu"
+         },
+         "mimeType": "image/jpeg",
+         "size": 1216309
+        }
+       }
+      ]
+     },
+     "facets": [
+      {
+       "$type": "app.bsky.richtext.facet",
+       "features": [
+        {
+         "$type": "app.bsky.richtext.facet#mention",
+         "did": "did:plc:4yvwfwxfz5sney4twepuzdu7"
+        }
+       ],
+       "index": {
+        "byteEnd": 281,
+        "byteStart": 265
+       }
+      }
+     ],
+     "langs": [
+      "en"
+     ],
+     "text": "Encrypted DMs from your Bluesky profile\u2014now for Android and iOS!\n\nOur friends at Germ have built end-to-end encrypted messaging, including voice notes, on the same open protocol as Bluesky. Log in to Germ with your Bluesky account for fully private DMs.\n\nTry it: @germnetwork.com"
+    },
+    "embed": {
+     "images": [
+      {
+       "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreiau3zyexluy3ri4q4az2fiiagzsmn5x4drfv2pttv7z4bzxd7nopu",
+       "fullsize": "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreiau3zyexluy3ri4q4az2fiiagzsmn5x4drfv2pttv7z4bzxd7nopu",
+       "alt": "Graphic showing the Germ DM button at the top of a Bluesky profile.",
+       "aspectRatio": {
+        "height": 2400,
+        "width": 2400
+       }
+      }
+     ],
+     "$type": "app.bsky.embed.images#view"
+    },
+    "bookmarkCount": 510,
+    "replyCount": 137,
+    "repostCount": 544,
+    "likeCount": 3376,
+    "quoteCount": 144,
+    "indexedAt": "2026-11-18T17:05:30.047Z",
+    "labels": [],
+    "threadgate": {
+     "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.threadgate/3n2m24be4e223",
+     "cid": "bafyreidmo3dikc6jk6arxupivpnoe6ldnxqtwealo4wjnsbuhlgyfaxtxi",
+     "record": {
+      "$type": "app.bsky.feed.threadgate",
+      "createdAt": "2026-11-19T04:14:14.523Z",
+      "hiddenReplies": [
+       "at://did:plc:mmdoq2ungwugguqmhlihjza4/app.bsky.feed.post/3n2mogpoggt23"
+      ],
+      "post": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n2m24be4e223"
+     },
+     "lists": []
+    }
+   },
+   "opThreadPostIndex": 1,
+   "opThreadPostCount": 2
+  },
+  {
+   "post": {
+    "uri": "at://did:plc:i6y3jdklpvkjvynvsrnqfdoq/app.bsky.feed.post/3mzbaqqaths25",
+    "cid": "bafyreicjcp3lbiit73rp7zrj2le6kyswx52v3uq4rtb7xzbtm24crtsny4",
+    "author": {
+     "did": "did:plc:i6y3jdklpvkjvynvsrnqfdoq",
+     "handle": "graze.social",
+     "displayName": "Graze Social",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:i6y3jdklpvkjvynvsrnqfdoq/bafkreiacbpvn3haio6rvweerjhuxe35dry4g5fa625l2wf3afxpsrutlpa",
+     "associated": {
+      "chat": {
+       "allowIncoming": "all"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2024-11-28T20:38:23.346Z",
+     "verification": {
+      "verifications": [
+       {
+        "issuer": "did:plc:z72i7hdynmk6r22z27h6tvur",
+        "issuerDisplayName": "Bluesky",
+        "issuerHandle": "bsky.app",
+        "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.graph.verification/3lndpwvfeqp2i",
+        "isValid": true,
+        "createdAt": "2025-04-21T10:48:27.508Z"
+       }
+      ],
+      "verifiedStatus": "valid",
+      "trustedVerifierStatus": "none"
+     }
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "createdAt": "2026-11-01T16:39:47.011Z",
+     "embed": {
+      "$type": "app.bsky.embed.external",
+      "external": {
+       "description": "Vetted coverage of the 2026 midterms, by state.",
+       "thumb": {
+        "$type": "blob",
+        "ref": {
+         "$link": "bafkreihfcwk23ynxgbe7t655nrxaajctjs5l3ef4zqjuqy6hxm2t66zjgy"
+        },
+        "mimeType": "image/jpeg",
+        "size": 135724
+       },
+       "title": "Election Night 2026",
+       "uri": "https://midterms.graze.social/"
+      }
+     },
+     "langs": [
+      "en"
+     ],
+     "text": "Trying to stay on top of the midterms? We've got you. Follow along as the night unfolds, across every race, here!"
+    },
+    "embed": {
+     "external": {
+      "uri": "https://midterms.graze.social/",
+      "title": "Election Night 2026",
+      "description": "Vetted coverage of the 2026 midterms, by state.",
+      "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:i6y3jdklpvkjvynvsrnqfdoq/bafkreihfcwk23ynxgbe7t655nrxaajctjs5l3ef4zqjuqy6hxm2t66zjgy"
+     },
+     "$type": "app.bsky.embed.external#view"
+    },
+    "bookmarkCount": 55,
+    "replyCount": 30,
+    "repostCount": 102,
+    "likeCount": 1428,
+    "quoteCount": 17,
+    "indexedAt": "2026-11-01T16:39:47.984Z",
+    "labels": []
+   },
+   "reason": {
+    "by": {
+     "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+     "handle": "bsky.app",
+     "displayName": "Bluesky",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+     "associated": {
+      "chat": {
+       "allowIncoming": "none"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2023-04-12T04:53:57.057Z",
+     "verification": {
+      "verifications": [],
+      "verifiedStatus": "none",
+      "trustedVerifierStatus": "valid"
+     },
+     "status": {
+      "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.actor.status/self",
+      "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+      "record": {
+       "$type": "app.bsky.actor.status",
+       "createdAt": "2026-10-20T16:00:37.680Z",
+       "durationMinutes": 60,
+       "embed": {
+        "$type": "app.bsky.embed.external",
+        "external": {
+         "$type": "app.bsky.embed.external#external",
+         "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+         "thumb": {
+          "$type": "blob",
+          "ref": {
+           "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+          },
+          "mimeType": "image/jpeg",
+          "size": 195438
+         },
+         "title": "e.w. niedermeyer is live on Streamplace",
+         "uri": "https://stream.place/niedermeyer.online"
+        }
+       },
+       "status": "app.bsky.actor.status#live"
+      },
+      "status": "app.bsky.actor.status#live",
+      "embed": {
+       "external": {
+        "uri": "https://stream.place/niedermeyer.online",
+        "title": "e.w. niedermeyer is live on Streamplace",
+        "description": "Elon Take The Wheel Livestream: Alex Gibney, Director of \"MUSK\"",
+        "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+       },
+       "$type": "app.bsky.embed.external#view"
+      },
+      "labels": [],
+      "expiresAt": "2026-10-20T17:00:37.680Z",
+      "isActive": false
+     }
+    },
+    "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.repost/3mzg6g4uofi2t",
+    "cid": "bafyreic5x2g7y4c7hcsrksufvljbfy3i2sj7cqkiwwqpfeeqsi7nh32fne",
+    "indexedAt": "2026-11-03T15:41:22.574Z",
+    "$type": "app.bsky.feed.defs#reasonRepost"
+   }
+  }
+ ],
+ "cursor": "2026-10-30T17:34:58.467Z"
+}
