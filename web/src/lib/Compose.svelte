@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Account, Post } from "../types";
+  import { onMount } from "svelte";
   import { publish } from "./core";
+  import { loadSetting, saveSetting } from "./vault";
 
   let {
     accounts,
@@ -22,6 +24,30 @@
   let busy = $state(false);
   let error = $state("");
 
+  // A draft is kept per reply target, so Cancel does not lose what was typed.
+  // svelte-ignore state_referenced_locally
+  const draftKey = `draft:${replyTo ? `${replyTo.account}:${replyTo.post.id}` : "new"}`;
+  let loaded = $state(false);
+
+  onMount(async () => {
+    const saved = await loadSetting(draftKey);
+    if (saved && text === "") text = saved;
+    loaded = true;
+  });
+
+  $effect(() => {
+    if (!loaded) return;
+    const value = text;
+    const timer = setTimeout(() => saveSetting(draftKey, value), 400);
+    return () => clearTimeout(timer);
+  });
+
+  async function discard() {
+    text = "";
+    await saveSetting(draftKey, "");
+    onclose();
+  }
+
   let chosen = $derived(accounts.find((a) => a.id === account));
   // Bluesky counts graphemes (300), Mastodon counts characters, and the limit differs by server.
   let limit = $derived(chosen?.network === "bluesky" ? 300 : null);
@@ -34,6 +60,7 @@
     error = "";
     try {
       await publish(account, text, replyTo?.post ?? null, chosen?.network === "mastodon" ? warning : "");
+      await saveSetting(draftKey, "");
       ondone();
     } catch (err) {
       error = String(err);
@@ -46,7 +73,8 @@
   <div class="row">
     <strong>{replyTo ? `Reply to @${replyTo.post.author.handle}` : "New post"}</strong>
     <span class="grow"></span>
-    <button type="button" class="link" onclick={onclose}>Cancel</button>
+    {#if text !== ""}<button type="button" class="link" onclick={discard}>Discard</button>{/if}
+    <button type="button" class="link" onclick={onclose}>Close</button>
   </div>
   {#if accounts.length > 1 && !replyTo}
     <select bind:value={account} aria-label="Post as">
