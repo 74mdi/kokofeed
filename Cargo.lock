@@ -918,6 +918,7 @@ version = "0.0.1"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
+ "getrandom 0.2.17",
  "hkdf",
  "kokofeed-http",
  "kokofeed-model",
