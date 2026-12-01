@@ -136,3 +136,22 @@ pub trait Transport: Send + Sync {
     /// A random number in `0.0..1.0`, used for backoff jitter.
     fn random(&self) -> f64;
 }
+
+/// One transport shared by several clients, for example one per signed-in account.
+impl<T: Transport + ?Sized> Transport for std::sync::Arc<T> {
+    fn send<'a>(&'a self, req: &'a Request) -> BoxFuture<'a, Result<Response, NetError>> {
+        (**self).send(req)
+    }
+
+    fn sleep(&self, duration: Duration) -> BoxFuture<'_, ()> {
+        (**self).sleep(duration)
+    }
+
+    fn now_ms(&self) -> i64 {
+        (**self).now_ms()
+    }
+
+    fn random(&self) -> f64 {
+        (**self).random()
+    }
+}

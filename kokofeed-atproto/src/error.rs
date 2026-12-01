@@ -27,6 +27,8 @@ pub enum AtprotoError {
     Denied(String),
     #[error("the server no longer accepts this sign-in, so sign in again")]
     SessionEnded,
+    #[error("the new sign-in could not be saved: {0}")]
+    Persist(String),
     #[error("this post cannot be sent: {0}")]
     InvalidPost(String),
     #[error("the server said no ({status} {error}): {message}")]

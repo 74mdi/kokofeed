@@ -15,7 +15,7 @@ use crate::oauth::{is_nonce_error, refresh_session, JtiSource, OAuthClient, Sess
 /// that dies in flight.
 const REFRESH_MARGIN_MS: i64 = 60_000;
 
-type Persist = Box<dyn Fn(&Session) + Send + Sync>;
+type Persist = Box<dyn Fn(&Session) -> Result<(), String> + Send + Sync>;
 
 /// One signed-in account talking to its own server.
 pub struct AuthedClient<T: Transport> {
@@ -28,8 +28,8 @@ pub struct AuthedClient<T: Transport> {
 }
 
 impl<T: Transport> AuthedClient<T> {
-    /// `persist` is called with every rotated session before it is used, so a refresh token
-    /// the server has already replaced is never the only copy.
+    /// `persist` is called with every rotated session. If saving fails the call reports it; the
+    /// new tokens stay in memory so the next call works.
     pub fn new(
         client: Client<T>,
         app: OAuthClient,
@@ -186,8 +186,10 @@ impl<T: Transport> AuthedClient<T> {
         }
         let mut jtis = self.jtis.lock().await;
         let next = refresh_session(&self.client, &self.app, &guard, &self.key, &mut *jtis).await?;
-        (self.persist)(&next);
+        // The new tokens are kept in memory first: the old refresh token is already spent, so
+        // a failed save must not also lose the working ones.
         *guard = next.clone();
+        (self.persist)(&next).map_err(AtprotoError::Persist)?;
         Ok(next)
     }
 }

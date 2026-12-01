@@ -248,3 +248,290 @@ fn duplicates_collapse_but_a_boost_stays_separate() {
     ]);
     assert_eq!(merged.items.len(), 2);
 }
+
+mod hub_tests {
+    use std::collections::HashMap;
+    use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+    use std::sync::Arc;
+
+    use kokofeed_atproto::{AtprotoError, DpopKey, OAuthClient, Session};
+    use kokofeed_http::testing::{json_ok, status, ScriptedTransport, Step};
+    use kokofeed_model::{Account, AccountId, FeedKind, Network, SessionState};
+
+    use crate::{
+        AccountBook, CoreError, Credentials, Entropy, Hub, Interaction, MemorySecrets, SecretError,
+        SecretStore,
+    };
+
+    const BSKY_FEED: &str =
+        include_str!("../../kokofeed-atproto/tests/fixtures/feed-bsky-app.json");
+    const MASTO_STATUS: &str =
+        include_str!("../../kokofeed-mastodon/tests/fixtures/status-reply.json");
+    const DID: &str = "did:plc:abcdefghijklmnopqrstuvwx";
+    const NOW: i64 = 1_700_000_000_000;
+
+    struct Counter(AtomicU8);
+
+    impl Entropy for Counter {
+        fn fill(&self, bytes: &mut [u8]) {
+            let n = self.0.fetch_add(1, Ordering::SeqCst);
+            bytes.fill(n);
+        }
+    }
+
+    /// Wraps a store so a test can make saving fail.
+    struct Flaky {
+        inner: MemorySecrets,
+        fail: Arc<AtomicBool>,
+    }
+
+    impl SecretStore for Flaky {
+        fn get(&self, key: &str) -> Result<Option<Vec<u8>>, SecretError> {
+            self.inner.get(key)
+        }
+
+        fn set(&self, key: &str, value: &[u8]) -> Result<(), SecretError> {
+            if self.fail.load(Ordering::SeqCst) {
+                return Err(SecretError("disk full".to_owned()));
+            }
+            self.inner.set(key, value)
+        }
+
+        fn remove(&self, key: &str) -> Result<(), SecretError> {
+            self.inner.remove(key)
+        }
+    }
+
+    fn account(id: &str, network: Network) -> Account {
+        Account {
+            id: AccountId(id.to_owned()),
+            network,
+            server: "example".to_owned(),
+            handle: id.to_owned(),
+            remote_id: kokofeed_model::RemoteId("1".to_owned()),
+            display_name: None,
+            avatar_url: None,
+            state: SessionState::Active,
+        }
+    }
+
+    fn bluesky_creds(expires_at_ms: i64) -> Credentials {
+        Credentials::Bluesky {
+            session: Box::new(Session {
+                did: DID.to_owned(),
+                handle: Some("me.test".to_owned()),
+                pds: "https://pds.example".to_owned(),
+                issuer: "https://bsky.social".to_owned(),
+                token_endpoint: "https://bsky.social/oauth/token".to_owned(),
+                revocation_endpoint: None,
+                access_token: "at-old".to_owned(),
+                refresh_token: "rt-old".to_owned(),
+                expires_at_ms,
+                scope: "atproto".to_owned(),
+                auth_nonce: None,
+                pds_nonce: None,
+            }),
+            dpop_key: DpopKey::from_random(&[42; 32]).unwrap().private_bytes(),
+        }
+    }
+
+    fn mastodon_creds() -> Credentials {
+        Credentials::Mastodon {
+            origin: "https://example.social".to_owned(),
+            client_id: "cid".to_owned(),
+            client_secret: "cs".to_owned(),
+            access_token: "masto-token".to_owned(),
+            scope: "read write follow push".to_owned(),
+        }
+    }
+
+    fn hub<S: SecretStore + 'static>(steps: Vec<Step>, secrets: S) -> Hub<ScriptedTransport, S> {
+        Hub::new(
+            ScriptedTransport::new(steps).with_clock(NOW),
+            AccountBook::new(secrets),
+            Arc::new(Counter(AtomicU8::new(1))),
+            "kokofeed-test/0",
+            OAuthClient {
+                client_id: "https://kokofeed.pages.dev/oauth/client-metadata-web.json".to_owned(),
+                redirect_uri: "https://kokofeed.pages.dev/oauth/callback".to_owned(),
+            },
+        )
+    }
+
+    fn rotated() -> String {
+        format!(
+            r#"{{"access_token":"at-new","token_type":"DPoP","refresh_token":"rt-new","expires_in":1800,"scope":"atproto","sub":"{DID}"}}"#
+        )
+    }
+
+    fn id(s: &str) -> AccountId {
+        AccountId(s.to_owned())
+    }
+
+    #[tokio::test]
+    async fn a_mastodon_account_fetches_with_its_token_and_returns_a_cursor() {
+        let body = format!("[{MASTO_STATUS}]");
+        let link = r#"<https://example.social/api/v1/timelines/home?max_id=99>; rel="next""#;
+        let h = hub(
+            vec![Step::any(status(200, &[("Link", link)], &body))],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("m", Network::Mastodon), mastodon_creds())
+            .unwrap();
+        let page = h.fetch(&id("m"), &FeedKind::Home, None).await.unwrap();
+        assert_eq!(page.posts.len(), 1);
+        assert_eq!(page.next_cursor.as_deref(), Some("99"));
+    }
+
+    #[tokio::test]
+    async fn an_expired_bluesky_session_is_refreshed_and_saved_before_the_feed_loads() {
+        let h = hub(
+            vec![
+                Step::any(status(200, &[], &rotated())),
+                Step::any(json_ok(BSKY_FEED)),
+            ],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("b", Network::Bluesky), bluesky_creds(5))
+            .unwrap();
+        let page = h.fetch(&id("b"), &FeedKind::Home, None).await.unwrap();
+        assert_eq!(page.posts.len(), 6);
+        match h.book().credentials(&id("b")).unwrap() {
+            Credentials::Bluesky { session, .. } => {
+                assert_eq!(
+                    (
+                        session.access_token.as_str(),
+                        session.refresh_token.as_str()
+                    ),
+                    ("at-new", "rt-new")
+                );
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_session_the_server_ended_is_marked_expired() {
+        let h = hub(
+            vec![Step::any(status(400, &[], r#"{"error":"invalid_grant"}"#))],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("b", Network::Bluesky), bluesky_creds(5))
+            .unwrap();
+        let err = h.fetch(&id("b"), &FeedKind::Home, None).await.unwrap_err();
+        assert_eq!(err, CoreError::Bluesky(AtprotoError::SessionEnded));
+        assert_eq!(h.book().list().unwrap()[0].state, SessionState::Expired);
+    }
+
+    #[tokio::test]
+    async fn a_failed_save_of_new_tokens_is_reported() {
+        let fail = Arc::new(AtomicBool::new(false));
+        let store = Flaky {
+            inner: MemorySecrets::default(),
+            fail: Arc::clone(&fail),
+        };
+        let h = hub(vec![Step::any(status(200, &[], &rotated()))], store);
+        h.book()
+            .add(account("b", Network::Bluesky), bluesky_creds(5))
+            .unwrap();
+        fail.store(true, Ordering::SeqCst);
+        let err = h.fetch(&id("b"), &FeedKind::Home, None).await.unwrap_err();
+        assert!(
+            matches!(err, CoreError::Bluesky(AtprotoError::Persist(ref m)) if m.contains("disk full"))
+        );
+    }
+
+    #[tokio::test]
+    async fn one_failing_account_does_not_hide_the_others() {
+        let h = hub(
+            vec![
+                Step::any(json_ok(BSKY_FEED)),
+                Step::any(status(
+                    401,
+                    &[],
+                    r#"{"error":"The access token is invalid"}"#,
+                )),
+            ],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("b", Network::Bluesky), bluesky_creds(NOW + 900_000))
+            .unwrap();
+        h.book()
+            .add(account("m", Network::Mastodon), mastodon_creds())
+            .unwrap();
+        let home = h.home_unified(&HashMap::new()).await.unwrap();
+        assert_eq!(home.page.items.len(), 6);
+        assert_eq!(home.failures.len(), 1);
+        assert_eq!(home.failures[0].0, id("m"));
+        assert!(home.cursors.contains_key(&id("b")));
+        assert!(home.page.items.iter().all(|i| i.account == id("b")));
+    }
+
+    #[tokio::test]
+    async fn liking_and_unliking_on_bluesky_keep_the_record_and_counts_in_step() {
+        let h = hub(
+            vec![
+                Step::any(json_ok(BSKY_FEED)),
+                Step::any(json_ok(&format!(
+                    r#"{{"uri":"at://{DID}/app.bsky.feed.like/1","cid":"c"}}"#
+                ))),
+                Step::any(json_ok("{}")),
+            ],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("b", Network::Bluesky), bluesky_creds(NOW + 900_000))
+            .unwrap();
+        let post = h
+            .fetch(&id("b"), &FeedKind::Home, None)
+            .await
+            .unwrap()
+            .posts
+            .remove(0);
+        let liked = h
+            .interact(&id("b"), &post, Interaction::Like)
+            .await
+            .unwrap();
+        assert!(liked.viewer.liked);
+        assert_eq!(liked.counts.likes, post.counts.likes + 1);
+        let record = liked.viewer.like_record.clone().unwrap();
+        assert!(record.ends_with("/app.bsky.feed.like/1"));
+        let undone = h
+            .interact(&id("b"), &liked, Interaction::Unlike)
+            .await
+            .unwrap();
+        assert!(!undone.viewer.liked && undone.viewer.like_record.is_none());
+        assert_eq!(undone.counts.likes, post.counts.likes);
+        let again = h.interact(&id("b"), &undone, Interaction::Unlike).await;
+        assert_eq!(again.unwrap_err(), CoreError::MissingRecord);
+    }
+
+    #[tokio::test]
+    async fn a_post_from_another_network_is_refused() {
+        let h = hub(
+            vec![Step::any(json_ok(BSKY_FEED))],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("b", Network::Bluesky), bluesky_creds(NOW + 900_000))
+            .unwrap();
+        h.book()
+            .add(account("m", Network::Mastodon), mastodon_creds())
+            .unwrap();
+        let post = h
+            .fetch(&id("b"), &FeedKind::Home, None)
+            .await
+            .unwrap()
+            .posts
+            .remove(0);
+        let err = h
+            .interact(&id("m"), &post, Interaction::Like)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, CoreError::Unsupported(_)));
+    }
+}

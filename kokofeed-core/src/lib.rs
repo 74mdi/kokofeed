@@ -12,10 +12,12 @@
 )]
 
 mod accounts;
+mod hub;
 mod merge;
 mod secrets;
 
 pub use accounts::{AccountBook, CoreError, Credentials};
+pub use hub::{Entropy, Hub, Interaction, UnifiedHome};
 pub use merge::{merge_home, MergedItem, MergedPage};
 pub use secrets::{MemorySecrets, SecretError, SecretStore};
 

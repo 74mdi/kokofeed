@@ -853,6 +853,7 @@ mod xrpc_tests {
                 if let Ok(mut v) = sink.lock() {
                     v.push(s.refresh_token.clone());
                 }
+                Ok(())
             }),
         );
         (a, saved)
@@ -1258,7 +1259,7 @@ mod api_tests {
                 n += 1;
                 format!("j{n}")
             }),
-            Box::new(|_: &Session| {}),
+            Box::new(|_: &Session| Ok(())),
         )
     }
 
@@ -1465,7 +1466,7 @@ mod compose_tests {
                 n += 1;
                 format!("j{n}")
             }),
-            Box::new(|_: &Session| {}),
+            Box::new(|_: &Session| Ok(())),
         )
     }
 

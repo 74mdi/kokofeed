@@ -35,6 +35,11 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
   - Native client metadata for desktop, android and ios added to the site (**not yet deployed or checked live**).
   - **Not done:** saved feed lists, moderation labeler subscriptions, drafts sync, video upload, link-card preview on compose, a real login against a live server.
 
+## Phase 4 (in progress): core and web client
+
+- [x] `kokofeed-core` (**tested** with scripted transports, never run against live accounts): `SecretStore` trait with an in-memory implementation, `AccountBook` that keeps accounts and credentials only in the secret store (debug output hides tokens), `merge_home` that merges accounts newest first without gaps and collapses duplicates, and `Hub`, which fetches any feed for any account over one shared transport, refreshes and saves Bluesky sessions, marks ended sessions expired, merges every active account's home feed with per-account failures reported, and does like, unlike, boost and unboost on both networks. 15 tests. Account fetches run one after another for now. A failed save of rotated Bluesky tokens is reported, but the hub builds a fresh signed-in client per call, so the tokens are lost with it.
+- [ ] `kokofeed-wasm`, Svelte web client, IndexedDB store: not started. No platform keystore implementations yet.
+
 ## Not started
 
-Phases 4 to 8 from the brief. No client builds exist yet.
+Phases 5 to 8 from the brief, and the rest of phase 4. No client builds exist yet.

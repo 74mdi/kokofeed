@@ -17,6 +17,14 @@ pub enum CoreError {
     Corrupt(String),
     #[error("an account with that id is already saved")]
     Duplicate,
+    #[error(transparent)]
+    Bluesky(#[from] kokofeed_atproto::AtprotoError),
+    #[error(transparent)]
+    Mastodon(#[from] kokofeed_mastodon::MastodonError),
+    #[error("{0}")]
+    Unsupported(&'static str),
+    #[error("this post has no record to undo, so refresh it first")]
+    MissingRecord,
 }
 
 /// Everything needed to act as an account. Saved only in the secret store.
