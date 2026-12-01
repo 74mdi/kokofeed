@@ -1,0 +1,29 @@
+# Decisions
+
+Newest at the bottom. Each entry says what was decided and why. When a spec disagrees with the project brief, the spec wins and the entry says so.
+
+## 001. Name lives in one place
+
+The product name is `Kokofeed`, a working name. `brand.json` holds the name, slug, site and author. `kokofeed-model` exposes `APP_NAME` and `APP_SLUG`, and a test fails if they drift from `brand.json`. `scripts/rename.py` renames everything in one pass, so a rename is one commit.
+
+## 002. Crates are added when they have real code
+
+The brief lists ten crates. Empty crates would be stubs, so the workspace starts with `kokofeed-model` only and each crate lands with its first working code and tests, in the order of work.
+
+## 003. Design tokens will not be generated at build time
+
+koko bakes its tokens into CSS, Kotlin, Swift and iced files with `gen.py`. Kokofeed needs custom themes at runtime in every client, so `kokofeed-design` will own a versioned schema and the clients will read it at runtime. Only `design/tokens.json` (the default theme source) and the Paper Mono fonts are carried over from koko now. koko's `gen.py` is not copied because it targets compile-time constants.
+
+## 004. One OAuth client_id per client variant
+
+The atproto OAuth spec (https://atproto.com/specs/oauth, read 2026-12-01) says distinct variants of the same software may have distinct `client_id` values, and that a native redirect scheme must be the `client_id` hostname in reverse order. Kokofeed will publish one metadata document per variant under `/oauth/`: web, desktop, android, ios. Only `client-metadata-web.json` exists today. The others are added with their clients.
+
+For `kokofeed.pages.dev` the reverse-domain scheme is `dev.pages.kokofeed`. If the site moves to a custom domain, the `client_id` values change and existing sessions on native clients have to sign in again.
+
+## 005. OAuth scopes: `atproto transition:generic` for now
+
+The brief says to request the narrowest scopes the current spec offers. The permissions spec (https://atproto.com/specs/permission) defines granular scopes such as `repo:`, `blob:` and `rpc:`. On 2026-12-01 the `bsky.social` authorization server lists only `atproto` and the `transition:*` scopes in `scopes_supported`. So the narrowest set that works against the main entryway today is `atproto transition:generic`. We do not ask for `transition:email` or `transition:chat.bsky`. The client will read `scopes_supported` from each server and use granular scopes when the server lists them. Revisit in phase 3.
+
+## 006. Hosting and domain
+
+The site is Cloudflare Pages at `kokofeed.pages.dev`, deployed with wrangler. Pages serves `/oauth/*.json` as static files with no redirects when the file is addressed by its exact name, which the atproto metadata rules need. `_headers` forces `application/json`. CI checks this after each deploy.
