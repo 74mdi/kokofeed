@@ -17,6 +17,11 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 - [x] `kokofeed-model`: accounts, profiles, posts, media, polls, quotes, notifications, feeds, threads, capabilities, rich text tree, `link_domain`. 8 unit tests pass (**tested**). No network mapping yet; that arrives with the protocol crates.
 - [x] `kokofeed-store`: accounts, timeline cache with cursors and scroll restore, FTS5 search, drafts, idempotent outbox with retry limit and crash recovery. 12 tests pass (**tested**), including reopen and newer-schema refusal. No memory or leak check yet.
 
+## Phase 2 (in progress): networking and Mastodon
+
+- [x] `kokofeed-http`: transport trait, retrying client, rate-limit handling, public-address checks. 15 tests against a scripted fake transport (**tested**). The reqwest transport (rustls, DNS filter) is **not written yet**, so nothing has touched a real network.
+- [ ] `kokofeed-mastodon`.
+
 ## Not started
 
 Phases 1 to 8 from the brief. Nothing past phase 0 exists yet. No client builds, no protocol code.

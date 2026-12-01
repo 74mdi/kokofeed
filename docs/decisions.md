@@ -57,3 +57,12 @@ SQLite through `rusqlite` with the bundled SQLite (no system library, same behav
 - Search is FTS5 with the `unicode61` tokenizer and diacritics folded. User input is reduced to quoted words with the last as a prefix, so no FTS syntax can come through.
 - The outbox entry key is chosen when the person taps send and is kept across retries. The posting code must pass it to the network: Mastodon gets it as the `Idempotency-Key` header, and Bluesky gets a record key derived from it so a retried `createRecord` cannot create a second post. A crash leaves entries in `sending`, and `recover_sending` puts them back in line at startup. Retries stop after 6 attempts and wait for the person.
 - Cached data for a removed account is deleted with it. Drafts and outbox entries are left to the caller's decision.
+
+## 010. A transport trait in `kokofeed-http` (a crate the brief did not list)
+
+Both protocol crates need the same hardened HTTP behaviour, and the web client cannot use reqwest's sockets (it must use `fetch`). So protocol code talks to a `Transport` trait with four methods (send, sleep, clock, random). Native builds will use reqwest with rustls, the web build `fetch`, and tests a scripted fake. That is also how the recorded-fixture and DPoP-nonce tests run without a network or real time.
+
+- `Client` adds the User-Agent, retries with exponential backoff and jitter (500 ms doubling, 30 s cap, 4 attempts), honours `Retry-After` on 429 for every method, and repeats 5xx and network failures only for idempotent methods or requests marked `retry_safe` (those carry an idempotency key). A wait over 60 seconds becomes a `RateLimited` error for the UI.
+- It reads Mastodon (`X-RateLimit-Remaining/Reset`, RFC 3339 reset) and Bluesky (`ratelimit-remaining/reset`, epoch seconds) headers and holds later requests to that host until the window resets.
+- `parse_public_https` refuses http, userinfo, IP literals in private, loopback, link-local, CGNAT, documentation and ULA ranges (IPv4-mapped IPv6 included, decimal and hex IP tricks fall out of URL normalisation), and single-label or `.local`/`.internal` names. Transports must also check the addresses a name resolves to, to stop DNS rebinding. `Limits` carries a body cap, a timeout and a redirect budget; metadata fetches use 256 KiB, 10 s and no redirects.
+- `Timestamp::parse_rfc3339` lives in the model crate so every crate shares one parser.
