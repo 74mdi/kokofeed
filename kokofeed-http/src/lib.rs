@@ -13,11 +13,15 @@
 
 mod client;
 mod error;
+#[cfg(feature = "native")]
+mod native;
 mod types;
 mod url_check;
 
 pub use client::{Client, MAX_ATTEMPTS};
 pub use error::NetError;
+#[cfg(feature = "native")]
+pub use native::NativeTransport;
 pub use types::{BoxFuture, Limits, Method, Request, Response, Transport};
 pub use url_check::{is_public_ip, origin_from_input, parse_public_https};
 
