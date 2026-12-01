@@ -1,0 +1,38 @@
+[package]
+name = "kokofeed-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Bindings for the Android and iOS apps: the core's calls over UniFFI, with the platform keystore passed in."
+
+[lib]
+crate-type = ["cdylib", "staticlib", "lib"]
+name = "kokofeed_ffi"
+
+[dependencies]
+kokofeed-http = { path = "../kokofeed-http", features = ["native"] }
+kokofeed-atproto = { path = "../kokofeed-atproto" }
+kokofeed-mastodon = { path = "../kokofeed-mastodon" }
+kokofeed-core = { path = "../kokofeed-core" }
+kokofeed-model = { path = "../kokofeed-model" }
+serde = "1"
+serde_json = "1"
+thiserror = "2"
+getrandom = "0.3"
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+uniffi = { version = "0.33", features = ["tokio"] }
+
+# The UniFFI scaffolding is generated code that needs `unsafe`. Everything else keeps the
+# workspace rules, and `src/lib.rs` has none of its own.
+[lints.rust]
+unsafe_code = "allow"
+missing_docs = "allow"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "warn"
