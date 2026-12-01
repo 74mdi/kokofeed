@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["kokofeed-model"]
+members = ["kokofeed-model", "kokofeed-design"]
 
 [workspace.package]
 version = "0.0.1"
