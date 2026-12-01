@@ -3,7 +3,11 @@
   // It is not part of the production build.
   import PostCard from "./lib/PostCard.svelte";
   import Compose from "./lib/Compose.svelte";
-  import type { Account, Block, Post } from "./types";
+  import SignIn from "./lib/SignIn.svelte";
+  import ThreadView from "./lib/ThreadView.svelte";
+  import type { Account, Block, Post, Thread } from "./types";
+
+  const view = new URLSearchParams(location.search).get("view") ?? "home";
 
   const para = (text: string): Block[] => [{ kind: "paragraph", inlines: [{ kind: "text", text, style: { bold: false, italic: false, code: false } }] }];
   const now = Date.now();
@@ -24,6 +28,14 @@
     { ...base, id: "2", network: "mastodon", author: { handle: "grace@hopper.social", display_name: "Grace Hopper", avatar_url: null }, created_at: now - 3 * 3600_000, text: { blocks: para("Nobody believed a compiler was possible, so we built one. The best phrase in engineering is still: it worked on my machine, here is the proof.") }, counts: { replies: 31, boosts: 204, likes: 1830, quotes: 9 }, viewer: { liked: true, boosted: true }, boosted_by: { handle: "ada.example.com", display_name: "Ada Lovelace", avatar_url: null } },
     { ...base, id: "3", network: "mastodon", author: { handle: "alan@bletchley.social", display_name: null, avatar_url: null }, created_at: now - 2 * 86400_000, content_warning: { text: "Long thread about halting", sensitive_media: false }, counts: { replies: 0, boosts: 0, likes: 3, quotes: 0 } },
   ];
+  const thread: Thread = {
+    ancestors: [{ state: "post", post: posts[0] }],
+    focus: { state: "post", post: posts[1] },
+    replies: [
+      { node: { state: "post", post: { ...posts[0], id: "r1", counts: { replies: 1, boosts: 0, likes: 5, quotes: 0 } } }, replies: [{ node: { state: "deleted" }, replies: [] }] },
+      { node: { state: "blocked" }, replies: [] },
+    ],
+  };
   const accounts: Account[] = [
     { id: "a", network: "bluesky", server: "bsky.social", handle: "7amdi.bsky.social", display_name: null, state: "active" },
   ];
@@ -36,6 +48,15 @@
     <button class="primary new">Post</button>
     <select aria-label="Theme"><option>dark</option></select>
   </header>
+  {#if view === "signin"}
+    <main class="pad" id="main">
+      <h1>Welcome to Kokofeed</h1>
+      <p class="dim lede">One timeline for Bluesky and Mastodon. No server of ours sits in between.</p>
+      <SignIn onerror={() => {}} />
+    </main>
+  {:else if view === "thread"}
+    <main id="main"><ThreadView {thread} onact={() => {}} onreply={() => {}} onback={() => {}} /></main>
+  {:else}
   <main id="main">
     <nav class="tabs bar2" aria-label="Sections">
       <button class="on" aria-current="page">Home</button>
@@ -51,4 +72,5 @@
     {/each}
     <Compose {accounts} replyTo={null} onclose={() => {}} ondone={() => {}} />
   </main>
+  {/if}
 </div>

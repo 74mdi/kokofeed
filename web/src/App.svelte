@@ -146,7 +146,10 @@
     <p class="dim pad">Loading…</p>
   {:else if showSignIn}
     <main class="pad" id="main">
-      <h1>{accounts.length === 0 ? "Sign in" : "Add an account"}</h1>
+      <h1>{accounts.length === 0 ? "Welcome to Kokofeed" : "Add an account"}</h1>
+      {#if accounts.length === 0}
+        <p class="dim lede">One timeline for Bluesky and Mastodon. No server of ours sits in between.</p>
+      {/if}
       <SignIn onerror={(m) => (error = m)} />
       {#if adding}<button class="link" onclick={() => (adding = false)}>Back to the timeline</button>{/if}
     </main>

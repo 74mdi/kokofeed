@@ -40,8 +40,9 @@
 {#each failures as f}<div class="alert">{f}</div>{/each}
 {#if loading}<p class="dim pad">Loading…</p>{/if}
 {#each items as n (n.account + n.id)}
-  <article>
+  <article class="note-row">
     <div>
+      <span class="kind kind-{n.kind}" aria-hidden="true">{n.kind === "like" ? "♥" : n.kind === "boost" ? "↻" : n.kind === "follow" ? "+" : "@"}</span>
       <strong>{n.actor?.display_name ?? n.actor?.handle ?? "Someone"}</strong>
       <span class="dim">{verbs[n.kind] ?? verbs.other}</span>
     </div>

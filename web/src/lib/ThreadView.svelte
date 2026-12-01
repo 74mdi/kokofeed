@@ -36,11 +36,11 @@
   {/if}
 {/snippet}
 
-<div class="pad row"><button class="link" onclick={onback}>Back</button></div>
-{#each thread.ancestors as a}{@render node(a)}{/each}
+<div class="back"><button class="link" onclick={onback}>&larr; Back</button></div>
+{#each thread.ancestors as a}<div class="ancestor">{@render node(a)}</div>{/each}
 <div class="focus">{@render node(thread.focus)}</div>
 {#each replies as r}
-  <div style={`margin-left: ${Math.min(r.depth, 5) * 12}px`} class="reply">{@render node(r.node)}</div>
+  <div style={`margin-left: ${16 + Math.min(r.depth, 5) * 12}px`} class="reply">{@render node(r.node)}</div>
 {:else}
   <p class="dim pad small">No replies yet.</p>
 {/each}
