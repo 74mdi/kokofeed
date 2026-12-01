@@ -1,0 +1,9 @@
+/target
+node_modules/
+.wrangler/
+.env
+.env.*
+*.keystore
+*.jks
+*.p12
+.DS_Store
