@@ -24,7 +24,7 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 
 ## Phase 3 (in progress): AT Protocol
 
-- [ ] `kokofeed-atproto` (in progress): identity (handle validation, handle to DID over HTTPS with the public Bluesky resolver as fallback, DID documents for did:plc and did:web, PDS extraction with a public-https check, handle verified both ways) and authorization server discovery with the profile checks (PAR required, S256, ES256 DPoP, iss parameter, client metadata documents). 16 tests against recorded bsky.app and bsky.social documents (**tested**, scripted, not live in CI). DNS TXT handle lookups are not done (the transport has no DNS). **Not written yet:** DPoP proofs, PAR and token calls, refresh rotation, XRPC, feed mapping, posting.
+- [ ] `kokofeed-atproto` (in progress): identity (handle validation, handle to DID over HTTPS with the public Bluesky resolver as fallback, DID documents for did:plc and did:web, PDS extraction with a public-https check, handle verified both ways) and authorization server discovery with the profile checks (PAR required, S256, ES256 DPoP, iss parameter, client metadata documents). 16 tests against recorded bsky.app and bsky.social documents (**tested**, scripted, not live in CI). DNS TXT handle lookups are not done (the transport has no DNS). DPoP key and ES256 proofs done (the RFC 9449 example proof verifies against its own embedded key; our proofs verify with the same checker; ath and nonce covered). 21 tests total. **Not written yet:** PAR and token calls, refresh rotation, XRPC, feed mapping, posting.
 
 ## Not started
 

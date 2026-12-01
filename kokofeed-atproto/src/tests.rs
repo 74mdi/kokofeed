@@ -319,3 +319,128 @@ async fn discovery_fetches_both_documents() {
         .iter()
         .all(|r| r.limits.max_redirects == 0));
 }
+
+mod dpop_tests {
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64::Engine;
+    use p256::ecdsa::signature::Verifier;
+    use p256::ecdsa::{Signature, VerifyingKey};
+    use sha2::{Digest, Sha256};
+
+    use crate::{new_jti, DpopKey, ProofParams};
+
+    /// The example proof printed in RFC 9449, section 4.1 (figure 2).
+    const RFC_PROOF: &str = "eyJ0eXAiOiJkcG9wK2p3dCIsImFsZyI6IkVTMjU2IiwiandrIjp7Imt0eSI6IkVDIiwieCI6Imw4dEZyaHgtMzR0VjNoUklDUkRZOXpDa0RscEJoRjQyVVFVZldWQVdCRnMiLCJ5IjoiOVZFNGpmX09rX282NHpiVFRsY3VOSmFqSG10NnY5VERWclUwQ2R2R1JEQSIsImNydiI6IlAtMjU2In19.eyJqdGkiOiItQndDM0VTYzZhY2MybFRjIiwiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vc2VydmVyLmV4YW1wbGUuY29tL3Rva2VuIiwiaWF0IjoxNTYyMjYyNjE2fQ.2-GxA6T8lP4vfrg8v-FdWP0A0zdrj8igiMLvqRMUvwnQg4PtFLbdLXiOSsX0x7NVY-FNyJK70nfbV37xRZT3Lg";
+
+    fn part(jwt: &str, i: usize) -> serde_json::Value {
+        let raw = jwt.split('.').nth(i).unwrap();
+        serde_json::from_slice(&URL_SAFE_NO_PAD.decode(raw).unwrap()).unwrap()
+    }
+
+    /// What a server does: read the key from the header and check the signature.
+    fn verify(jwt: &str) -> bool {
+        let header = part(jwt, 0);
+        let jwk = &header["jwk"];
+        let x = URL_SAFE_NO_PAD.decode(jwk["x"].as_str().unwrap()).unwrap();
+        let y = URL_SAFE_NO_PAD.decode(jwk["y"].as_str().unwrap()).unwrap();
+        let mut sec1 = vec![4u8];
+        sec1.extend(x);
+        sec1.extend(y);
+        let key = VerifyingKey::from_sec1_bytes(&sec1).unwrap();
+        let (signed, sig) = jwt.rsplit_once('.').unwrap();
+        let sig = Signature::from_slice(&URL_SAFE_NO_PAD.decode(sig).unwrap()).unwrap();
+        key.verify(signed.as_bytes(), &sig).is_ok()
+    }
+
+    #[test]
+    fn the_verifier_accepts_the_rfc_example() {
+        assert!(verify(RFC_PROOF));
+        let mut broken = RFC_PROOF.to_owned();
+        let at = broken.len() - 10;
+        let swap = if broken.as_bytes()[at] == b'A' {
+            "B"
+        } else {
+            "A"
+        };
+        broken.replace_range(at..at + 1, swap);
+        assert!(!verify(&broken));
+        let claims = part(RFC_PROOF, 1);
+        assert_eq!(claims["htm"], "POST");
+        assert_eq!(claims["htu"], "https://server.example.com/token");
+    }
+
+    fn key() -> DpopKey {
+        DpopKey::from_random(&[42; 32]).unwrap()
+    }
+
+    #[test]
+    fn our_proofs_verify_and_carry_the_right_claims() {
+        let jwt = key()
+            .proof(&ProofParams {
+                method: "POST",
+                url: "https://bsky.social/oauth/par?x=1#frag",
+                issued_at: 1_700_000_000,
+                jti: "abc",
+                nonce: Some("n-1"),
+                access_token: None,
+            })
+            .unwrap();
+        assert!(verify(&jwt));
+        let header = part(&jwt, 0);
+        assert_eq!(
+            (header["typ"].as_str(), header["alg"].as_str()),
+            (Some("dpop+jwt"), Some("ES256"))
+        );
+        assert_eq!(header["jwk"]["kty"], "EC");
+        assert_eq!(header["jwk"]["crv"], "P-256");
+        assert!(header["jwk"].get("d").is_none());
+        let claims = part(&jwt, 1);
+        assert_eq!(claims["htu"], "https://bsky.social/oauth/par");
+        assert_eq!(claims["iat"], 1_700_000_000);
+        assert_eq!(claims["nonce"], "n-1");
+        assert!(claims.get("ath").is_none());
+    }
+
+    #[test]
+    fn resource_proofs_bind_the_access_token() {
+        let jwt = key()
+            .proof(&ProofParams {
+                method: "GET",
+                url: "https://pds.example/xrpc/app.bsky.feed.getTimeline?limit=5",
+                issued_at: 1,
+                jti: "j",
+                nonce: None,
+                access_token: Some("token-value"),
+            })
+            .unwrap();
+        let ath = part(&jwt, 1)["ath"].as_str().unwrap().to_owned();
+        assert_eq!(ath, URL_SAFE_NO_PAD.encode(Sha256::digest(b"token-value")));
+        assert!(part(&jwt, 1).get("nonce").is_none());
+    }
+
+    #[test]
+    fn keys_round_trip_and_hide_in_debug() {
+        let k = key();
+        let again = DpopKey::from_saved(&k.private_bytes()).unwrap();
+        assert_eq!(k.public_jwk(), again.public_jwk());
+        assert!(!format!("{k:?}").contains("42"));
+        assert!(DpopKey::from_random(&[0; 32]).is_err());
+        assert!(DpopKey::from_saved(&[1; 5]).is_err());
+        assert!(k
+            .proof(&ProofParams {
+                method: "GET",
+                url: "not a url",
+                issued_at: 0,
+                jti: "j",
+                nonce: None,
+                access_token: None
+            })
+            .is_err());
+    }
+
+    #[test]
+    fn jti_values_come_from_the_bytes_given() {
+        assert_ne!(new_jti(&[1; 16]), new_jti(&[2; 16]));
+        assert_eq!(new_jti(&[1; 16]).len(), 22);
+    }
+}
