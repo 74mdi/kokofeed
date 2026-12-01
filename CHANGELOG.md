@@ -4,6 +4,14 @@
 
 - Nothing yet.
 
+## 0.1.0-alpha.4
+
+- Web: search for people and posts, a profile view with follow, mute and block, and drafts that survive closing the composer.
+- Core: search, profiles and relationship changes for both networks, also available to the Android and iOS bindings.
+- iOS CI builds the simulator app for arm64 only.
+
+Still never run signed in against a live account. Search and profile screens are not in the Android and iOS apps yet.
+
 ## 0.1.0-alpha.3
 
 - Desktop: post from the home screen.
