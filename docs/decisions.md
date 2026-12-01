@@ -66,3 +66,11 @@ Both protocol crates need the same hardened HTTP behaviour, and the web client c
 - It reads Mastodon (`X-RateLimit-Remaining/Reset`, RFC 3339 reset) and Bluesky (`ratelimit-remaining/reset`, epoch seconds) headers and holds later requests to that host until the window resets.
 - `parse_public_https` refuses http, userinfo, IP literals in private, loopback, link-local, CGNAT, documentation and ULA ranges (IPv4-mapped IPv6 included, decimal and hex IP tricks fall out of URL normalisation), and single-label or `.local`/`.internal` names. Transports must also check the addresses a name resolves to, to stop DNS rebinding. `Limits` carries a body cap, a timeout and a redirect budget; metadata fetches use 256 KiB, 10 s and no redirects.
 - `Timestamp::parse_rfc3339` lives in the model crate so every crate shares one parser.
+
+## 011. Native transport
+
+`NativeTransport` (feature `native`) uses reqwest 0.13 with rustls, https only, no system proxy, a 10 s connect timeout and a per-request total timeout. It resolves names itself and drops every non-public address, which blocks DNS rebinding. Redirects are off unless the request allows them, then limited to 5 hops and every hop must pass the public-https check. The body is read in chunks and cut at the limit, so a huge or compressed-bomb response stops early.
+
+Checked against the real internet (an `#[ignore]` test, run by hand): bsky.social's OAuth metadata returns 200 JSON, and a public name that resolves to 127.0.0.1 (`localtest.me`) is refused.
+
+Open point for phase 5: reqwest's rustls uses the platform certificate verifier. On Android that needs one-time JNI setup in the app. If that proves fragile, the fallback is bundled web PKI roots.
