@@ -94,3 +94,43 @@ fn thread_keeps_hidden_branches() {
     let json = serde_json::to_string(&t).unwrap();
     assert_eq!(serde_json::from_str::<ThreadReply>(&json).unwrap(), t);
 }
+
+#[test]
+fn rfc3339_parses_known_instants() {
+    let cases = [
+        ("1970-01-01T00:00:00Z", 0),
+        ("1970-01-01T00:00:06Z", 6_000),
+        ("2026-12-01T13:25:00.123Z", 1_796_131_500_123),
+        ("2026-12-01T15:25:00+02:00", 1_796_131_500_000),
+        ("2026-12-01T13:25:00.5-00:30", 1_796_133_300_500),
+        ("2000-02-29T12:00:00.123456789Z", 951_825_600_123),
+        ("1969-12-31T23:59:59Z", -1_000),
+    ];
+    for (text, ms) in cases {
+        assert_eq!(
+            Timestamp::parse_rfc3339(text),
+            Some(Timestamp(ms)),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn rfc3339_rejects_bad_input() {
+    for bad in [
+        "",
+        "2026-12-01",
+        "2026-12-01 13:25:00Z",
+        "2026-02-30T00:00:00Z",
+        "2100-02-29T00:00:00Z",
+        "2026-13-01T00:00:00Z",
+        "2026-12-01T24:00:00Z",
+        "2026-12-01T13:25:00",
+        "2026-12-01T13:25:00.Z",
+        "2026-12-01T13:25:00+0200",
+        "2026-12-01T13:25:00Zjunk",
+        "２０２６-12-01T13:25:00Z",
+    ] {
+        assert_eq!(Timestamp::parse_rfc3339(bad), None, "{bad}");
+    }
+}
