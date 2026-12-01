@@ -1,0 +1,19 @@
+[package]
+name = "kokofeed-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "SQLite cache, drafts, outbox and account list for Kokofeed."
+
+[dependencies]
+kokofeed-model = { path = "../kokofeed-model" }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[lints]
+workspace = true
