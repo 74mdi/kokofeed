@@ -37,6 +37,7 @@ fn reads_a_recorded_mastodon_v2_document() {
             && c.edit_posts
             && c.scheduled_posts
             && c.follow_hashtags
+            && c.quotes
             && c.video
             && c.content_warnings
     );
@@ -59,7 +60,13 @@ fn reads_a_recorded_gotosocial_document_conservatively() {
         (10_000, 6, 12)
     );
     assert_eq!(i.post_formats, ["text/plain", "text/markdown"]);
-    assert!(!c.edit_posts && !c.scheduled_posts && !c.follow_hashtags && !c.federated_timeline);
+    assert!(
+        !c.edit_posts
+            && !c.scheduled_posts
+            && !c.follow_hashtags
+            && !c.federated_timeline
+            && !c.quotes
+    );
     assert_eq!(i.chars_reserved_per_url, 25);
 }
 

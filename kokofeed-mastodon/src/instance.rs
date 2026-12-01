@@ -218,6 +218,8 @@ pub fn parse_instance(body: &[u8]) -> Result<InstanceInfo, MastodonError> {
     caps.edit_posts = mastodon_at_least(3, 5);
     caps.scheduled_posts = mastodon_at_least(2, 7);
     caps.follow_hashtags = mastodon_at_least(4, 0);
+    // Mastodon 4.5 added quote posts.
+    caps.quotes = mastodon_at_least(4, 5);
     caps.federated_timeline = software != Software::GoToSocial;
     caps.bookmarks = software != Software::GoToSocial || api_version.is_some();
 
