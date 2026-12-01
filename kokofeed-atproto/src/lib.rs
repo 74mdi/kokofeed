@@ -15,6 +15,7 @@ mod discovery;
 mod dpop;
 mod error;
 mod identity;
+mod oauth;
 
 pub use discovery::{
     discover_auth_server, parse_auth_server, parse_protected_resource, AuthServer,
@@ -24,6 +25,10 @@ pub use error::AtprotoError;
 pub use identity::{
     fetch_did_document, is_valid_did, is_valid_handle, normalize_handle, parse_did_document,
     resolve_handle, resolve_identity, DidDocument, Identity, PUBLIC_RESOLVER,
+};
+pub use oauth::{
+    begin_login, finish_login, refresh_session, revoke_session, scope_for, JtiSource, LoginRandom,
+    OAuthClient, PendingLogin, Session,
 };
 
 #[cfg(test)]

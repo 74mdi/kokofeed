@@ -444,3 +444,349 @@ mod dpop_tests {
         assert_eq!(new_jti(&[1; 16]).len(), 22);
     }
 }
+
+mod oauth_tests {
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64::Engine;
+    use kokofeed_http::testing::{json_ok, status, ScriptedTransport, Step};
+    use kokofeed_http::Client;
+    use url::Url;
+
+    use crate::{
+        begin_login, finish_login, refresh_session, revoke_session, AtprotoError, DpopKey,
+        LoginRandom, OAuthClient, PendingLogin, Session,
+    };
+
+    const PLC_DOC: &str = include_str!("../tests/fixtures/plc-bsky-app.json");
+    const PROTECTED: &str = include_str!("../tests/fixtures/pds-protected-resource.json");
+    const AS_META: &str = include_str!("../tests/fixtures/as-bsky-social.json");
+    const DID: &str = "did:plc:z72i7hdynmk6r22z27h6tvur";
+
+    fn app() -> OAuthClient {
+        OAuthClient {
+            client_id: "https://kokofeed.pages.dev/oauth/client-metadata-web.json".to_owned(),
+            redirect_uri: "https://kokofeed.pages.dev/oauth/callback".to_owned(),
+        }
+    }
+
+    fn key() -> DpopKey {
+        DpopKey::from_random(&[42; 32]).unwrap()
+    }
+
+    fn jtis() -> impl FnMut() -> String {
+        let mut n = 0u32;
+        move || {
+            n += 1;
+            format!("jti-{n}")
+        }
+    }
+
+    fn client(steps: Vec<Step>) -> Client<ScriptedTransport> {
+        Client::new(
+            ScriptedTransport::new(steps).with_clock(1_700_000_000_000),
+            "kokofeed-test/0",
+        )
+    }
+
+    fn claims_of(c: &Client<ScriptedTransport>, i: usize) -> serde_json::Value {
+        let req = &c.transport().requests()[i];
+        let proof = &req.headers.iter().find(|(k, _)| k == "DPoP").unwrap().1;
+        let raw = proof.split('.').nth(1).unwrap();
+        serde_json::from_slice(&URL_SAFE_NO_PAD.decode(raw).unwrap()).unwrap()
+    }
+
+    fn body_of(c: &Client<ScriptedTransport>, i: usize) -> String {
+        String::from_utf8(c.transport().requests()[i].body.clone()).unwrap()
+    }
+
+    fn discovery_steps() -> Vec<Step> {
+        vec![
+            Step::on(
+                "GET https://bsky.app/.well-known/atproto-did",
+                status(200, &[], DID),
+            ),
+            Step::on(
+                &format!("GET https://plc.directory/{DID}"),
+                json_ok(PLC_DOC),
+            ),
+            Step::any(json_ok(PROTECTED)),
+            Step::any(json_ok(AS_META)),
+        ]
+    }
+
+    fn nonce_demand() -> Step {
+        Step::any(status(
+            400,
+            &[("DPoP-Nonce", "server-nonce-1")],
+            r#"{"error":"use_dpop_nonce","error_description":"Authorization server requires nonce in DPoP proof"}"#,
+        ))
+    }
+
+    fn random() -> LoginRandom {
+        LoginRandom {
+            pkce_verifier: [7; 32],
+            state: [9; 16],
+        }
+    }
+
+    async fn login(c: &Client<ScriptedTransport>) -> (String, PendingLogin) {
+        begin_login(c, &app(), "bsky.app", &key(), &random(), &mut jtis())
+            .await
+            .unwrap()
+    }
+
+    fn par_steps() -> Vec<Step> {
+        let mut steps = discovery_steps();
+        steps.push(nonce_demand());
+        steps.push(Step::on(
+            "POST https://bsky.social/oauth/par",
+            status(
+                201,
+                &[("DPoP-Nonce", "server-nonce-2")],
+                r#"{"request_uri":"urn:ietf:params:oauth:request_uri:req-abc","expires_in":299}"#,
+            ),
+        ));
+        steps
+    }
+
+    #[tokio::test]
+    async fn begin_login_pushes_the_request_and_retries_with_the_nonce() {
+        let c = client(par_steps());
+        let (url, pending) = login(&c).await;
+        let parsed = Url::parse(&url).unwrap();
+        assert_eq!(parsed.origin().ascii_serialization(), "https://bsky.social");
+        assert_eq!(parsed.path(), "/oauth/authorize");
+        let q: std::collections::HashMap<_, _> = parsed.query_pairs().into_owned().collect();
+        assert_eq!(
+            q["request_uri"],
+            "urn:ietf:params:oauth:request_uri:req-abc"
+        );
+        assert_eq!(q["client_id"], app().client_id);
+        assert_eq!(pending.did, DID);
+        assert_eq!(pending.scope, "atproto transition:generic");
+        assert_eq!(pending.auth_nonce.as_deref(), Some("server-nonce-2"));
+
+        let sent = c.transport().requests();
+        assert_eq!(sent.len(), 6);
+        assert!(claims_of(&c, 4).get("nonce").is_none());
+        assert_eq!(claims_of(&c, 5)["nonce"], "server-nonce-1");
+        assert_ne!(claims_of(&c, 4)["jti"], claims_of(&c, 5)["jti"]);
+        let body = body_of(&c, 5);
+        assert!(body.contains("code_challenge_method=S256"));
+        assert!(body.contains("login_hint=bsky.app"));
+        assert!(body.contains("scope=atproto+transition%3Ageneric"));
+        assert!(body.contains(&format!("state={}", pending.state)));
+        // The verifier itself is never sent to the server at this step.
+        assert!(!body.contains(&pending.verifier));
+    }
+
+    #[tokio::test]
+    async fn a_server_that_keeps_demanding_nonces_is_given_up_on() {
+        let mut steps = discovery_steps();
+        steps.push(nonce_demand());
+        steps.push(nonce_demand());
+        let c = client(steps);
+        let err = begin_login(&c, &app(), "bsky.app", &key(), &random(), &mut jtis()).await;
+        assert!(matches!(err, Err(AtprotoError::Http { status: 400, .. })));
+    }
+
+    fn pending() -> PendingLogin {
+        PendingLogin {
+            did: DID.to_owned(),
+            handle: Some("bsky.app".to_owned()),
+            pds: "https://puffball.us-east.host.bsky.network".to_owned(),
+            issuer: "https://bsky.social".to_owned(),
+            token_endpoint: "https://bsky.social/oauth/token".to_owned(),
+            revocation_endpoint: Some("https://bsky.social/oauth/revoke".to_owned()),
+            state: "st".to_owned(),
+            verifier: "verifier-value".to_owned(),
+            scope: "atproto transition:generic".to_owned(),
+            auth_nonce: Some("n0".to_owned()),
+        }
+    }
+
+    fn token_json(sub: &str) -> String {
+        format!(
+            r#"{{"access_token":"at-1","token_type":"DPoP","refresh_token":"rt-1","expires_in":1800,"scope":"atproto transition:generic","sub":"{sub}"}}"#
+        )
+    }
+
+    fn callback(extra: &str) -> String {
+        format!("https://kokofeed.pages.dev/oauth/callback?state=st&iss=https%3A%2F%2Fbsky.social{extra}")
+    }
+
+    #[tokio::test]
+    async fn finish_login_exchanges_the_code_and_checks_the_account() {
+        let c = client(vec![Step::on(
+            "POST https://bsky.social/oauth/token",
+            status(200, &[("DPoP-Nonce", "n9")], &token_json(DID)),
+        )]);
+        let s = finish_login(
+            &c,
+            &app(),
+            &pending(),
+            &callback("&code=abc"),
+            &key(),
+            &mut jtis(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            (s.access_token.as_str(), s.refresh_token.as_str()),
+            ("at-1", "rt-1")
+        );
+        assert_eq!(s.expires_at_ms, 1_700_000_000_000 + 1_800_000);
+        assert_eq!(s.auth_nonce.as_deref(), Some("n9"));
+        let body = body_of(&c, 0);
+        assert!(body.contains("code_verifier=verifier-value"));
+        assert!(body.contains("grant_type=authorization_code"));
+        assert_eq!(claims_of(&c, 0)["nonce"], "n0");
+    }
+
+    #[tokio::test]
+    async fn a_token_for_another_account_is_refused() {
+        let c = client(vec![Step::any(status(
+            200,
+            &[],
+            &token_json("did:plc:aaaaaaaaaaaaaaaaaaaaaaaa"),
+        ))]);
+        let r = finish_login(
+            &c,
+            &app(),
+            &pending(),
+            &callback("&code=abc"),
+            &key(),
+            &mut jtis(),
+        )
+        .await;
+        assert!(matches!(r, Err(AtprotoError::IdentityMismatch(_))));
+    }
+
+    #[tokio::test]
+    async fn the_redirect_is_checked_before_any_request() {
+        let c = client(vec![]);
+        let run = |cb: String| {
+            let c = &c;
+            async move { finish_login(c, &app(), &pending(), &cb, &key(), &mut jtis()).await }
+        };
+        let bad_state = "https://kokofeed.pages.dev/oauth/callback?state=x&iss=https%3A%2F%2Fbsky.social&code=abc";
+        assert_eq!(
+            run(bad_state.to_owned()).await.unwrap_err(),
+            AtprotoError::StateMismatch
+        );
+        let no_iss = "https://kokofeed.pages.dev/oauth/callback?state=st&code=abc";
+        assert_eq!(
+            run(no_iss.to_owned()).await.unwrap_err(),
+            AtprotoError::IssuerMismatch
+        );
+        let other_iss = "https://kokofeed.pages.dev/oauth/callback?state=st&iss=https%3A%2F%2Fevil.example&code=abc";
+        assert_eq!(
+            run(other_iss.to_owned()).await.unwrap_err(),
+            AtprotoError::IssuerMismatch
+        );
+        assert_eq!(
+            run(callback("&error=access_denied")).await.unwrap_err(),
+            AtprotoError::Denied("access_denied".to_owned())
+        );
+        assert!(matches!(
+            run(callback("")).await,
+            Err(AtprotoError::BadResponse(_))
+        ));
+        assert!(c.transport().requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn unbound_or_scopeless_tokens_are_refused() {
+        for body in [
+            r#"{"access_token":"a","token_type":"Bearer","refresh_token":"r","scope":"atproto","sub":"x"}"#,
+            r#"{"access_token":"a","token_type":"DPoP","refresh_token":"r","scope":"openid","sub":"x"}"#,
+            r#"{"access_token":"a","token_type":"DPoP","scope":"atproto","sub":"x"}"#,
+        ] {
+            let c = client(vec![Step::any(status(200, &[], body))]);
+            let r = finish_login(
+                &c,
+                &app(),
+                &pending(),
+                &callback("&code=c"),
+                &key(),
+                &mut jtis(),
+            )
+            .await;
+            assert!(r.is_err(), "{body}");
+        }
+    }
+
+    fn session() -> Session {
+        Session {
+            did: DID.to_owned(),
+            handle: Some("bsky.app".to_owned()),
+            pds: "https://puffball.us-east.host.bsky.network".to_owned(),
+            issuer: "https://bsky.social".to_owned(),
+            token_endpoint: "https://bsky.social/oauth/token".to_owned(),
+            revocation_endpoint: Some("https://bsky.social/oauth/revoke".to_owned()),
+            access_token: "at-0".to_owned(),
+            refresh_token: "rt-0".to_owned(),
+            expires_at_ms: 0,
+            scope: "atproto transition:generic".to_owned(),
+            auth_nonce: Some("n0".to_owned()),
+            pds_nonce: Some("pds-n".to_owned()),
+        }
+    }
+
+    #[tokio::test]
+    async fn refresh_rotates_both_tokens_and_keeps_the_rest() {
+        let c = client(vec![
+            nonce_demand(),
+            Step::any(status(200, &[("DPoP-Nonce", "n5")], &token_json(DID))),
+        ]);
+        let s = refresh_session(&c, &app(), &session(), &key(), &mut jtis())
+            .await
+            .unwrap();
+        assert_eq!(
+            (s.access_token.as_str(), s.refresh_token.as_str()),
+            ("at-1", "rt-1")
+        );
+        assert_eq!(s.pds_nonce.as_deref(), Some("pds-n"));
+        assert_eq!(s.auth_nonce.as_deref(), Some("n5"));
+        assert!(body_of(&c, 1).contains("refresh_token=rt-0"));
+        assert!(body_of(&c, 1).contains("grant_type=refresh_token"));
+    }
+
+    #[tokio::test]
+    async fn a_rejected_refresh_token_ends_the_session() {
+        let c = client(vec![Step::any(status(
+            400,
+            &[],
+            r#"{"error":"invalid_grant","error_description":"Invalid refresh token"}"#,
+        ))]);
+        let r = refresh_session(&c, &app(), &session(), &key(), &mut jtis()).await;
+        assert_eq!(r.unwrap_err(), AtprotoError::SessionEnded);
+    }
+
+    #[tokio::test]
+    async fn revoke_sends_the_refresh_token_and_skips_servers_without_an_endpoint() {
+        let c = client(vec![Step::on(
+            "POST https://bsky.social/oauth/revoke",
+            json_ok("{}"),
+        )]);
+        revoke_session(&c, &app(), &session(), &key(), &mut jtis())
+            .await
+            .unwrap();
+        assert!(body_of(&c, 0).contains("token=rt-0"));
+        let mut none = session();
+        none.revocation_endpoint = None;
+        let c = client(vec![]);
+        revoke_session(&c, &app(), &none, &key(), &mut jtis())
+            .await
+            .unwrap();
+        assert!(c.transport().requests().is_empty());
+    }
+
+    #[test]
+    fn secrets_stay_out_of_debug_output() {
+        let text = format!("{:?} {:?}", session(), pending());
+        assert!(
+            !text.contains("at-0") && !text.contains("rt-0") && !text.contains("verifier-value")
+        );
+    }
+}

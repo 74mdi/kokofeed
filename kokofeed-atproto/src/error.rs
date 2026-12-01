@@ -19,6 +19,14 @@ pub enum AtprotoError {
     BadResponse(String),
     #[error("this server cannot be used safely with this app: {0}")]
     UnsupportedServer(String),
+    #[error("the sign-in answer did not match this request, so it was ignored")]
+    StateMismatch,
+    #[error("the sign-in answer came from a different server than expected")]
+    IssuerMismatch,
+    #[error("sign-in was declined: {0}")]
+    Denied(String),
+    #[error("the server no longer accepts this sign-in, so sign in again")]
+    SessionEnded,
     #[error("the server said no ({status} {error}): {message}")]
     Http {
         status: u16,

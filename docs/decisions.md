@@ -105,3 +105,7 @@ Mastodon sends HTML. The parser tokenizes it and builds the model tree directly.
 ## 016 Handle resolution without DNS
 
 The transport trait only does HTTP, so `_atproto` DNS TXT records cannot be read. A handle is resolved over HTTPS at `/.well-known/atproto-did` and, when that fails, by asking `public.api.bsky.app`. Neither answer is trusted alone: the DID document must list the handle back, otherwise the lookup fails. Handles that only publish a DNS TXT record still work through the public resolver. If that resolver is down they do not. Discovery of the authorization server accepts endpoints on any public https host, since the profile does not tie them to the issuer host, but the issuer must equal the address the metadata came from.
+
+## 017: atproto OAuth state lives in plain structs
+
+Login and refresh are free functions over a Transport. PendingLogin and Session are plain data the platform layer stores in the keystore. Nonces are kept per server and replayed once on use_dpop_nonce.
