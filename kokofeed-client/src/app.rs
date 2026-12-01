@@ -1,0 +1,444 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use iced::widget::{button, column, container, row, scrollable, text, text_input, Column};
+use iced::{Element, Length, Task};
+use kokofeed_core::{AccountBook, Entropy, Hub, Interaction};
+use kokofeed_design::Theme;
+use kokofeed_http::NativeTransport;
+use kokofeed_model::{Account, AccountId, Network, Post};
+
+use crate::keystore::Keystore;
+use crate::signin::{self, Finished};
+use crate::theme::{color, iced_theme};
+
+type SharedHub = Arc<Hub<NativeTransport, Keystore>>;
+
+struct OsEntropy;
+
+impl Entropy for OsEntropy {
+    fn fill(&self, bytes: &mut [u8]) {
+        // The operating system's generator does not fail on supported systems. If it did, the
+        // proof ids would be predictable, so refuse to continue rather than send them.
+        if getrandom::fill(bytes).is_err() {
+            std::process::abort();
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct HomeData {
+    items: Vec<(AccountId, Post)>,
+    cursors: HashMap<AccountId, String>,
+    problems: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Message {
+    Ready(Result<Vec<Account>, String>),
+    Pick(Network),
+    Input(String),
+    SignIn,
+    SignedIn(Result<Vec<Account>, String>),
+    AddAccount,
+    Refresh,
+    Older,
+    Home(Result<Box<HomeData>, String>, bool),
+    Act(usize, Interaction),
+    Acted(usize, Result<Box<Post>, String>),
+    Remove(AccountId),
+    Removed(Result<Vec<Account>, String>),
+}
+
+pub struct App {
+    hub: Option<SharedHub>,
+    theme: Theme,
+    accounts: Vec<Account>,
+    adding: bool,
+    network: Network,
+    input: String,
+    busy: bool,
+    items: Vec<(AccountId, Post)>,
+    cursors: HashMap<AccountId, String>,
+    problems: Vec<String>,
+    error: Option<String>,
+}
+
+fn build_hub() -> Result<SharedHub, String> {
+    let transport = NativeTransport::new().map_err(|e| e.to_string())?;
+    // The Bluesky client id and redirect are set per sign-in. This one only names the app
+    // when an old session needs refreshing.
+    let app = kokofeed_atproto::OAuthClient {
+        client_id: "https://kokofeed.pages.dev/oauth/client-metadata-desktop.json".to_owned(),
+        redirect_uri: "http://127.0.0.1/oauth/callback".to_owned(),
+    };
+    Ok(Arc::new(Hub::new(
+        transport,
+        AccountBook::new(Keystore),
+        Arc::new(OsEntropy),
+        signin::USER_AGENT,
+        app,
+    )))
+}
+
+impl App {
+    pub fn boot() -> (App, Task<Message>) {
+        let theme = Theme::default_theme().unwrap_or_else(|_| unreachable_theme());
+        let (hub, error) = match build_hub() {
+            Ok(h) => (Some(h), None),
+            Err(e) => (None, Some(e)),
+        };
+        let task = match &hub {
+            Some(h) => {
+                let hub = Arc::clone(h);
+                Task::perform(
+                    async move { hub.book().list().map_err(|e| e.to_string()) },
+                    Message::Ready,
+                )
+            }
+            None => Task::none(),
+        };
+        (
+            App {
+                hub,
+                theme,
+                accounts: Vec::new(),
+                adding: false,
+                network: Network::Bluesky,
+                input: String::new(),
+                busy: false,
+                items: Vec::new(),
+                cursors: HashMap::new(),
+                problems: Vec::new(),
+                error,
+            },
+            task,
+        )
+    }
+
+    pub fn theme(&self) -> iced::Theme {
+        iced_theme(&self.theme)
+    }
+
+    fn fetch(&self, more: bool) -> Task<Message> {
+        let Some(hub) = self.hub.clone() else {
+            return Task::none();
+        };
+        let cursors = if more {
+            self.cursors.clone()
+        } else {
+            HashMap::new()
+        };
+        Task::perform(
+            async move {
+                let home = hub
+                    .home_unified(&cursors)
+                    .await
+                    .map_err(|e| e.to_string())?;
+                let mut problems: Vec<String> = Vec::new();
+                for (id, e) in &home.failures {
+                    problems.push(format!("{}: {e}", id.0));
+                }
+                Ok(Box::new(HomeData {
+                    items: home
+                        .page
+                        .items
+                        .into_iter()
+                        .map(|i| (i.account, i.post))
+                        .collect(),
+                    cursors: home.cursors,
+                    problems,
+                }))
+            },
+            move |r| Message::Home(r, more),
+        )
+    }
+
+    pub fn update(&mut self, message: Message) -> Task<Message> {
+        match message {
+            Message::Ready(Ok(accounts)) | Message::SignedIn(Ok(accounts)) => {
+                self.accounts = accounts;
+                self.busy = false;
+                self.adding = false;
+                self.input.clear();
+                if self.accounts.is_empty() {
+                    Task::none()
+                } else {
+                    self.fetch(false)
+                }
+            }
+            Message::Removed(Ok(accounts)) => {
+                self.accounts = accounts;
+                self.items.clear();
+                self.cursors.clear();
+                if self.accounts.is_empty() {
+                    Task::none()
+                } else {
+                    self.fetch(false)
+                }
+            }
+            Message::Ready(Err(e)) | Message::SignedIn(Err(e)) | Message::Removed(Err(e)) => {
+                self.error = Some(e);
+                self.busy = false;
+                Task::none()
+            }
+            Message::Pick(network) => {
+                self.network = network;
+                Task::none()
+            }
+            Message::Input(value) => {
+                self.input = value;
+                Task::none()
+            }
+            Message::AddAccount => {
+                self.adding = true;
+                Task::none()
+            }
+            Message::SignIn => {
+                let Some(hub) = self.hub.clone() else {
+                    return Task::none();
+                };
+                self.busy = true;
+                self.error = None;
+                let network = self.network;
+                let input = self.input.trim().to_owned();
+                Task::perform(
+                    async move {
+                        let finished: Finished = match network {
+                            Network::Bluesky => signin::bluesky(&input).await,
+                            Network::Mastodon => signin::mastodon(&input).await,
+                        }
+                        .map_err(|e| e.to_string())?;
+                        hub.book()
+                            .add(finished.account, finished.credentials)
+                            .map_err(|e| e.to_string())?;
+                        hub.book().list().map_err(|e| e.to_string())
+                    },
+                    Message::SignedIn,
+                )
+            }
+            Message::Refresh => self.fetch(false),
+            Message::Older => self.fetch(true),
+            Message::Home(Ok(data), more) => {
+                if more {
+                    self.items.extend(data.items);
+                } else {
+                    self.items = data.items;
+                }
+                self.cursors = data.cursors;
+                self.problems = data.problems;
+                Task::none()
+            }
+            Message::Home(Err(e), _) => {
+                self.error = Some(e);
+                Task::none()
+            }
+            Message::Act(index, action) => {
+                let (Some(hub), Some((account, post))) =
+                    (self.hub.clone(), self.items.get(index).cloned())
+                else {
+                    return Task::none();
+                };
+                Task::perform(
+                    async move {
+                        hub.interact(&account, &post, action)
+                            .await
+                            .map(Box::new)
+                            .map_err(|e| e.to_string())
+                    },
+                    move |r| Message::Acted(index, r),
+                )
+            }
+            Message::Acted(index, Ok(post)) => {
+                if let Some(slot) = self.items.get_mut(index) {
+                    slot.1 = *post;
+                }
+                Task::none()
+            }
+            Message::Acted(_, Err(e)) => {
+                self.error = Some(e);
+                Task::none()
+            }
+            Message::Remove(id) => {
+                let Some(hub) = self.hub.clone() else {
+                    return Task::none();
+                };
+                Task::perform(
+                    async move {
+                        hub.book().remove(&id).map_err(|e| e.to_string())?;
+                        hub.book().list().map_err(|e| e.to_string())
+                    },
+                    Message::Removed,
+                )
+            }
+        }
+    }
+
+    pub fn view(&self) -> Element<'_, Message> {
+        let dim = color(self.theme.colors.ink2);
+        let mut page = Column::new().spacing(8).padding(16).max_width(640);
+        page = page.push(
+            row![
+                text("Kokofeed").size(18),
+                container(text("")).width(Length::Fill),
+                button("Refresh").on_press(Message::Refresh),
+                button("+ account").on_press(Message::AddAccount),
+            ]
+            .spacing(8),
+        );
+        if let Some(e) = &self.error {
+            page = page.push(text(e.clone()).color(color(self.theme.colors.danger)));
+        }
+        if self.accounts.is_empty() || self.adding {
+            page = page.push(self.sign_in_view(dim));
+        } else {
+            page = page.push(self.timeline_view(dim));
+        }
+        container(scrollable(page)).center_x(Length::Fill).into()
+    }
+
+    fn sign_in_view(&self, dim: iced::Color) -> Element<'_, Message> {
+        let tab = |label: &'static str, network: Network| {
+            let b = button(label);
+            if self.network == network {
+                b.style(button::primary)
+            } else {
+                b.style(button::secondary)
+            }
+            .on_press(Message::Pick(network))
+        };
+        let hint = match self.network {
+            Network::Bluesky => "alice.bsky.social",
+            Network::Mastodon => "mastodon.social",
+        };
+        let mut go = button(if self.busy {
+            "Waiting for your browser..."
+        } else {
+            "Continue"
+        });
+        if !self.busy && !self.input.trim().is_empty() {
+            go = go.on_press(Message::SignIn);
+        }
+        column![
+            text("Sign in").size(22),
+            row![
+                tab("Bluesky", Network::Bluesky),
+                tab("Mastodon", Network::Mastodon)
+            ]
+            .spacing(8),
+            text_input(hint, &self.input)
+                .on_input(Message::Input)
+                .on_submit(Message::SignIn),
+            go,
+            text("You approve access on your own server in the browser. Kokofeed never sees your password, and keeps its keys in the system keystore.")
+                .size(12)
+                .color(dim),
+        ]
+        .spacing(10)
+        .into()
+    }
+
+    fn timeline_view(&self, dim: iced::Color) -> Element<'_, Message> {
+        let mut list = Column::new().spacing(0);
+        let mut chips = row![].spacing(8);
+        for a in &self.accounts {
+            chips = chips.push(
+                button(text(format!("@{} x", a.handle)).size(12))
+                    .style(button::text)
+                    .on_press(Message::Remove(a.id.clone())),
+            );
+        }
+        list = list.push(chips);
+        for p in &self.problems {
+            list = list.push(
+                text(p.clone())
+                    .size(12)
+                    .color(color(self.theme.colors.danger)),
+            );
+        }
+        for (index, (_, post)) in self.items.iter().enumerate() {
+            list = list.push(self.post_view(index, post, dim));
+        }
+        if self.items.is_empty() {
+            list = list.push(text("Nothing here yet.").color(dim));
+        }
+        if !self.cursors.is_empty() {
+            list = list.push(button("Older posts").on_press(Message::Older));
+        }
+        list.into()
+    }
+
+    fn post_view<'a>(
+        &'a self,
+        index: usize,
+        post: &'a Post,
+        dim: iced::Color,
+    ) -> Element<'a, Message> {
+        let name = post
+            .author
+            .display_name
+            .clone()
+            .unwrap_or_else(|| post.author.handle.clone());
+        let boost = if post.network == Network::Bluesky {
+            "repost"
+        } else {
+            "boost"
+        };
+        let mut body = column![row![
+            text(name).size(13),
+            text(format!("@{}", post.author.handle)).size(12).color(dim),
+        ]
+        .spacing(8),]
+        .spacing(4);
+        if let Some(by) = &post.boosted_by {
+            body = body.push(
+                text(format!(
+                    "{} boosted",
+                    by.display_name.clone().unwrap_or_else(|| by.handle.clone())
+                ))
+                .size(11)
+                .color(dim),
+            );
+        }
+        if let Some(cw) = &post.content_warning {
+            body = body.push(text(format!("CW: {}", cw.text)).color(color(self.theme.colors.warn)));
+        } else {
+            body = body.push(text(post.text.to_plain()).size(13));
+        }
+        let like = if post.viewer.liked {
+            Interaction::Unlike
+        } else {
+            Interaction::Like
+        };
+        let share = if post.viewer.boosted {
+            Interaction::Unboost
+        } else {
+            Interaction::Boost
+        };
+        body = body.push(
+            row![
+                button(text(format!("{boost} {}", post.counts.boosts)).size(12))
+                    .style(if post.viewer.boosted {
+                        button::primary
+                    } else {
+                        button::text
+                    })
+                    .on_press(Message::Act(index, share)),
+                button(text(format!("like {}", post.counts.likes)).size(12))
+                    .style(if post.viewer.liked {
+                        button::primary
+                    } else {
+                        button::text
+                    })
+                    .on_press(Message::Act(index, like)),
+            ]
+            .spacing(8),
+        );
+        container(body).padding([10, 0]).width(Length::Fill).into()
+    }
+}
+
+/// The built-in theme is checked by a test, so a failure here means the build is broken.
+fn unreachable_theme() -> Theme {
+    std::process::abort()
+}

@@ -44,3 +44,5 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 ## Not started
 
 Phases 5 to 8 from the brief, and the rest of phase 4. No client builds exist yet.
+
+- Desktop client (`kokofeed-client`, iced): sign-in for both networks through the system browser and a loopback callback, unified home, like and boost, keystore-backed secrets. Compiles, passes clippy and 2 unit tests. Never launched with a window and never signed in. Whether bsky.social accepts a variable loopback port is untested.
