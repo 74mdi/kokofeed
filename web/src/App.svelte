@@ -8,9 +8,10 @@
   import Compose from "./lib/Compose.svelte";
   import ThreadView from "./lib/ThreadView.svelte";
   import Notifications from "./lib/Notifications.svelte";
+  import Search from "./lib/Search.svelte";
   import type { Thread } from "./types";
 
-  let view = $state<"home" | "notifications" | "thread">("home");
+  let view = $state<"home" | "search" | "notifications" | "thread">("home");
   let open = $state<{ account: string; thread: Thread } | null>(null);
 
   async function openThread(item: HomeItem) {
@@ -152,9 +153,17 @@
     <main>
       <nav class="tabs bar2">
         <button class:on={view === "home"} onclick={() => (view = "home")}>Home</button>
+        <button class:on={view === "search"} onclick={() => (view = "search")}>Search</button>
         <button class:on={view === "notifications"} onclick={() => (view = "notifications")}>Notifications</button>
       </nav>
-      {#if view === "notifications"}
+      {#if view === "search"}
+        <Search
+          {accounts}
+          onerror={(m) => (error = m)}
+          onopen={async (a, p) => { try { open = { account: a, thread: await core.thread(a, p) }; view = "thread"; } catch (e) { error = String(e); } }}
+          onreply={(a, p) => (composing = { account: a, post: p })}
+        />
+      {:else if view === "notifications"}
         <Notifications />
       {:else if view === "thread" && open}
         <ThreadView

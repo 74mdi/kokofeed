@@ -74,3 +74,8 @@ footer button.on { color: var(--accent); }
 .bar2 { padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); }
 .focus { background: var(--surface); }
 .reply { border-left: 1px solid var(--line); }
+
+.search { display: flex; gap: 0.5rem; }
+.search input { flex: 1; }
+.person { display: flex; gap: 0.5rem; align-items: baseline; width: 100%; text-align: left; padding: 0.6rem 0.75rem; border: 0; border-bottom: 1px solid var(--border, #333); background: none; color: inherit; }
+.profile .row { display: flex; gap: 0.5rem; margin-top: 0.75rem; }

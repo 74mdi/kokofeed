@@ -5,7 +5,7 @@ import init, {
   finishBlueskyLogin,
   finishMastodonLogin,
 } from "../wasm/kokofeed_wasm.js";
-import type { Account, Home, Notification, Post, Thread } from "../types";
+import type { Account, Block, Home, Notification, Post, Profile, Thread } from "../types";
 import { loadSecrets, saveSecrets } from "./vault";
 
 const SITE = "https://kokofeed.pages.dev";
@@ -141,4 +141,35 @@ export async function notifications(): Promise<{ items: Notification[]; failures
   await persist();
   items.sort((x, y) => y.created_at - x.created_at);
   return { items, failures };
+}
+
+export interface FullProfile extends Profile {
+  network: "bluesky" | "mastodon";
+  remote_id: string;
+  bio: { blocks: Block[] } | null;
+  followers: number | null;
+  following: number | null;
+  posts: number | null;
+  viewer: { following: boolean; followed_by: boolean; muted: boolean; blocked: boolean; blocked_by: boolean };
+}
+
+export interface SearchPage {
+  people: FullProfile[];
+  posts: Post[];
+  hashtags: string[];
+  cursor: string | null;
+}
+
+export type Relation = "follow" | "unfollow" | "mute" | "unmute" | "block" | "unblock";
+
+export async function search(account: string, query: string): Promise<SearchPage> {
+  return JSON.parse(await need().search(account, query, undefined));
+}
+
+export async function profile(account: string, network: string, who: string): Promise<FullProfile> {
+  return JSON.parse(await need().profile(account, network, who));
+}
+
+export async function relate(account: string, person: FullProfile, action: Relation): Promise<FullProfile["viewer"]> {
+  return JSON.parse(await need().relate(account, JSON.stringify(person), action));
 }
