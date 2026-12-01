@@ -1,0 +1,77 @@
+{
+  "domain": "gts.superseriousbusiness.org",
+  "account_domain": "superseriousbusiness.org",
+  "title": "SuperSeriousBusiness GoToSocial",
+  "version": "0.22.3+git-5a6c8e2",
+  "source_url": "https://codeberg.org/superseriousbusiness/gotosocial",
+  "configuration": {
+    "urls": {
+      "streaming": "wss://gts.superseriousbusiness.org",
+      "about": "https://gts.superseriousbusiness.org/about",
+      "privacy_policy": null,
+      "terms_of_service": "https://gts.superseriousbusiness.org/about#rules"
+    },
+    "accounts": {
+      "allow_custom_css": true,
+      "max_featured_tags": 10,
+      "max_profile_fields": 6
+    },
+    "statuses": {
+      "max_characters": 10000,
+      "max_media_attachments": 6,
+      "characters_reserved_per_url": 25,
+      "supported_mime_types": [
+        "text/plain",
+        "text/markdown"
+      ]
+    },
+    "media_attachments": {
+      "supported_mime_types": [
+        "image/jpeg",
+        "image/gif",
+        "image/webp",
+        "image/avif",
+        "audio/mp2",
+        "audio/mp3",
+        "audio/mpeg",
+        "video/x-msvideo",
+        "audio/flac",
+        "audio/x-flac",
+        "image/png",
+        "image/apng",
+        "audio/ogg",
+        "video/ogg",
+        "audio/mp4",
+        "video/mp4",
+        "video/quicktime",
+        "audio/x-ms-wma",
+        "video/x-ms-wmv",
+        "video/webm",
+        "audio/x-matroska",
+        "video/x-matroska"
+      ],
+      "image_size_limit": 5242880,
+      "image_matrix_limit": 2147483647,
+      "video_size_limit": 41943040,
+      "video_frame_rate_limit": 2147483647,
+      "video_matrix_limit": 2147483647,
+      "description_limit": 5000
+    },
+    "polls": {
+      "max_options": 12,
+      "max_characters_per_option": 500,
+      "min_expiration": 300,
+      "max_expiration": 2629746
+    },
+    "translation": {
+      "enabled": false
+    },
+    "emojis": {
+      "emoji_size_limit": 204800
+    },
+    "oidc_enabled": true,
+    "vapid": {
+      "public_key": "BBAWEXqJ_2FVZuygO5nnmCyIF9daXBpDUW9X3KngFecmUdhZmUZ1tqbtXz8JuNfHw0NTpT_TVU9ok31ExnmnWqc"
+    }
+  }
+}

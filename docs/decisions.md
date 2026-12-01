@@ -74,3 +74,12 @@ Both protocol crates need the same hardened HTTP behaviour, and the web client c
 Checked against the real internet (an `#[ignore]` test, run by hand): bsky.social's OAuth metadata returns 200 JSON, and a public name that resolves to 127.0.0.1 (`localtest.me`) is refused.
 
 Open point for phase 5: reqwest's rustls uses the platform certificate verifier. On Android that needs one-time JNI setup in the app. If that proves fragile, the fallback is bundled web PKI roots.
+
+## 012 Mastodon instance detection and PKCE
+
+- Instance info comes from /api/v2/instance, falling back to v1 on a 404. No redirects are followed.
+- Every field is read tolerantly: a field with an odd shape is dropped, not fatal.
+- Mastodon feature flags (edit, scheduled posts, hashtag follows) are decided by version. Other servers get conservative flags, so the UI hides what we cannot confirm. A 0.x version means some other implementation (GoToSocial), since Mastodon never had one.
+- PKCE is always sent. Mastodon supports it from 4.3.0, and GoToSocial has no oauth metadata document, so the app records whether the server confirmed it and shows a note when it could not.
+- Quotes stay off until the status docs are read.
+- Fixtures are trimmed real responses from mastodon.social and gts.superseriousbusiness.org. Pleroma and Akkoma fixtures could not be fetched, so that detection is tested on synthetic version strings only.
