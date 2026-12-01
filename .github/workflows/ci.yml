@@ -82,3 +82,20 @@ jobs:
       - name: debug build
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-apple-ios,aarch64-apple-ios-sim" }
+      - uses: Swatinem/rust-cache@v2
+      - run: brew install xcodegen
+      - name: native library, bindings and xcframework
+        run: sh scripts/build-ios.sh
+      - name: build for the simulator
+        working-directory: ios
+        run: |
+          xcodegen generate
+          xcodebuild build -project Kokofeed.xcodeproj -scheme Kokofeed -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO

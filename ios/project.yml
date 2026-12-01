@@ -1,0 +1,32 @@
+name: Kokofeed
+options:
+  bundleIdPrefix: dev.pages
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Kokofeed:
+    type: application
+    platform: iOS
+    sources:
+      - Kokofeed
+      - path: Generated
+        optional: true
+    dependencies:
+      - framework: Frameworks/KokofeedFFI.xcframework
+        embed: false
+    info:
+      path: Kokofeed/Info.plist
+      properties:
+        CFBundleDisplayName: Kokofeed
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.pages.kokofeed
+        OTHER_LDFLAGS: "-lc++"

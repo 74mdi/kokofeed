@@ -15,3 +15,7 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+ios/Generated/
+ios/Frameworks/
+ios/Kokofeed.xcodeproj/
+ios/Kokofeed/Info.plist

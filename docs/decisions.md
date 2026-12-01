@@ -137,3 +137,7 @@ Windows rejects a credential larger than 2560 bytes. Token sets with a DPoP key 
 ## 024: Android gets one native library and generated bindings
 
 The Compose app talks to the Rust core through `kokofeed-ffi`. The Kotlin side is generated from the built library, not written by hand, so it cannot drift from the Rust signatures. Answers are JSON strings, the same shapes the web build uses. The app supplies its own keystore: an AES-GCM key in the Android Keystore encrypts each value before it is stored in private preferences. Sign-in uses a Custom Tab and the redirect `dev.pages.kokofeed:/oauth/callback`. The native library is built on CI with cargo-ndk, because the build host has no NDK.
+
+## 025: The iOS app is built on CI only
+
+The iOS client is UIKit over the same `kokofeed-ffi` library as Android, packed as an xcframework with generated Swift bindings. Secrets go in the Keychain, readable after first unlock and never synced. Sign-in uses `ASWebAuthenticationSession` with the `dev.pages.kokofeed` scheme. There is no Mac on the build host, so the project is generated and built by a macOS CI job, and a green CI run is the only proof it compiles. A signed IPA needs Apple signing secrets that are not set, so releases do not carry an iOS build yet.
