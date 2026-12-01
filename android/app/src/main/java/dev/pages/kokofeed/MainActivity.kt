@@ -1,0 +1,214 @@
+package dev.pages.kokofeed
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import uniffi.kokofeed_ffi.Kokofeed
+import uniffi.kokofeed_ffi.postPlainText
+
+private const val BLUESKY_CLIENT_ID = "https://kokofeed.pages.dev/oauth/client-metadata-android.json"
+private const val REDIRECT = "dev.pages.kokofeed:/oauth/callback"
+
+/** One signed-in account's post, kept as the JSON the core gave us so we can hand it back. */
+private class Item(val account: String, var post: JSONObject) {
+    val text: String get() = postPlainText(post.toString())
+    val author: String
+        get() = post.getJSONObject("author").let { it.optString("display_name").ifEmpty { it.getString("handle") } }
+    val handle: String get() = post.getJSONObject("author").getString("handle")
+    val liked: Boolean get() = post.getJSONObject("viewer").getBoolean("liked")
+    val boosted: Boolean get() = post.getJSONObject("viewer").getBoolean("boosted")
+    val likes: Long get() = post.getJSONObject("counts").getLong("likes")
+    val boosts: Long get() = post.getJSONObject("counts").getLong("boosts")
+    val warning: String? get() = post.optJSONObject("content_warning")?.getString("text")
+}
+
+class MainActivity : ComponentActivity() {
+    private var callback by mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        callback = intent?.dataString
+        val app = Kokofeed(AndroidSecrets(applicationContext), BLUESKY_CLIENT_ID, REDIRECT)
+        setContent {
+            MaterialTheme {
+                Root(app, callback) { callback = null }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        callback = intent.dataString
+    }
+
+    private fun openBrowser(url: String) {
+        CustomTabsIntent.Builder().build().launchUrl(this, Uri.parse(url))
+    }
+
+    @Composable
+    private fun Root(app: Kokofeed, returned: String?, consumed: () -> Unit) {
+        val scope = rememberCoroutineScope()
+        val items = remember { mutableStateListOf<Item>() }
+        var cursors by remember { mutableStateOf("") }
+        var accounts by remember { mutableStateOf(JSONArray(app.accounts())) }
+        var waiting by remember { mutableStateOf<String?>(null) }
+        var error by remember { mutableStateOf<String?>(null) }
+        var input by remember { mutableStateOf("") }
+        var draft by remember { mutableStateOf("") }
+        var mastodon by remember { mutableStateOf(false) }
+
+        suspend fun load(more: Boolean) {
+            val home = JSONObject(app.home(if (more) cursors else ""))
+            val fresh = home.getJSONArray("items")
+            if (!more) items.clear()
+            for (i in 0 until fresh.length()) {
+                val row = fresh.getJSONObject(i)
+                items.add(Item(row.getString("account"), row.getJSONObject("post")))
+            }
+            cursors = home.getJSONObject("cursors").toString()
+            val failures = home.getJSONArray("failures")
+            if (failures.length() > 0) error = failures.getJSONObject(0).getString("message")
+        }
+
+        fun guarded(block: suspend () -> Unit) {
+            scope.launch {
+                try {
+                    block()
+                } catch (e: Exception) {
+                    error = e.message ?: "something went wrong"
+                }
+            }
+        }
+
+        LaunchedEffect(accounts.length()) {
+            if (accounts.length() > 0) guarded { load(false) }
+        }
+
+        LaunchedEffect(returned) {
+            val url = returned ?: return@LaunchedEffect
+            val which = waiting ?: return@LaunchedEffect
+            consumed()
+            guarded {
+                if (which == "bluesky") app.finishBluesky(url) else app.finishMastodon(url)
+                accounts = JSONArray(app.accounts())
+                waiting = null
+                input = ""
+            }
+        }
+
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Kokofeed", style = MaterialTheme.typography.titleMedium)
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (accounts.length() == 0) {
+                Text("Sign in", style = MaterialTheme.typography.titleLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { mastodon = false }) { Text(if (!mastodon) "Bluesky *" else "Bluesky") }
+                    TextButton(onClick = { mastodon = true }) { Text(if (mastodon) "Mastodon *" else "Mastodon") }
+                }
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(if (mastodon) "mastodon.social" else "alice.bsky.social") },
+                    singleLine = true,
+                )
+                Button(
+                    enabled = input.isNotBlank() && waiting == null,
+                    onClick = {
+                        error = null
+                        guarded {
+                            val url = if (mastodon) app.beginMastodon(input.trim()) else app.beginBluesky(input.trim())
+                            waiting = if (mastodon) "mastodon" else "bluesky"
+                            openBrowser(url)
+                        }
+                    },
+                ) { Text(if (waiting == null) "Continue" else "Waiting for your browser...") }
+                Text(
+                    "You approve access on your own server in the browser. Kokofeed never sees your password.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else {
+                val first = accounts.getJSONObject(0).getString("id")
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("What's happening?") },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = draft.isNotBlank(),
+                        onClick = {
+                            guarded {
+                                app.publish(first, draft.trim(), "", "")
+                                draft = ""
+                                load(false)
+                            }
+                        },
+                    ) { Text("Post") }
+                    TextButton(onClick = { guarded { load(false) } }) { Text("Refresh") }
+                    TextButton(onClick = {
+                        for (i in 0 until accounts.length()) app.removeAccount(accounts.getJSONObject(i).getString("id"))
+                        accounts = JSONArray(app.accounts())
+                        items.clear()
+                    }) { Text("Sign out") }
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(items) { index, item ->
+                        Column {
+                            Text("${item.author}  @${item.handle}", style = MaterialTheme.typography.labelMedium)
+                            Text(item.warning?.let { "CW: $it" } ?: item.text)
+                            Row {
+                                TextButton(onClick = {
+                                    guarded { act(app, items, index, if (item.boosted) "unboost" else "boost") }
+                                }) { Text("boost ${item.boosts}" + if (item.boosted) " *" else "") }
+                                TextButton(onClick = {
+                                    guarded { act(app, items, index, if (item.liked) "unlike" else "like") }
+                                }) { Text("like ${item.likes}" + if (item.liked) " *" else "") }
+                            }
+                        }
+                    }
+                    item {
+                        if (cursors != "{}" && cursors.isNotEmpty()) {
+                            TextButton(onClick = { guarded { load(true) } }) { Text("Older posts") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun act(app: Kokofeed, items: MutableList<Item>, index: Int, action: String) {
+        val item = items[index]
+        val updated = app.interact(item.account, item.post.toString(), action)
+        items[index] = Item(item.account, JSONObject(updated))
+    }
+}

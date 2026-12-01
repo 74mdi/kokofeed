@@ -19,13 +19,13 @@ const WEBSITE: &str = "https://kokofeed.pages.dev";
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum FfiError {
-    #[error("{message}")]
-    Failed { message: String },
+    #[error("{reason}")]
+    Failed { reason: String },
 }
 
 fn fail(e: impl std::fmt::Display) -> FfiError {
     FfiError::Failed {
-        message: e.to_string(),
+        reason: e.to_string(),
     }
 }
 
@@ -150,6 +150,13 @@ impl Kokofeed {
 
 fn jtis() -> impl FnMut() -> String {
     || kokofeed_atproto::new_jti(&random::<16>().unwrap_or([0; 16]))
+}
+
+/// A post as plain text, for apps that do not draw the rich text tree yet.
+#[uniffi::export]
+pub fn post_plain_text(post: String) -> Result<String, FfiError> {
+    let post: Post = parse(&post, "the post")?;
+    Ok(post.text.to_plain())
 }
 
 #[uniffi::export(async_runtime = "tokio")]

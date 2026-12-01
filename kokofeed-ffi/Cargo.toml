@@ -8,6 +8,14 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Bindings for the Android and iOS apps: the core's calls over UniFFI, with the platform keystore passed in."
 
+[features]
+bindgen = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
 [lib]
 crate-type = ["cdylib", "staticlib", "lib"]
 name = "kokofeed_ffi"

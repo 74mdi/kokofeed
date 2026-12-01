@@ -133,3 +133,7 @@ RFC 8252 says native apps should use `http://127.0.0.1:<port>` and pick a free p
 ## 023: Desktop secrets are stored in chunks
 
 Windows rejects a credential larger than 2560 bytes. Token sets with a DPoP key can pass that, so the keystore splits every value into 1000 byte pieces under numbered entries and joins them on read.
+
+## 024: Android gets one native library and generated bindings
+
+The Compose app talks to the Rust core through `kokofeed-ffi`. The Kotlin side is generated from the built library, not written by hand, so it cannot drift from the Rust signatures. Answers are JSON strings, the same shapes the web build uses. The app supplies its own keystore: an AES-GCM key in the Android Keystore encrypts each value before it is stored in private preferences. Sign-in uses a Custom Tab and the redirect `dev.pages.kokofeed:/oauth/callback`. The native library is built on CI with cargo-ndk, because the build host has no NDK.
