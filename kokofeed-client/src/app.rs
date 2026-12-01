@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use iced::widget::{button, column, container, row, scrollable, text, text_input, Column};
 use iced::{Element, Length, Task};
-use kokofeed_core::{AccountBook, Entropy, Hub, Interaction};
+use kokofeed_core::{AccountBook, Entropy, Hub, Interaction, Outgoing};
 use kokofeed_design::Theme;
 use kokofeed_http::NativeTransport;
 use kokofeed_model::{Account, AccountId, Network, Post};
@@ -46,6 +46,9 @@ pub enum Message {
     Home(Result<Box<HomeData>, String>, bool),
     Act(usize, Interaction),
     Acted(usize, Result<Box<Post>, String>),
+    Draft(String),
+    Publish,
+    Published(Result<String, String>),
     Remove(AccountId),
     Removed(Result<Vec<Account>, String>),
 }
@@ -58,6 +61,8 @@ pub struct App {
     network: Network,
     input: String,
     busy: bool,
+    draft: String,
+    posting: bool,
     items: Vec<(AccountId, Post)>,
     cursors: HashMap<AccountId, String>,
     problems: Vec<String>,
@@ -107,6 +112,8 @@ impl App {
                 network: Network::Bluesky,
                 input: String::new(),
                 busy: false,
+                draft: String::new(),
+                posting: false,
                 items: Vec::new(),
                 cursors: HashMap::new(),
                 problems: Vec::new(),
@@ -259,6 +266,47 @@ impl App {
                 self.error = Some(e);
                 Task::none()
             }
+            Message::Draft(value) => {
+                self.draft = value;
+                Task::none()
+            }
+            Message::Publish => {
+                let (Some(hub), Some(account)) = (
+                    self.hub.clone(),
+                    self.accounts.first().map(|a| a.id.clone()),
+                ) else {
+                    return Task::none();
+                };
+                let text = self.draft.trim().to_owned();
+                if text.is_empty() || self.posting {
+                    return Task::none();
+                }
+                self.posting = true;
+                self.error = None;
+                let stamp = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_nanos());
+                let out = Outgoing {
+                    text,
+                    reply_to: None,
+                    content_warning: None,
+                    idempotency_key: format!("kokofeed-desktop-{stamp}"),
+                };
+                Task::perform(
+                    async move { hub.publish(&account, &out).await.map_err(|e| e.to_string()) },
+                    Message::Published,
+                )
+            }
+            Message::Published(Ok(_)) => {
+                self.posting = false;
+                self.draft.clear();
+                self.fetch(false)
+            }
+            Message::Published(Err(e)) => {
+                self.posting = false;
+                self.error = Some(e);
+                Task::none()
+            }
             Message::Remove(id) => {
                 let Some(hub) = self.hub.clone() else {
                     return Task::none();
@@ -349,6 +397,27 @@ impl App {
             );
         }
         list = list.push(chips);
+        let mut send = button(if self.posting { "Posting..." } else { "Post" });
+        if !self.posting && !self.draft.trim().is_empty() {
+            send = send.on_press(Message::Publish);
+        }
+        let posting_as = self
+            .accounts
+            .first()
+            .map_or(String::new(), |a| format!("Posting as @{}", a.handle));
+        list = list.push(
+            column![
+                text_input("What's happening?", &self.draft)
+                    .on_input(Message::Draft)
+                    .on_submit(Message::Publish),
+                row![
+                    text(posting_as).size(11).color(dim),
+                    container(text("")).width(Length::Fill),
+                    send
+                ],
+            ]
+            .spacing(6),
+        );
         for p in &self.problems {
             list = list.push(
                 text(p.clone())

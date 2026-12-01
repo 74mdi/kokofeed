@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Nothing yet.
+- Desktop: post from the home screen.
 
 ## 0.1.0-alpha.2
 
