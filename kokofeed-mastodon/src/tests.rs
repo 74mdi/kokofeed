@@ -1501,7 +1501,7 @@ mod push_tests {
             let mut record = chunk.to_vec();
             record.push(if last { 2 } else { 1 });
             if last {
-                record.extend(std::iter::repeat(0).take(pad));
+                record.extend(std::iter::repeat_n(0, pad));
             }
             let mut n = nonce;
             n[11] ^= seq as u8;
