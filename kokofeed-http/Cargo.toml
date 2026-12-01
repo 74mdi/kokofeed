@@ -1,0 +1,20 @@
+[package]
+name = "kokofeed-http"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Transport-agnostic HTTP client with retries, rate-limit handling and address checks."
+
+[dependencies]
+kokofeed-model = { path = "../kokofeed-model" }
+thiserror = "2"
+url = "2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros", "time"] }
+
+[lints]
+workspace = true

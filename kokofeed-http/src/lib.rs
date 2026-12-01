@@ -1,0 +1,25 @@
+//! HTTP for every Kokofeed crate. Protocol code talks to a [`Transport`], so the same
+//! code runs on reqwest, in the browser and against scripted fakes in tests.
+
+#![cfg_attr(
+    test,
+    allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::indexing_slicing,
+        clippy::panic
+    )
+)]
+
+mod client;
+mod error;
+mod types;
+mod url_check;
+
+pub use client::{Client, MAX_ATTEMPTS};
+pub use error::NetError;
+pub use types::{BoxFuture, Limits, Method, Request, Response, Transport};
+pub use url_check::{is_public_ip, origin_from_input, parse_public_https};
+
+#[cfg(test)]
+mod tests;
