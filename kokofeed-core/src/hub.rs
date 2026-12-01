@@ -2,11 +2,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use kokofeed_atproto::{
-    new_jti, AtprotoError, AuthedClient, BlueskyApi, DpopKey, OAuthClient, Session,
+    new_jti, AtprotoError, AuthedClient, BlueskyApi, DpopKey, Draft, OAuthClient, Session,
 };
 use kokofeed_http::{Client, Transport};
-use kokofeed_mastodon::{MastodonApi, MastodonError};
-use kokofeed_model::{Account, AccountId, FeedKind, FeedPage, Network, Post, SessionState};
+use kokofeed_mastodon::{MastodonApi, MastodonError, NewPost};
+use kokofeed_model::{
+    Account, AccountId, FeedKind, FeedPage, Network, Post, ReplyRef, SessionState,
+};
 use url::Url;
 
 use crate::accounts::{AccountBook, CoreError, Credentials};
@@ -26,6 +28,18 @@ pub enum Interaction {
     Unlike,
     Boost,
     Unboost,
+}
+
+/// A post to publish as one account.
+#[derive(Debug, Clone, Default)]
+pub struct Outgoing {
+    pub text: String,
+    /// The post being answered, as the timeline showed it.
+    pub reply_to: Option<Post>,
+    /// Mastodon only. Bluesky has no content warning field, so this is refused there.
+    pub content_warning: Option<String>,
+    /// Makes a retry after a lost answer safe on Mastodon. Use the outbox item id.
+    pub idempotency_key: String,
 }
 
 /// The merged home timeline and what went wrong for the accounts that did not answer.
@@ -298,5 +312,67 @@ impl<T: Transport, S: SecretStore + 'static> Hub<T, S> {
                 "this post belongs to a different network than the account",
             )),
         }
+    }
+
+    /// Publish a post as one account. Returns the new post's id: the record address on Bluesky,
+    /// the status id on Mastodon.
+    pub async fn publish(&self, id: &AccountId, out: &Outgoing) -> Result<String, CoreError> {
+        let result = self.publish_inner(id, out).await;
+        if let Err(e) = &result {
+            self.note_failure(id, e);
+        }
+        result
+    }
+
+    async fn publish_inner(&self, id: &AccountId, out: &Outgoing) -> Result<String, CoreError> {
+        match self.book.credentials(id)? {
+            Credentials::Mastodon {
+                origin,
+                access_token,
+                ..
+            } => {
+                let api = self.mastodon(id, &origin, access_token)?;
+                let post = NewPost {
+                    text: out.text.clone(),
+                    content_warning: out.content_warning.clone(),
+                    reply_to: out.reply_to.as_ref().map(|p| p.id.clone()),
+                    ..NewPost::default()
+                };
+                Ok(api.publish(&post, &out.idempotency_key).await?.id.0)
+            }
+            Credentials::Bluesky { session, dpop_key } => {
+                if out.content_warning.is_some() {
+                    return Err(CoreError::Unsupported(
+                        "Bluesky posts have no content warning",
+                    ));
+                }
+                let client = self.bluesky(id, *session, &dpop_key)?;
+                let api = BlueskyApi::new(&client, id.clone());
+                let draft = Draft {
+                    text: out.text.clone(),
+                    reply: out.reply_to.as_ref().map(bluesky_reply),
+                    ..Draft::default()
+                };
+                Ok(api.create_post(&draft).await?.uri)
+            }
+        }
+    }
+}
+
+/// Bluesky replies name both the parent and the thread root.
+fn bluesky_reply(parent: &Post) -> ReplyRef {
+    match &parent.reply {
+        Some(r) => ReplyRef {
+            parent: parent.id.clone(),
+            parent_cid: parent.cid.clone(),
+            root: r.root.clone(),
+            root_cid: r.root_cid.clone(),
+        },
+        None => ReplyRef {
+            parent: parent.id.clone(),
+            parent_cid: parent.cid.clone(),
+            root: parent.id.clone(),
+            root_cid: parent.cid.clone(),
+        },
     }
 }

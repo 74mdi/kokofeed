@@ -259,8 +259,8 @@ mod hub_tests {
     use kokofeed_model::{Account, AccountId, FeedKind, Network, SessionState};
 
     use crate::{
-        AccountBook, CoreError, Credentials, Entropy, Hub, Interaction, MemorySecrets, SecretError,
-        SecretStore,
+        AccountBook, CoreError, Credentials, Entropy, Hub, Interaction, MemorySecrets, Outgoing,
+        SecretError, SecretStore,
     };
 
     const BSKY_FEED: &str =
@@ -533,5 +533,60 @@ mod hub_tests {
             .await
             .unwrap_err();
         assert!(matches!(err, CoreError::Unsupported(_)));
+    }
+
+    #[tokio::test]
+    async fn publishing_on_mastodon_sends_the_text_and_key_and_returns_the_id() {
+        let h = hub(
+            vec![Step::on(
+                "POST https://example.social/api/v1/statuses",
+                json_ok(MASTO_STATUS),
+            )],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("m", Network::Mastodon), mastodon_creds())
+            .unwrap();
+        let out = Outgoing {
+            text: "hello".to_owned(),
+            idempotency_key: "outbox-1".to_owned(),
+            ..Outgoing::default()
+        };
+        let posted = h.publish(&id("m"), &out).await.unwrap();
+        assert!(!posted.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_content_warning_is_refused_on_bluesky() {
+        let h = hub(vec![], MemorySecrets::default());
+        h.book()
+            .add(account("b", Network::Bluesky), bluesky_creds(NOW + 900_000))
+            .unwrap();
+        let out = Outgoing {
+            text: "hello".to_owned(),
+            content_warning: Some("spoilers".to_owned()),
+            ..Outgoing::default()
+        };
+        let err = h.publish(&id("b"), &out).await.unwrap_err();
+        assert!(matches!(err, CoreError::Unsupported(_)));
+    }
+
+    #[tokio::test]
+    async fn publishing_on_bluesky_returns_the_record_address() {
+        let uri = format!("at://{DID}/app.bsky.feed.post/3k");
+        let h = hub(
+            vec![Step::any(json_ok(&format!(
+                r#"{{"uri":"{uri}","cid":"c"}}"#
+            )))],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("b", Network::Bluesky), bluesky_creds(NOW + 900_000))
+            .unwrap();
+        let out = Outgoing {
+            text: "hello".to_owned(),
+            ..Outgoing::default()
+        };
+        assert_eq!(h.publish(&id("b"), &out).await.unwrap(), uri);
     }
 }
