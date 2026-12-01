@@ -53,8 +53,9 @@ def main():
         if base:
             url = f"{base}/oauth/{f.name}"
             opener = urllib.request.build_opener(NoRedirect)
+            req = urllib.request.Request(url, headers={"User-Agent": "kokofeed-check/0.0.1 (+https://github.com/74mdi/kokofeed)"})
             try:
-                with opener.open(url, timeout=20) as r:
+                with opener.open(req, timeout=20) as r:
                     ctype = r.headers.get("content-type", "")
                     body = r.read()
                     status = r.status
