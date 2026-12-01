@@ -46,7 +46,7 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 - [x] `kokofeed-core` search, profile and follow, mute and block (`people.rs`), exposed through wasm and ffi. 24 core tests pass against scripted responses (**tested** that way only).
 - [x] `kokofeed-ffi` (UniFFI): same JSON API as wasm with a keystore callback. 3 tests.
 - [x] Android app (Compose): sign-in, home, like and boost, posting. The Kotlin compiles and the CI job builds a debug APK with the native library inside. **Never installed or launched.** Search and profiles are not in its UI yet. The rustls certificate verifier on Android is untested.
-- [ ] iOS app (UIKit): written, **compile unverified**. The CI job needed a macOS runner that was slow to arrive; the last real run failed at the link step because the static library is arm64 only, fixed by building arm64 only (see CI). Check the Actions page for the current result.
+- [x] iOS app (UIKit): the CI job builds the xcframework and the simulator app for arm64 and passed on f3d44ba (**compiles**). **Never launched**: no simulator or device run, so sign-in and Keychain code are untested. Search and profile screens are not in its UI yet.
 
 ## Not started
 
