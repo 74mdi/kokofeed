@@ -1,0 +1,19 @@
+[package]
+name = "kokofeed-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Accounts, saved sign-ins and merged timelines shared by every Kokofeed client."
+
+[dependencies]
+kokofeed-model = { path = "../kokofeed-model" }
+kokofeed-atproto = { path = "../kokofeed-atproto" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[lints]
+workspace = true

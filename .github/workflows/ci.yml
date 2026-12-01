@@ -23,7 +23,7 @@ jobs:
       - name: protocol crates build for the browser
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo check --locked --target wasm32-unknown-unknown -p kokofeed-model -p kokofeed-design -p kokofeed-http -p kokofeed-atproto -p kokofeed-mastodon
+          cargo check --locked --target wasm32-unknown-unknown -p kokofeed-model -p kokofeed-design -p kokofeed-http -p kokofeed-atproto -p kokofeed-mastodon -p kokofeed-core
   site:
     runs-on: ubuntu-latest
     steps:

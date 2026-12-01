@@ -892,6 +892,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "kokofeed-core"
+version = "0.0.1"
+dependencies = [
+ "kokofeed-atproto",
+ "kokofeed-model",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "kokofeed-design"
 version = "0.0.1"
 dependencies = [
