@@ -329,6 +329,82 @@ impl Kokofeed {
             .map_err(|e| fail(&e))?;
         serde_json::to_string(&updated).map_err(|e| fail(&e))
     }
+
+    /// Search people and posts: `{"people", "posts", "hashtags", "cursor"}`.
+    pub async fn search(
+        &self,
+        account: String,
+        query: String,
+        cursor: Option<String>,
+    ) -> Result<String, JsValue> {
+        let page = self
+            .hub
+            .search(&AccountId(account), &query, cursor.as_deref())
+            .await
+            .map_err(|e| fail(&e))?;
+        Ok(serde_json::json!({
+            "people": page.people,
+            "posts": page.posts,
+            "hashtags": page.hashtags,
+            "cursor": page.cursor,
+        })
+        .to_string())
+    }
+
+    /// A person's profile, looked up fresh. `network` is `bluesky` or `mastodon`.
+    pub async fn profile(
+        &self,
+        account: String,
+        network: String,
+        who: String,
+    ) -> Result<String, JsValue> {
+        let network = parse_network(&network)?;
+        let profile = self
+            .hub
+            .profile(&AccountId(account), network, &RemoteId(who))
+            .await
+            .map_err(|e| fail(&e))?;
+        serde_json::to_string(&profile).map_err(|e| fail(&e))
+    }
+
+    /// `action` is one of `follow`, `unfollow`, `mute`, `unmute`, `block`, `unblock`. Returns
+    /// the new relationship as JSON.
+    pub async fn relate(
+        &self,
+        account: String,
+        profile: String,
+        action: String,
+    ) -> Result<String, JsValue> {
+        let profile: kokofeed_model::Profile = parse(&profile, "the person")?;
+        let action = parse_relation(&action).map_err(|e| JsValue::from_str(&e))?;
+        let viewer = self
+            .hub
+            .relate(&AccountId(account), &profile, action)
+            .await
+            .map_err(|e| fail(&e))?;
+        serde_json::to_string(&viewer).map_err(|e| fail(&e))
+    }
+}
+
+fn parse_network(name: &str) -> Result<Network, JsValue> {
+    match name {
+        "bluesky" => Ok(Network::Bluesky),
+        "mastodon" => Ok(Network::Mastodon),
+        other => Err(JsValue::from_str(&format!("unknown network: {other}"))),
+    }
+}
+
+fn parse_relation(name: &str) -> Result<kokofeed_core::Relation, String> {
+    use kokofeed_core::Relation;
+    match name {
+        "follow" => Ok(Relation::Follow),
+        "unfollow" => Ok(Relation::Unfollow),
+        "mute" => Ok(Relation::Mute),
+        "unmute" => Ok(Relation::Unmute),
+        "block" => Ok(Relation::Block),
+        "unblock" => Ok(Relation::Unblock),
+        other => Err(format!("unknown action: {other}")),
+    }
 }
 
 fn new_id() -> Result<AccountId, JsValue> {

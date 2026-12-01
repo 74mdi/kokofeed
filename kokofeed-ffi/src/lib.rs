@@ -469,6 +469,74 @@ impl Kokofeed {
             .map_err(fail)?;
         json(&updated)
     }
+
+    /// Search people and posts: `{"people", "posts", "hashtags", "cursor"}`.
+    pub async fn search(
+        &self,
+        account: String,
+        query: String,
+        cursor: Option<String>,
+    ) -> Result<String, FfiError> {
+        let page = self
+            .hub
+            .search(&AccountId(account), &query, cursor.as_deref())
+            .await
+            .map_err(fail)?;
+        Ok(serde_json::json!({
+            "people": page.people,
+            "posts": page.posts,
+            "hashtags": page.hashtags,
+            "cursor": page.cursor,
+        })
+        .to_string())
+    }
+
+    /// A person's profile, looked up fresh. `network` is `bluesky` or `mastodon`.
+    pub async fn profile(
+        &self,
+        account: String,
+        network: String,
+        who: String,
+    ) -> Result<String, FfiError> {
+        let network = match network.as_str() {
+            "bluesky" => Network::Bluesky,
+            "mastodon" => Network::Mastodon,
+            other => return Err(fail(format!("unknown network: {other}"))),
+        };
+        let profile = self
+            .hub
+            .profile(&AccountId(account), network, &RemoteId(who))
+            .await
+            .map_err(fail)?;
+        json(&profile)
+    }
+
+    /// `action` is one of `follow`, `unfollow`, `mute`, `unmute`, `block`, `unblock`. Returns the
+    /// new relationship as JSON.
+    pub async fn relate(
+        &self,
+        account: String,
+        profile: String,
+        action: String,
+    ) -> Result<String, FfiError> {
+        use kokofeed_core::Relation;
+        let profile: kokofeed_model::Profile = parse(&profile, "the person")?;
+        let action = match action.as_str() {
+            "follow" => Relation::Follow,
+            "unfollow" => Relation::Unfollow,
+            "mute" => Relation::Mute,
+            "unmute" => Relation::Unmute,
+            "block" => Relation::Block,
+            "unblock" => Relation::Unblock,
+            other => return Err(fail(format!("unknown action: {other}"))),
+        };
+        let viewer = self
+            .hub
+            .relate(&AccountId(account), &profile, action)
+            .await
+            .map_err(fail)?;
+        json(&viewer)
+    }
 }
 
 #[cfg(test)]
