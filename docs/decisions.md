@@ -47,3 +47,13 @@ The site is Cloudflare Pages at `kokofeed.pages.dev`, deployed with wrangler. Pa
 - Deleted, blocked and hidden posts are variants in quotes and threads, not errors, so one bad branch never breaks a thread.
 - Notification kinds the server adds later map to `Other` and are kept.
 - Timestamps are Unix milliseconds. Durations are milliseconds. No floats in the model so every type can derive `Eq`.
+
+## 009. Store
+
+SQLite through `rusqlite` with the bundled SQLite (no system library, same behaviour on every platform), WAL mode, versioned migrations that are only ever appended. A database from a newer app version is refused with a clear error and not opened.
+
+- Tokens and keys never go in the database. They live in the OS keystore.
+- Posts are stored once per account and shared by every feed that shows them. A refresh replaces a feed's order, scrolling appends.
+- Search is FTS5 with the `unicode61` tokenizer and diacritics folded. User input is reduced to quoted words with the last as a prefix, so no FTS syntax can come through.
+- The outbox entry key is chosen when the person taps send and is kept across retries. The posting code must pass it to the network: Mastodon gets it as the `Idempotency-Key` header, and Bluesky gets a record key derived from it so a retried `createRecord` cannot create a second post. A crash leaves entries in `sending`, and `recover_sending` puts them back in line at startup. Retries stop after 6 attempts and wait for the person.
+- Cached data for a removed account is deleted with it. Drafts and outbox entries are left to the caller's decision.
