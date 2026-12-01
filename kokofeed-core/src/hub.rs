@@ -86,7 +86,7 @@ impl<T: Transport, S: SecretStore + 'static> Hub<T, S> {
         Client::new(Arc::clone(&self.transport), &self.user_agent)
     }
 
-    fn bluesky(
+    pub(crate) fn bluesky(
         &self,
         id: &AccountId,
         session: Session,
@@ -121,7 +121,7 @@ impl<T: Transport, S: SecretStore + 'static> Hub<T, S> {
     }
 
     /// A sign-in the server has ended is marked so the interface can ask for a new one.
-    fn note_failure(&self, id: &AccountId, error: &CoreError) {
+    pub(crate) fn note_failure(&self, id: &AccountId, error: &CoreError) {
         let ended = matches!(
             error,
             CoreError::Bluesky(AtprotoError::SessionEnded)
@@ -185,7 +185,7 @@ impl<T: Transport, S: SecretStore + 'static> Hub<T, S> {
         }
     }
 
-    fn mastodon(
+    pub(crate) fn mastodon(
         &self,
         id: &AccountId,
         origin: &str,

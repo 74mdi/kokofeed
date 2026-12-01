@@ -635,4 +635,93 @@ mod hub_tests {
         let err = h.thread(&id("m"), &post).await.unwrap_err();
         assert!(matches!(err, CoreError::Unsupported(_)));
     }
+
+    fn someone(network: Network) -> kokofeed_model::Profile {
+        kokofeed_model::Profile {
+            network,
+            remote_id: kokofeed_model::RemoteId("5".to_owned()),
+            handle: "them@example.social".to_owned(),
+            display_name: None,
+            avatar_url: None,
+            banner_url: None,
+            bio: None,
+            followers: None,
+            following: None,
+            posts: None,
+            is_bot: false,
+            viewer: kokofeed_model::ProfileViewer::default(),
+            labels: Vec::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_mastodon_search_returns_hashtags_and_no_cursor_when_there_are_no_posts() {
+        let h = hub(
+            vec![Step::any(json_ok(
+                r#"{"accounts":[],"statuses":[],"hashtags":[{"name":"rust"}]}"#,
+            ))],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("m", Network::Mastodon), mastodon_creds())
+            .unwrap();
+        let page = h.search(&id("m"), "rust", None).await.unwrap();
+        assert_eq!(page.hashtags, ["rust"]);
+        assert_eq!(page.cursor, None);
+    }
+
+    #[tokio::test]
+    async fn a_bluesky_search_asks_for_people_and_posts() {
+        let h = hub(
+            vec![
+                Step::any(json_ok(r#"{"actors":[]}"#)),
+                Step::any(json_ok(r#"{"posts":[]}"#)),
+            ],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("b", Network::Bluesky), bluesky_creds(NOW + 900_000))
+            .unwrap();
+        let page = h.search(&id("b"), "rust", None).await.unwrap();
+        assert!(page.people.is_empty() && page.posts.is_empty());
+    }
+
+    #[tokio::test]
+    async fn following_on_mastodon_answers_the_new_relationship() {
+        let h = hub(
+            vec![Step::any(json_ok(
+                r#"{"id":"5","following":true,"followed_by":false,"blocking":false,"blocked_by":false,"muting":false}"#,
+            ))],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("m", Network::Mastodon), mastodon_creds())
+            .unwrap();
+        let viewer = h
+            .relate(
+                &id("m"),
+                &someone(Network::Mastodon),
+                crate::Relation::Follow,
+            )
+            .await
+            .unwrap();
+        assert!(viewer.following && !viewer.muted);
+    }
+
+    #[tokio::test]
+    async fn following_someone_from_the_other_network_is_refused() {
+        let h = hub(vec![], MemorySecrets::default());
+        h.book()
+            .add(account("m", Network::Mastodon), mastodon_creds())
+            .unwrap();
+        let err = h
+            .relate(
+                &id("m"),
+                &someone(Network::Bluesky),
+                crate::Relation::Follow,
+            )
+            .await
+            .unwrap_err();
+        assert!(matches!(err, CoreError::Unsupported(_)));
+    }
 }
