@@ -11,6 +11,12 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 - [ ] Deploy from CI on tag (needs the release workflow, phase 7).
 - Not yet verified: that a real Bluesky server accepts this client_id. That needs the OAuth code from phase 3.
 
+## Phase 1: model, design, store
+
+- [x] `kokofeed-design`: theme schema v1, validation, presets from `design/tokens.json`, accents, WCAG contrast warnings, `.kokotheme.json` and share string import/export, font file checks. 20 unit tests pass (**tested**, run locally and in CI). Nothing renders it yet.
+- [ ] `kokofeed-model` unified types.
+- [ ] `kokofeed-store` (SQLite, FTS5, outbox, drafts, accounts).
+
 ## Not started
 
 Phases 1 to 8 from the brief. Nothing past phase 0 exists yet. No client builds, no protocol code.

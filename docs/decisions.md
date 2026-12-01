@@ -27,3 +27,13 @@ The brief says to request the narrowest scopes the current spec offers. The perm
 ## 006. Hosting and domain
 
 The site is Cloudflare Pages at `kokofeed.pages.dev`, deployed with wrangler. Pages serves `/oauth/*.json` as static files with no redirects when the file is addressed by its exact name, which the atproto metadata rules need. `_headers` forces `application/json`. CI checks this after each deploy.
+
+## 007. Theme schema v1
+
+`kokofeed-design` holds one `Theme` struct, read by every client at runtime. It has 16 colour tokens (koko's set plus `link`), four corner radii, a font choice (bundled Paper Mono, system, system mono, or a custom font by id), font scale and line height, density, timeline layout, avatar and media shape, motion, counts, action bar style and autoplay. There is no field that takes CSS or code.
+
+- Built-in themes (dark, light, amoled, contrast) are read from `design/tokens.json` at runtime, so that file stays the single source. A test checks all four meet WCAG AA on the pairs we check.
+- Files and share strings use `deny_unknown_fields`, so a typo or a smuggled field is an error and not silently ignored. A version newer than 1 gets its own message before field checking.
+- Limits: 64 KiB per theme file, 16 KiB per share string, 3 MiB per font file, name up to 40 characters. Custom fonts are checked for size and signature only. Clients decode them off the main thread and fall back to Paper Mono if the text engine refuses them.
+- Contrast below AA produces warnings and never blocks the theme.
+- Share strings are `kokotheme1:` plus unpadded base64url of the compact JSON.
