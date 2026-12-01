@@ -1,0 +1,11 @@
+// Live check of the wasm build in Node. Build first, then:
+//   wasm-bindgen --target nodejs --out-dir out target/wasm32-unknown-unknown/release/kokofeed_wasm.wasm
+//   node kokofeed-wasm/tests/smoke.js out/kokofeed_wasm.js
+const k = require(require("path").resolve(process.argv[2]));
+(async () => {
+  console.log("core", k.core_version());
+  console.log(await k.resolveIdentity("bsky.app"));
+  console.log(await k.resolveIdentity("@Jay.Bsky.Team"));
+  try { await k.resolveIdentity("not a handle"); } catch (e) { console.log("bad input ->", String(e)); }
+  try { await k.resolveIdentity("nobody-here-9f3a2.bsky.social"); } catch (e) { console.log("unknown ->", String(e)); }
+})().catch(e => { console.error("FAILED", e); process.exit(1); });
