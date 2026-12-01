@@ -115,6 +115,7 @@
   let showSignIn = $derived(ready && (accounts.length === 0 || adding));
 </script>
 
+<a class="skip" href="#main">Skip to the timeline</a>
 <div class="shell">
   <header class="bar">
     <strong>Kokofeed</strong>
@@ -144,17 +145,17 @@
   {#if !ready}
     <p class="dim pad">Loading…</p>
   {:else if showSignIn}
-    <main class="pad">
+    <main class="pad" id="main">
       <h1>{accounts.length === 0 ? "Sign in" : "Add an account"}</h1>
       <SignIn onerror={(m) => (error = m)} />
       {#if adding}<button class="link" onclick={() => (adding = false)}>Back to the timeline</button>{/if}
     </main>
   {:else}
-    <main>
-      <nav class="tabs bar2">
-        <button class:on={view === "home"} onclick={() => (view = "home")}>Home</button>
-        <button class:on={view === "search"} onclick={() => (view = "search")}>Search</button>
-        <button class:on={view === "notifications"} onclick={() => (view = "notifications")}>Notifications</button>
+    <main id="main">
+      <nav class="tabs bar2" aria-label="Sections">
+        <button class:on={view === "home"} aria-current={view === "home" ? "page" : undefined} onclick={() => (view = "home")}>Home</button>
+        <button class:on={view === "search"} aria-current={view === "search" ? "page" : undefined} onclick={() => (view = "search")}>Search</button>
+        <button class:on={view === "notifications"} aria-current={view === "notifications" ? "page" : undefined} onclick={() => (view = "notifications")}>Notifications</button>
       </nav>
       {#if view === "search"}
         <Search

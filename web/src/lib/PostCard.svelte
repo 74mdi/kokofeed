@@ -18,6 +18,11 @@
   let open = $state(false);
   let hidden = $derived(post.content_warning !== null && !open);
 
+  function initial(): string {
+    const name = post.author.display_name ?? post.author.handle;
+    return [...name.replace(/^@/, "")][0]?.toUpperCase() ?? "?";
+  }
+
   function when(ms: number): string {
     const s = Math.max(0, (Date.now() - ms) / 1000);
     if (s < 60) return "now";
@@ -35,17 +40,17 @@
     {#if post.author.avatar_url}
       <img class="avatar" src={post.author.avatar_url} alt="" loading="lazy" />
     {:else}
-      <span class="avatar"></span>
+      <span class="avatar blank" aria-hidden="true">{initial()}</span>
     {/if}
     <div class="who">
       <strong>{post.author.display_name ?? post.author.handle}</strong>
       <span class="dim">@{post.author.handle}</span>
     </div>
-    <span class="dim net">{post.network === "bluesky" ? "bsky" : "masto"} · {when(post.created_at)}</span>
+    <span class="dim net">{post.network === "bluesky" ? "bsky" : "masto"} · <time datetime={new Date(post.created_at).toISOString()} title={new Date(post.created_at).toLocaleString()}>{when(post.created_at)}</time></span>
   </header>
 
   {#if post.content_warning}
-    <button class="cw" onclick={() => (open = !open)}>
+    <button class="cw" aria-expanded={open} onclick={() => (open = !open)}>
       {post.content_warning.text || "Content warning"} · {open ? "hide" : "show"}
     </button>
   {/if}
@@ -68,13 +73,13 @@
   {/if}
 
   <footer>
-    <button onclick={onreply}>reply {post.counts.replies}</button>
+    <button onclick={onreply} aria-label={`Reply, ${post.counts.replies} so far`}>reply <span class="n">{post.counts.replies}</span></button>
     {#if onopen}<button onclick={onopen}>thread</button>{/if}
-    <button class:on={post.viewer.boosted} onclick={() => onact(post.viewer.boosted ? "unboost" : "boost")}>
-      {post.network === "bluesky" ? "repost" : "boost"} {post.counts.boosts}
+    <button class:on={post.viewer.boosted} aria-pressed={post.viewer.boosted} onclick={() => onact(post.viewer.boosted ? "unboost" : "boost")}>
+      {post.network === "bluesky" ? "repost" : "boost"} <span class="n">{post.counts.boosts}</span>
     </button>
-    <button class:on={post.viewer.liked} onclick={() => onact(post.viewer.liked ? "unlike" : "like")}>
-      like {post.counts.likes}
+    <button class:on={post.viewer.liked} aria-pressed={post.viewer.liked} onclick={() => onact(post.viewer.liked ? "unlike" : "like")}>
+      like <span class="n">{post.counts.likes}</span>
     </button>
   </footer>
 </article>
