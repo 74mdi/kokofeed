@@ -78,3 +78,16 @@ jobs:
             asset="$name.tar.gz"
           fi
           gh release upload "$GITHUB_REF_NAME" "$asset"
+  checksums:
+    needs: desktop
+    runs-on: ubuntu-latest
+    steps:
+      - name: checksum every asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir assets && cd assets
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern 'kokofeed-*'
+          sha256sum kokofeed-* > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
