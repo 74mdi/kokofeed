@@ -1,0 +1,12 @@
+{
+  "client_id": "https://kokofeed.pages.dev/oauth/client-metadata-web.json",
+  "client_name": "Kokofeed",
+  "client_uri": "https://kokofeed.pages.dev",
+  "application_type": "web",
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "redirect_uris": ["https://kokofeed.pages.dev/app/oauth/callback"],
+  "scope": "atproto transition:generic",
+  "token_endpoint_auth_method": "none",
+  "dpop_bound_access_tokens": true
+}

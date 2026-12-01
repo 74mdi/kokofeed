@@ -1,0 +1,8 @@
+@font-face { font-family: "Paper Mono"; src: url("/fonts/PaperMono-var.subset.woff2") format("woff2"); font-weight: 400 500; font-display: swap; }
+:root { color-scheme: dark light; --bg: #111110; --ink: #f2f2f0; --ink2: #9a9a97; --accent: #8fb4e8; }
+@media (prefers-color-scheme: light) { :root { --bg: #ffffff; --ink: #0b0b0b; --ink2: #6e6e6c; --accent: #2f5f9e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Paper Mono", ui-monospace, Menlo, Consolas, monospace; }
+main { max-width: 34rem; margin: 12vh auto 0; padding: 0 1.25rem; }
+h1 { font-size: 22px; font-weight: 500; letter-spacing: -0.01em; margin: 0 0 1rem; }
+a { color: var(--accent); }
+.by { color: var(--ink2); }
