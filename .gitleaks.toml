@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "RFC 9449 section 4.1 example DPoP proof, a public test vector used to check our verifier"
+paths = [
+  "kokofeed-atproto/src/tests.rs",
+]
+regexes = [
+  "eyJ0eXAiOiJkcG9wK2p3dCI[A-Za-z0-9_.-]+",
+]
