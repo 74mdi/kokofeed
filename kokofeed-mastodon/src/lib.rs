@@ -17,12 +17,14 @@ mod html;
 mod instance;
 mod mapping;
 mod oauth;
+mod social;
 
 pub use api::{MastodonApi, NewPoll, NewPost};
 pub use error::MastodonError;
 pub use instance::{
     fetch_instance, parse_instance, parse_version, InstanceInfo, MediaLimits, Software, Version,
 };
+pub use social::{ListInfo, SearchKind, SearchResults};
 
 pub use html::html_to_rich_text;
 pub use mapping::{next_cursor, parse_account, parse_status, parse_statuses, ParsedStatuses};

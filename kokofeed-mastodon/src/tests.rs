@@ -1117,3 +1117,134 @@ mod api_tests {
         assert_eq!(next.as_deref(), Some("1"));
     }
 }
+
+mod social_tests {
+    use kokofeed_http::testing::{json_ok, ScriptedTransport, Step};
+    use kokofeed_http::{origin_from_input, Client};
+    use kokofeed_model::{AccountId, RemoteId};
+
+    use crate::{MastodonApi, SearchKind};
+
+    const REPLY: &str = include_str!("../tests/fixtures/status-reply.json");
+
+    fn api(steps: Vec<Step>) -> MastodonApi<ScriptedTransport> {
+        let client = Client::new(ScriptedTransport::new(steps), "kokofeed-test/0");
+        MastodonApi::new(
+            client,
+            origin_from_input("example.social").unwrap(),
+            AccountId("a".to_owned()),
+            "t".to_owned(),
+        )
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn search_reads_people_posts_and_tags() {
+        let body = format!(
+            r#"{{"accounts":[{{"id":"1","acct":"amy"}},{{"nope":1}}],"statuses":[{REPLY}],"hashtags":[{{"name":"rust"}}]}}"#
+        );
+        let a = api(vec![Step::on(
+            "GET https://example.social/api/v2/search?q=rust+lang&limit=10&resolve=true&offset=10",
+            json_ok(&body),
+        )]);
+        let r = a
+            .search("rust lang", SearchKind::All, true, 10, 10)
+            .await
+            .unwrap();
+        assert_eq!(r.accounts.len(), 1);
+        assert_eq!(r.accounts[0].handle, "amy@example.social");
+        assert_eq!(r.posts.len(), 1);
+        assert_eq!(r.hashtags, ["rust"]);
+    }
+
+    #[tokio::test]
+    async fn search_can_be_limited_to_one_kind() {
+        let a = api(vec![Step::on(
+            "GET https://example.social/api/v2/search?q=x&limit=40&type=hashtags",
+            json_ok("{}"),
+        )]);
+        let r = a
+            .search("x", SearchKind::Hashtags, false, 200, 0)
+            .await
+            .unwrap();
+        assert!(r.accounts.is_empty() && r.posts.is_empty() && r.hashtags.is_empty());
+    }
+
+    #[tokio::test]
+    async fn relationships_and_actions_map_to_the_viewer() {
+        let rel = r#"{"id":"7","following":true,"followed_by":true,"blocking":false,"blocked_by":false,"muting":true}"#;
+        let a = api(vec![
+            Step::on(
+                "GET https://example.social/api/v1/accounts/relationships?id%5B%5D=7&id%5B%5D=8",
+                json_ok(&format!("[{rel}]")),
+            ),
+            Step::on(
+                "POST https://example.social/api/v1/accounts/7/unfollow",
+                json_ok(rel),
+            ),
+            Step::on(
+                "POST https://example.social/api/v1/accounts/7/block",
+                json_ok(rel),
+            ),
+        ]);
+        let ids = [RemoteId("7".to_owned()), RemoteId("8".to_owned())];
+        let got = a.relationships(&ids).await.unwrap();
+        assert_eq!(got.len(), 1);
+        assert!(got[0].1.following && got[0].1.muted && !got[0].1.blocked);
+        a.set_following(&ids[0], false).await.unwrap();
+        a.set_blocked(&ids[0], true).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn lookup_strips_the_leading_at() {
+        let a = api(vec![Step::on(
+            "GET https://example.social/api/v1/accounts/lookup?acct=amy%40other.example",
+            json_ok(r#"{"id":"3","acct":"amy@other.example"}"#),
+        )]);
+        let p = a.lookup("@amy@other.example").await.unwrap();
+        assert_eq!(p.handle, "amy@other.example");
+    }
+
+    #[tokio::test]
+    async fn reports_and_lists_use_json_bodies() {
+        let a = api(vec![
+            Step::on("POST https://example.social/api/v1/reports", json_ok("{}")),
+            Step::on(
+                "GET https://example.social/api/v1/lists",
+                json_ok(r#"[{"id":"1","title":"Friends"}]"#),
+            ),
+            Step::on(
+                "POST https://example.social/api/v1/lists",
+                json_ok(r#"{"id":"2","title":"News"}"#),
+            ),
+            Step::on(
+                "DELETE https://example.social/api/v1/lists/2/accounts",
+                json_ok("{}"),
+            ),
+            Step::on(
+                "DELETE https://example.social/api/v1/lists/2",
+                json_ok("{}"),
+            ),
+        ]);
+        a.report(
+            &RemoteId("9".to_owned()),
+            &[RemoteId("55".to_owned())],
+            "spam",
+            true,
+        )
+        .await
+        .unwrap();
+        let sent = a.client().transport().requests();
+        let body: serde_json::Value = serde_json::from_slice(&sent[0].body).unwrap();
+        assert_eq!(body["account_id"], "9");
+        assert_eq!(body["status_ids"][0], "55");
+        assert_eq!(body["forward"], true);
+        assert_eq!(a.lists().await.unwrap()[0].title, "Friends");
+        let list = a.create_list("News").await.unwrap();
+        a.edit_list_members(&list.id, &[RemoteId("4".to_owned())], false)
+            .await
+            .unwrap();
+        a.delete_list(&list.id).await.unwrap();
+        assert_eq!(a.client().transport().remaining(), 0);
+    }
+}

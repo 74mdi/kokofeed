@@ -97,11 +97,19 @@ impl<T: Transport> MastodonApi<T> {
         })
     }
 
+    pub(crate) fn domain(&self) -> &str {
+        &self.domain
+    }
+
     pub fn client(&self) -> &Client<T> {
         &self.client
     }
 
-    fn url(&self, segments: &[&str], query: &[(&str, String)]) -> Result<String, MastodonError> {
+    pub(crate) fn url(
+        &self,
+        segments: &[&str],
+        query: &[(&str, String)],
+    ) -> Result<String, MastodonError> {
         let mut url = self.origin.clone();
         url.set_query(None);
         url.path_segments_mut()
@@ -121,7 +129,7 @@ impl<T: Transport> MastodonApi<T> {
             .header("Accept", "application/json")
     }
 
-    async fn send(&self, req: Request) -> Result<Response, MastodonError> {
+    pub(crate) async fn send(&self, req: Request) -> Result<Response, MastodonError> {
         let res = self.client.execute(self.authed(req)).await?;
         if res.is_success() {
             Ok(res)
@@ -132,7 +140,7 @@ impl<T: Transport> MastodonApi<T> {
         }
     }
 
-    async fn get(
+    pub(crate) async fn get(
         &self,
         segments: &[&str],
         query: &[(&str, String)],
@@ -140,12 +148,12 @@ impl<T: Transport> MastodonApi<T> {
         self.send(Request::get(&self.url(segments, query)?)).await
     }
 
-    async fn post_empty(&self, segments: &[&str]) -> Result<Response, MastodonError> {
+    pub(crate) async fn post_empty(&self, segments: &[&str]) -> Result<Response, MastodonError> {
         self.send(Request::post(&self.url(segments, &[])?, Vec::new()))
             .await
     }
 
-    fn json_request(
+    pub(crate) fn json_request(
         &self,
         method: Method,
         url: &str,
