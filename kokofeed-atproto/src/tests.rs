@@ -790,3 +790,263 @@ mod oauth_tests {
         );
     }
 }
+
+mod xrpc_tests {
+    use std::sync::{Arc, Mutex};
+
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64::Engine;
+    use kokofeed_http::testing::{json_ok, status, ScriptedTransport, Step};
+    use kokofeed_http::Client;
+    use sha2::{Digest, Sha256};
+
+    use crate::{AtprotoError, AuthedClient, DpopKey, OAuthClient, Session};
+
+    const NOW: i64 = 1_700_000_000_000;
+    const PDS: &str = "https://puffball.us-east.host.bsky.network";
+    const GET_URL: &str =
+        "GET https://puffball.us-east.host.bsky.network/xrpc/app.bsky.actor.getProfile?actor=bsky.app";
+
+    fn session(expires_at_ms: i64) -> Session {
+        Session {
+            did: "did:plc:z72i7hdynmk6r22z27h6tvur".to_owned(),
+            handle: Some("bsky.app".to_owned()),
+            pds: PDS.to_owned(),
+            issuer: "https://bsky.social".to_owned(),
+            token_endpoint: "https://bsky.social/oauth/token".to_owned(),
+            revocation_endpoint: None,
+            access_token: "at-0".to_owned(),
+            refresh_token: "rt-0".to_owned(),
+            expires_at_ms,
+            scope: "atproto transition:generic".to_owned(),
+            auth_nonce: None,
+            pds_nonce: None,
+        }
+    }
+
+    fn rotated() -> &'static str {
+        r#"{"access_token":"at-1","token_type":"DPoP","refresh_token":"rt-1","expires_in":1800,"scope":"atproto transition:generic","sub":"did:plc:z72i7hdynmk6r22z27h6tvur"}"#
+    }
+
+    type Saved = Arc<Mutex<Vec<String>>>;
+
+    fn authed(steps: Vec<Step>, s: Session) -> (AuthedClient<ScriptedTransport>, Saved) {
+        let saved: Saved = Arc::default();
+        let sink = Arc::clone(&saved);
+        let mut n = 0u32;
+        let a = AuthedClient::new(
+            Client::new(
+                ScriptedTransport::new(steps).with_clock(NOW),
+                "kokofeed-test/0",
+            ),
+            OAuthClient {
+                client_id: "https://kokofeed.pages.dev/oauth/client-metadata-web.json".to_owned(),
+                redirect_uri: "https://kokofeed.pages.dev/oauth/callback".to_owned(),
+            },
+            DpopKey::from_random(&[42; 32]).unwrap(),
+            s,
+            Box::new(move || {
+                n += 1;
+                format!("jti-{n}")
+            }),
+            Box::new(move |s: &Session| {
+                if let Ok(mut v) = sink.lock() {
+                    v.push(s.refresh_token.clone());
+                }
+            }),
+        );
+        (a, saved)
+    }
+
+    fn claims(a: &AuthedClient<ScriptedTransport>, i: usize) -> serde_json::Value {
+        let req = &a.http().transport().requests()[i];
+        let proof = &req.headers.iter().find(|(k, _)| k == "DPoP").unwrap().1;
+        serde_json::from_slice(
+            &URL_SAFE_NO_PAD
+                .decode(proof.split('.').nth(1).unwrap())
+                .unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn header(a: &AuthedClient<ScriptedTransport>, i: usize, name: &str) -> String {
+        a.http().transport().requests()[i]
+            .headers
+            .iter()
+            .find(|(k, _)| k == name)
+            .unwrap()
+            .1
+            .clone()
+    }
+
+    #[tokio::test]
+    async fn calls_carry_a_proof_bound_to_the_token() {
+        let (a, _) = authed(
+            vec![Step::on(GET_URL, json_ok(r#"{"handle":"bsky.app"}"#))],
+            session(NOW + 900_000),
+        );
+        let v: serde_json::Value = a
+            .query("app.bsky.actor.getProfile", &[("actor", "bsky.app")])
+            .await
+            .unwrap();
+        assert_eq!(v["handle"], "bsky.app");
+        assert_eq!(header(&a, 0, "Authorization"), "DPoP at-0");
+        let c = claims(&a, 0);
+        assert_eq!(c["htm"], "GET");
+        assert_eq!(c["htu"], format!("{PDS}/xrpc/app.bsky.actor.getProfile"));
+        assert_eq!(c["ath"], URL_SAFE_NO_PAD.encode(Sha256::digest(b"at-0")));
+    }
+
+    #[tokio::test]
+    async fn a_server_nonce_is_used_once_and_remembered() {
+        let (a, _) = authed(
+            vec![
+                Step::any(status(
+                    401,
+                    &[
+                        ("DPoP-Nonce", "pn-1"),
+                        ("WWW-Authenticate", "DPoP error=\"use_dpop_nonce\""),
+                    ],
+                    "{}",
+                )),
+                Step::any(json_ok("{}")),
+                Step::any(json_ok("{}")),
+            ],
+            session(NOW + 900_000),
+        );
+        let _: serde_json::Value = a.query("app.bsky.actor.getProfile", &[]).await.unwrap();
+        let _: serde_json::Value = a.query("app.bsky.actor.getProfile", &[]).await.unwrap();
+        assert!(claims(&a, 0).get("nonce").is_none());
+        assert_eq!(claims(&a, 1)["nonce"], "pn-1");
+        assert_eq!(claims(&a, 2)["nonce"], "pn-1");
+        assert_eq!(a.session().await.pds_nonce.as_deref(), Some("pn-1"));
+    }
+
+    #[tokio::test]
+    async fn an_expiring_token_is_replaced_before_the_call_and_saved() {
+        let (a, saved) = authed(
+            vec![
+                Step::on(
+                    "POST https://bsky.social/oauth/token",
+                    status(200, &[], rotated()),
+                ),
+                Step::on(GET_URL, json_ok("{}")),
+            ],
+            session(NOW + 10_000),
+        );
+        let _: serde_json::Value = a
+            .query("app.bsky.actor.getProfile", &[("actor", "bsky.app")])
+            .await
+            .unwrap();
+        assert_eq!(header(&a, 1, "Authorization"), "DPoP at-1");
+        assert_eq!(*saved.lock().unwrap(), vec!["rt-1".to_owned()]);
+    }
+
+    #[tokio::test]
+    async fn a_token_the_server_calls_expired_is_replaced_and_the_call_repeated() {
+        let (a, _) = authed(
+            vec![
+                Step::on(
+                    GET_URL,
+                    status(
+                        400,
+                        &[],
+                        r#"{"error":"ExpiredToken","message":"Token has expired"}"#,
+                    ),
+                ),
+                Step::on(
+                    "POST https://bsky.social/oauth/token",
+                    status(200, &[], rotated()),
+                ),
+                Step::on(GET_URL, json_ok("{}")),
+            ],
+            session(NOW + 900_000),
+        );
+        let _: serde_json::Value = a
+            .query("app.bsky.actor.getProfile", &[("actor", "bsky.app")])
+            .await
+            .unwrap();
+        assert_eq!(header(&a, 2, "Authorization"), "DPoP at-1");
+    }
+
+    #[tokio::test]
+    async fn calls_made_together_share_one_refresh() {
+        let (a, saved) = authed(
+            vec![
+                Step::on(
+                    "POST https://bsky.social/oauth/token",
+                    status(200, &[], rotated()),
+                ),
+                Step::on(GET_URL, json_ok("{}")),
+                Step::on(GET_URL, json_ok("{}")),
+                Step::on(GET_URL, json_ok("{}")),
+            ],
+            session(NOW),
+        );
+        let call =
+            || a.query::<serde_json::Value>("app.bsky.actor.getProfile", &[("actor", "bsky.app")]);
+        let (x, y, z) = tokio::join!(call(), call(), call());
+        assert!(x.is_ok() && y.is_ok() && z.is_ok());
+        let tokens = a
+            .http()
+            .transport()
+            .requests()
+            .iter()
+            .filter(|r| r.url.ends_with("/oauth/token"))
+            .count();
+        assert_eq!(tokens, 1);
+        assert_eq!(saved.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_dead_refresh_token_surfaces_as_an_ended_session() {
+        let (a, saved) = authed(
+            vec![Step::any(status(400, &[], r#"{"error":"invalid_grant"}"#))],
+            session(NOW),
+        );
+        let r = a
+            .query::<serde_json::Value>("app.bsky.actor.getProfile", &[])
+            .await;
+        assert_eq!(r.unwrap_err(), AtprotoError::SessionEnded);
+        assert!(saved.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn procedures_post_json_and_errors_keep_their_reason() {
+        let (a, _) = authed(
+            vec![
+                Step::any(json_ok(
+                    r#"{"uri":"at://x/app.bsky.feed.like/1","cid":"c"}"#,
+                )),
+                Step::any(status(
+                    400,
+                    &[],
+                    r#"{"error":"InvalidRequest","message":"Bad record"}"#,
+                )),
+            ],
+            session(NOW + 900_000),
+        );
+        let ok: serde_json::Value = a
+            .procedure(
+                "com.atproto.repo.createRecord",
+                &serde_json::json!({"repo":"did:plc:x"}),
+            )
+            .await
+            .unwrap();
+        assert_eq!(ok["cid"], "c");
+        let sent = &a.http().transport().requests()[0];
+        assert_eq!(sent.body, br#"{"repo":"did:plc:x"}"#);
+        assert_eq!(header(&a, 0, "Content-Type"), "application/json");
+        assert_eq!(claims(&a, 0)["htm"], "POST");
+        let err = a
+            .procedure::<_, serde_json::Value>(
+                "com.atproto.repo.createRecord",
+                &serde_json::json!({}),
+            )
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, AtprotoError::Http { status: 400, ref message, .. } if message == "Bad record")
+        );
+    }
+}

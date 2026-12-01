@@ -16,6 +16,7 @@ mod dpop;
 mod error;
 mod identity;
 mod oauth;
+mod xrpc;
 
 pub use discovery::{
     discover_auth_server, parse_auth_server, parse_protected_resource, AuthServer,
@@ -30,6 +31,7 @@ pub use oauth::{
     begin_login, finish_login, refresh_session, revoke_session, scope_for, JtiSource, LoginRandom,
     OAuthClient, PendingLogin, Session,
 };
+pub use xrpc::AuthedClient;
 
 #[cfg(test)]
 mod tests;

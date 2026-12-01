@@ -93,6 +93,12 @@ pub trait JtiSource {
     fn next_jti(&mut self) -> String;
 }
 
+impl JtiSource for Box<dyn JtiSource + Send> {
+    fn next_jti(&mut self) -> String {
+        (**self).next_jti()
+    }
+}
+
 impl<F: FnMut() -> String> JtiSource for F {
     fn next_jti(&mut self) -> String {
         self()
@@ -119,7 +125,7 @@ fn form(pairs: &[(&str, &str)]) -> Vec<u8> {
         .into_bytes()
 }
 
-fn is_nonce_error(res: &Response) -> bool {
+pub(crate) fn is_nonce_error(res: &Response) -> bool {
     (res.status == 400 || res.status == 401)
         && (serde_json::from_slice::<serde_json::Value>(&res.body)
             .ok()
