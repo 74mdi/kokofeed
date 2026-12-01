@@ -145,3 +145,59 @@ pub async fn finish_bluesky_login(
     .map_err(|e| fail(&e))?;
     Ok(serde_json::json!({ "session": session, "dpopKey": key.private_bytes() }).to_string())
 }
+
+/// Start a Mastodon sign-in on one instance: registers the app there, then answers JSON
+/// `{"url", "origin", "clientId", "clientSecret", "verifier", "state"}`. Keep all but `url`
+/// until the browser comes back. The client secret belongs in the encrypted store.
+#[wasm_bindgen(js_name = beginMastodonLogin)]
+pub async fn begin_mastodon_login(
+    instance: String,
+    redirect_uri: String,
+    website: String,
+) -> Result<String, JsValue> {
+    let origin = kokofeed_http::origin_from_input(&instance).map_err(|e| fail(&e))?;
+    let client = Client::new(WebTransport, USER_AGENT);
+    let creds =
+        kokofeed_mastodon::register_app(&client, &origin, "Kokofeed", &redirect_uri, &website)
+            .await
+            .map_err(|e| fail(&e))?;
+    let pkce = kokofeed_mastodon::Pkce::from_random(&random_bytes::<32>()?);
+    let state = kokofeed_mastodon::state_from_random(&random_bytes::<16>()?);
+    let url = kokofeed_mastodon::authorize_url(&origin, &creds, &redirect_uri, &state, &pkce)
+        .map_err(|e| fail(&e))?;
+    Ok(serde_json::json!({
+        "url": url,
+        "origin": origin.as_str(),
+        "clientId": creds.client_id,
+        "clientSecret": creds.client_secret,
+        "verifier": pkce.verifier,
+        "state": state,
+    })
+    .to_string())
+}
+
+/// Finish a Mastodon sign-in. Answers JSON `{"accessToken", "scope"}`; the token is secret.
+#[wasm_bindgen(js_name = finishMastodonLogin)]
+pub async fn finish_mastodon_login(
+    origin: String,
+    client_id: String,
+    client_secret: String,
+    redirect_uri: String,
+    callback_url: String,
+    verifier: String,
+    state: String,
+) -> Result<String, JsValue> {
+    let origin = kokofeed_http::origin_from_input(&origin).map_err(|e| fail(&e))?;
+    let code = kokofeed_mastodon::parse_callback(&callback_url, &state).map_err(|e| fail(&e))?;
+    let pkce = kokofeed_mastodon::Pkce::from_verifier(verifier);
+    let creds = kokofeed_mastodon::AppCredentials {
+        client_id,
+        client_secret,
+    };
+    let client = Client::new(WebTransport, USER_AGENT);
+    let token =
+        kokofeed_mastodon::exchange_code(&client, &origin, &creds, &redirect_uri, &code, &pkce)
+            .await
+            .map_err(|e| fail(&e))?;
+    Ok(serde_json::json!({ "accessToken": token.access_token, "scope": token.scope }).to_string())
+}

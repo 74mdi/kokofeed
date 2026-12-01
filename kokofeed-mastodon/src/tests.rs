@@ -1681,3 +1681,10 @@ mod stream_tests {
         }
     }
 }
+
+#[test]
+fn pkce_rebuilds_from_a_saved_verifier() {
+    let first = crate::Pkce::from_random(&[7; 32]);
+    let again = crate::Pkce::from_verifier(first.verifier.clone());
+    assert_eq!(first.challenge, again.challenge);
+}

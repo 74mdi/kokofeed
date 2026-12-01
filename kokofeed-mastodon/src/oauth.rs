@@ -66,6 +66,17 @@ impl Pkce {
     }
 }
 
+impl Pkce {
+    /// Rebuild a pair from a verifier saved before the browser trip.
+    pub fn from_verifier(verifier: String) -> Pkce {
+        let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+        Pkce {
+            verifier,
+            challenge,
+        }
+    }
+}
+
 /// An opaque anti-forgery value for the `state` parameter.
 pub fn state_from_random(bytes: &[u8; 16]) -> String {
     URL_SAFE_NO_PAD.encode(bytes)
