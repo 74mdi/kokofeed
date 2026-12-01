@@ -406,3 +406,267 @@ mod oauth_tests {
         assert!(body_of(&c, 0).contains("token=tok"));
     }
 }
+
+mod html_tests {
+    use kokofeed_model::{Block, Inline, RichText};
+
+    use crate::html_to_rich_text;
+
+    fn parse(html: &str) -> RichText {
+        html_to_rich_text(html, &[])
+    }
+
+    fn only_paragraph(rt: &RichText) -> &Vec<Inline> {
+        match rt.blocks.as_slice() {
+            [Block::Paragraph { inlines }] => inlines,
+            other => panic!("expected one paragraph, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn plain_paragraphs_and_breaks() {
+        let rt = parse("<p>one<br>two</p><p>three</p>");
+        assert_eq!(rt.to_plain(), "one\ntwo\n\nthree");
+    }
+
+    #[test]
+    fn entities_decode_and_markup_is_not_text() {
+        let rt = parse("<p>a &amp; b &lt;script&gt; &#65;&#x42; &bogus;</p>");
+        assert_eq!(rt.to_plain(), "a & b <script> AB &bogus;");
+    }
+
+    #[test]
+    fn mastodon_mention_and_hashtag() {
+        let html = concat!(
+            r#"<p><span class="h-card"><a href="https://example.social/@ana" class="u-url mention">@<span>ana</span></a></span> hi "#,
+            r##"<a href="https://example.social/tags/rust" class="mention hashtag" rel="tag">#<span>rust</span></a></p>"##
+        );
+        let rt = parse(html);
+        let inlines = only_paragraph(&rt);
+        assert!(inlines.contains(&Inline::Mention {
+            label: "@ana".to_owned(),
+            target: "https://example.social/@ana".to_owned()
+        }));
+        assert!(inlines.contains(&Inline::Hashtag {
+            tag: "rust".to_owned()
+        }));
+    }
+
+    #[test]
+    fn long_links_show_the_short_form_the_server_chose() {
+        let html = r#"<p><a href="https://example.com/a/very/long/path" rel="nofollow noopener"><span class="invisible">https://</span><span class="ellipsis">example.com/a/ver</span><span class="invisible">y/long/path</span></a></p>"#;
+        let rt = parse(html);
+        assert_eq!(
+            only_paragraph(&rt),
+            &vec![Inline::Link {
+                text: "example.com/a/ver\u{2026}".to_owned(),
+                url: "https://example.com/a/very/long/path".to_owned()
+            }]
+        );
+    }
+
+    #[test]
+    fn unsafe_schemes_become_plain_text() {
+        let rt = parse(
+            r#"<p><a href="javascript:alert(1)">click</a> <a href="data:text/html,x">d</a></p>"#,
+        );
+        assert!(!format!("{rt:?}").contains("javascript"));
+        assert!(only_paragraph(&rt)
+            .iter()
+            .all(|i| matches!(i, Inline::Text { .. })));
+        assert_eq!(rt.to_plain(), "click d");
+    }
+
+    #[test]
+    fn scripts_styles_images_and_handlers_are_dropped() {
+        let rt = parse(
+            r#"<p onclick="evil()">hi<script>alert(1)</script><style>p{}</style><img src="https://x.example/a.png" onerror="x"> there</p>"#,
+        );
+        assert_eq!(rt.to_plain(), "hi there");
+    }
+
+    #[test]
+    fn styles_quotes_code_and_lists() {
+        let rt = parse("<p><strong>bold</strong> <em>it</em> <code>c</code></p><blockquote><p>quoted</p></blockquote><pre><code>let a = 1;\nlet b = 2;</code></pre><ul><li>x</li><li>y<ul><li>z</li></ul></li></ul><ol><li>one</li></ol>");
+        assert_eq!(rt.blocks.len(), 5);
+        match &rt.blocks[0] {
+            Block::Paragraph { inlines } => {
+                assert!(matches!(&inlines[0], Inline::Text { style, .. } if style.bold));
+                assert!(matches!(&inlines[2], Inline::Text { style, .. } if style.italic));
+                assert!(matches!(&inlines[4], Inline::Text { style, .. } if style.code));
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(&rt.blocks[1], Block::Quote { blocks } if blocks.len() == 1));
+        assert_eq!(
+            rt.blocks[2],
+            Block::Code {
+                text: "let a = 1;\nlet b = 2;".to_owned()
+            }
+        );
+        assert!(matches!(&rt.blocks[3], Block::List { ordered: false, items } if items.len() == 3));
+        assert!(matches!(&rt.blocks[4], Block::List { ordered: true, items } if items.len() == 1));
+    }
+
+    #[test]
+    fn custom_emoji_need_a_known_https_url() {
+        let emojis = vec![
+            (
+                "blobcat".to_owned(),
+                "https://cdn.example/blobcat.png".to_owned(),
+            ),
+            ("bad".to_owned(), "http://cdn.example/bad.png".to_owned()),
+        ];
+        let rt = html_to_rich_text("<p>hi :blobcat: and :bad: and :nope:</p>", &emojis);
+        let inlines = only_paragraph(&rt);
+        assert!(inlines.contains(&Inline::Emoji {
+            shortcode: "blobcat".to_owned(),
+            url: "https://cdn.example/blobcat.png".to_owned()
+        }));
+        assert_eq!(rt.to_plain(), "hi :blobcat: and :bad: and :nope:");
+        assert_eq!(
+            inlines
+                .iter()
+                .filter(|i| matches!(i, Inline::Emoji { .. }))
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn deep_quotes_do_not_nest_forever() {
+        let html = format!(
+            "{}x{}",
+            "<blockquote>".repeat(500),
+            "</blockquote>".repeat(500)
+        );
+        let rt = parse(&html);
+        let mut depth = 0;
+        let mut blocks = &rt.blocks;
+        while let Some(Block::Quote { blocks: inner }) = blocks.first() {
+            depth += 1;
+            blocks = inner;
+        }
+        assert!(depth <= 7, "depth {depth}");
+        assert_eq!(rt.to_plain(), "x");
+    }
+
+    const SAMPLE: &str = r##"<p>Hello <span class="h-card"><a href="https://a.example/@b" class="u-url mention">@<span>b</span></a></span> &amp; co <a href="https://c.example/x?y=1&amp;z=2"><span class="invisible">https://</span><span class="ellipsis">c.example/x?y=1&amp;z=</span><span class="invisible">2</span></a> <a href="https://a.example/tags/t" class="mention hashtag">#<span>t</span></a></p><blockquote><p>q<br>r</p></blockquote><pre><code>a &lt; b</code></pre><ul><li>i</li></ul><!-- c -->"##;
+
+    fn check_links(rt: &RichText) {
+        fn inlines(list: &[Inline]) {
+            for i in list {
+                match i {
+                    Inline::Link { url, .. } | Inline::Mention { target: url, .. } => {
+                        assert!(url.starts_with("http://") || url.starts_with("https://"));
+                    }
+                    Inline::Emoji { url, .. } => assert!(url.starts_with("https://")),
+                    _ => {}
+                }
+            }
+        }
+        fn blocks(list: &[Block]) {
+            for b in list {
+                match b {
+                    Block::Paragraph { inlines: i } => inlines(i),
+                    Block::Quote { blocks: inner } => blocks(inner),
+                    Block::List { items, .. } => items.iter().for_each(|i| inlines(i)),
+                    Block::Code { .. } => {}
+                }
+            }
+        }
+        blocks(&rt.blocks);
+    }
+
+    #[test]
+    fn every_prefix_of_a_real_post_parses() {
+        for end in 0..=SAMPLE.len() {
+            if SAMPLE.is_char_boundary(end) {
+                check_links(&parse(&SAMPLE[..end]));
+            }
+        }
+        assert!(parse(SAMPLE).to_plain().contains("Hello @b & co"));
+    }
+
+    /// A seeded generator, so the same inputs run every time and a failure can be replayed.
+    struct Rng(u64);
+
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+    }
+
+    #[test]
+    fn random_markup_never_panics_and_never_keeps_bad_links() {
+        const PIECES: &[&str] = &[
+            "<",
+            ">",
+            "</",
+            "<p>",
+            "</p>",
+            "<a href=\"",
+            "<a href='javascript:x'>",
+            "</a>",
+            "<span class=\"invisible\">",
+            "</span>",
+            "<span class=ellipsis>",
+            "<blockquote>",
+            "</blockquote>",
+            "<pre>",
+            "</pre>",
+            "<ul>",
+            "<li>",
+            "</li>",
+            "</ul>",
+            "<ol>",
+            "<script>",
+            "</script>",
+            "<style>",
+            "<!--",
+            "-->",
+            "&",
+            "&amp;",
+            "&#x110000;",
+            "&#0;",
+            "&#99999999999;",
+            "\"",
+            "'",
+            "=",
+            "/",
+            " ",
+            "\n",
+            "x",
+            "é",
+            "😀",
+            ":a:",
+            "https://e.example/",
+            "<br/>",
+            "<strong>",
+            "</em>",
+            "<code>",
+            "class=\"mention hashtag\"",
+        ];
+        let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+        let emojis = vec![("a".to_owned(), "https://e.example/a.png".to_owned())];
+        for _ in 0..4000 {
+            let n = (rng.next() % 40) as usize;
+            let mut s = String::new();
+            for _ in 0..n {
+                s.push_str(PIECES[(rng.next() % PIECES.len() as u64) as usize]);
+            }
+            check_links(&html_to_rich_text(&s, &emojis));
+        }
+    }
+
+    #[test]
+    fn huge_input_is_cut_and_finishes() {
+        let rt = parse(&"<a ".repeat(300_000));
+        assert!(rt.blocks.is_empty());
+        let rt = parse(&"x".repeat(500_000));
+        assert!(rt.to_plain().chars().count() <= 200_000);
+    }
+}

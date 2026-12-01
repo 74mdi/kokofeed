@@ -83,3 +83,7 @@ Open point for phase 5: reqwest's rustls uses the platform certificate verifier.
 - PKCE is always sent. Mastodon supports it from 4.3.0, and GoToSocial has no oauth metadata document, so the app records whether the server confirmed it and shows a note when it could not.
 - Quotes stay off until the status docs are read.
 - Fixtures are trimmed real responses from mastodon.social and gts.superseriousbusiness.org. Pleroma and Akkoma fixtures could not be fetched, so that detection is tested on synthetic version strings only.
+
+## 013 HTML sanitizer is a small tolerant parser
+
+Mastodon sends HTML. The parser tokenizes it and builds the model tree directly. No DOM and no raw markup survive, only http and https links are kept, and unknown tags are dropped while their text stays. Input is capped at 200k characters, quote depth at 6. The fuzz test is a seeded random run in the normal test suite, so it is repeatable and in CI. A coverage-guided fuzzer (cargo-fuzz) is not set up yet.
