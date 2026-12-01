@@ -125,3 +125,11 @@ The site's own pages keep a tight policy. `/app/*` must reach whichever Bluesky 
 ## 021: Handle lookup falls back in the browser
 
 `https://<handle>/.well-known/atproto-did` is blocked by CORS on most hosts, bsky.app included. The browser build therefore usually gets its answer from the public resolver, and the DID document still has to list the handle back.
+
+## 022: The desktop client signs in through a loopback redirect
+
+RFC 8252 says native apps should use `http://127.0.0.1:<port>` and pick a free port at run time. The desktop client does that for Mastodon. For Bluesky the registered redirect is `http://127.0.0.1/oauth/callback` without a port, and the authorization server is supposed to match the port loosely. That has not been tried against bsky.social yet. If it refuses, the fallback is a fixed port.
+
+## 023: Desktop secrets are stored in chunks
+
+Windows rejects a credential larger than 2560 bytes. Token sets with a DPoP key can pass that, so the keystore splits every value into 1000 byte pieces under numbered entries and joins them on read.

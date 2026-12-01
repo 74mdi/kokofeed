@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Nothing yet.
+
+## 0.1.0-alpha.2
+
 - Desktop client (iced) for Linux, Windows and macOS: sign-in, unified home, like and boost. Release builds are produced by the release workflow.
 - Web: thread view and notifications.
 
