@@ -5,8 +5,10 @@
 
 mod transport;
 
+use kokofeed_atproto::{DpopKey, LoginRandom, OAuthClient, PendingLogin};
 use kokofeed_http::Client;
 use wasm_bindgen::prelude::*;
+use wasm_bindgen::JsCast;
 
 use crate::transport::WebTransport;
 
@@ -51,4 +53,95 @@ pub async fn inspect_instance(input: String) -> Result<String, JsValue> {
         "capabilities": info.capabilities,
     })
     .to_string())
+}
+
+fn fail(e: &dyn std::fmt::Display) -> JsValue {
+    JsValue::from_str(&e.to_string())
+}
+
+/// Fill a buffer from the browser's secure random generator.
+fn random_bytes<const N: usize>() -> Result<[u8; N], JsValue> {
+    let crypto = js_sys::Reflect::get(&js_sys::global(), &JsValue::from_str("crypto"))?;
+    let fill = js_sys::Reflect::get(&crypto, &JsValue::from_str("getRandomValues"))?
+        .dyn_into::<js_sys::Function>()
+        .map_err(|_| JsValue::from_str("this browser has no secure random generator"))?;
+    let array = js_sys::Uint8Array::new_with_length(N as u32);
+    fill.call1(&crypto, &array)?;
+    let mut out = [0u8; N];
+    array.copy_to(&mut out);
+    Ok(out)
+}
+
+fn jti_source() -> impl FnMut() -> String {
+    || {
+        let bytes = random_bytes::<16>().unwrap_or([0; 16]);
+        kokofeed_atproto::new_jti(&bytes)
+    }
+}
+
+fn app(client_id: String, redirect_uri: String) -> OAuthClient {
+    OAuthClient {
+        client_id,
+        redirect_uri,
+    }
+}
+
+/// Start a Bluesky sign-in. Answers JSON: `{"url", "pending", "dpopSeed"}`. Open `url`, and keep
+/// `pending` and `dpopSeed` (a list of numbers) until the browser comes back.
+#[wasm_bindgen(js_name = beginBlueskyLogin)]
+pub async fn begin_bluesky_login(
+    input: String,
+    client_id: String,
+    redirect_uri: String,
+) -> Result<String, JsValue> {
+    let seed = random_bytes::<32>()?;
+    let key = DpopKey::from_random(&seed).map_err(|e| fail(&e))?;
+    let random = LoginRandom {
+        pkce_verifier: random_bytes::<32>()?,
+        state: random_bytes::<16>()?,
+    };
+    let client = Client::new(WebTransport, USER_AGENT);
+    let (url, pending) = kokofeed_atproto::begin_login(
+        &client,
+        &app(client_id, redirect_uri),
+        &input,
+        &key,
+        &random,
+        &mut jti_source(),
+    )
+    .await
+    .map_err(|e| fail(&e))?;
+    Ok(
+        serde_json::json!({ "url": url, "pending": pending, "dpopSeed": seed.to_vec() })
+            .to_string(),
+    )
+}
+
+/// Finish a Bluesky sign-in from the address the browser came back to. Answers JSON:
+/// `{"session", "dpopKey"}`, both secret: save them only in the encrypted store.
+#[wasm_bindgen(js_name = finishBlueskyLogin)]
+pub async fn finish_bluesky_login(
+    pending_json: String,
+    callback_url: String,
+    dpop_seed: Vec<u8>,
+    client_id: String,
+    redirect_uri: String,
+) -> Result<String, JsValue> {
+    let pending: PendingLogin = serde_json::from_str(&pending_json).map_err(|e| fail(&e))?;
+    let seed: [u8; 32] = dpop_seed
+        .try_into()
+        .map_err(|_| JsValue::from_str("the saved key has the wrong length"))?;
+    let key = DpopKey::from_random(&seed).map_err(|e| fail(&e))?;
+    let client = Client::new(WebTransport, USER_AGENT);
+    let session = kokofeed_atproto::finish_login(
+        &client,
+        &app(client_id, redirect_uri),
+        &pending,
+        &callback_url,
+        &key,
+        &mut jti_source(),
+    )
+    .await
+    .map_err(|e| fail(&e))?;
+    Ok(serde_json::json!({ "session": session, "dpopKey": key.private_bytes() }).to_string())
 }

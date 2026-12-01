@@ -9,6 +9,8 @@ const k = require(require("path").resolve(process.argv[2]));
   const m = JSON.parse(await k.inspectInstance("mastodon.social"));
   console.log(m.domain, m.software, m.version, "max_chars", m.capabilities.max_chars, "quotes", m.capabilities.quotes);
   try { await k.inspectInstance("localhost"); } catch (e) { console.log("local ->", String(e)); }
+  const login = JSON.parse(await k.beginBlueskyLogin("bsky.app", "https://kokofeed.pages.dev/oauth/client-metadata-web.json", "https://kokofeed.pages.dev/app/oauth/callback"));
+  console.log("login url", login.url.slice(0, 60), "| state", login.pending.state.length, "| seed", login.dpopSeed.length);
   try { await k.resolveIdentity("not a handle"); } catch (e) { console.log("bad input ->", String(e)); }
   try { await k.resolveIdentity("nobody-here-9f3a2.bsky.social"); } catch (e) { console.log("unknown ->", String(e)); }
 })().catch(e => { console.error("FAILED", e); process.exit(1); });
