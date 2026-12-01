@@ -972,6 +972,7 @@ dependencies = [
  "js-sys",
  "kokofeed-atproto",
  "kokofeed-http",
+ "kokofeed-mastodon",
  "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",

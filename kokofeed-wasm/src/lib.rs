@@ -32,3 +32,23 @@ pub async fn resolve_identity(input: String) -> Result<String, JsValue> {
     })
     .to_string())
 }
+
+/// Ask a Mastodon-compatible server what it is and what it supports. Answers JSON with the
+/// domain, software, version and capability flags.
+#[wasm_bindgen(js_name = inspectInstance)]
+pub async fn inspect_instance(input: String) -> Result<String, JsValue> {
+    let fail = |e: &dyn std::fmt::Display| JsValue::from_str(&e.to_string());
+    let origin = kokofeed_http::origin_from_input(&input).map_err(|e| fail(&e))?;
+    let client = Client::new(WebTransport, USER_AGENT);
+    let info = kokofeed_mastodon::fetch_instance(&client, &origin)
+        .await
+        .map_err(|e| fail(&e))?;
+    Ok(serde_json::json!({
+        "domain": info.domain,
+        "title": info.title,
+        "software": format!("{:?}", info.software),
+        "version": info.version,
+        "capabilities": info.capabilities,
+    })
+    .to_string())
+}
