@@ -14,6 +14,7 @@
 mod error;
 mod html;
 mod instance;
+mod mapping;
 mod oauth;
 
 pub use error::MastodonError;
@@ -22,6 +23,7 @@ pub use instance::{
 };
 
 pub use html::html_to_rich_text;
+pub use mapping::{next_cursor, parse_account, parse_status, parse_statuses, ParsedStatuses};
 pub use oauth::{
     authorize_url, exchange_code, parse_callback, register_app, revoke, state_from_random,
     AppCredentials, Pkce, Token, SCOPES,

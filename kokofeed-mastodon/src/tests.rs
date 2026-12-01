@@ -670,3 +670,167 @@ mod html_tests {
         assert!(rt.to_plain().chars().count() <= 200_000);
     }
 }
+
+mod mapping_tests {
+    use kokofeed_model::{Block, Inline, QuotedPost, Visibility};
+
+    use crate::{next_cursor, parse_account, parse_status, parse_statuses};
+
+    const REPLY: &str = include_str!("../tests/fixtures/status-reply.json");
+    const QUOTE: &str = include_str!("../tests/fixtures/status-quote.json");
+    const CARD: &str = include_str!("../tests/fixtures/status-card.json");
+    const BOOST: &str = include_str!("../tests/fixtures/status-boost.json");
+
+    #[test]
+    fn a_recorded_reply_maps_with_a_full_handle() {
+        let p = parse_status(REPLY.as_bytes(), "mastodon.social").unwrap();
+        assert_eq!(p.author.handle, "Gargron@mastodon.social");
+        assert_eq!(p.visibility, Visibility::Public);
+        assert_eq!(p.id.0, "117707547882968751");
+        let reply = p.reply.unwrap();
+        assert_eq!(reply.parent.0, "117707547026457457");
+        assert!(p.boosted_by.is_none());
+        assert!(!p.text.blocks.is_empty());
+    }
+
+    #[test]
+    fn a_recorded_boost_shows_the_original_with_the_booster() {
+        let p = parse_status(BOOST.as_bytes(), "mastodon.social").unwrap();
+        assert_eq!(p.boosted_by.unwrap().handle, "Gargron@mastodon.social");
+        assert_ne!(p.author.remote_id.0, "1");
+    }
+
+    #[test]
+    fn a_recorded_native_quote_is_available() {
+        let p = parse_status(QUOTE.as_bytes(), "mastodon.social").unwrap();
+        match p.quote.as_deref() {
+            Some(QuotedPost::Available { post }) => {
+                assert_eq!(post.id.0, "117424335791768954");
+                assert_eq!(post.text.to_plain(), "There is no ethical use of \"AI\".");
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_recorded_link_card_maps() {
+        let p = parse_status(CARD.as_bytes(), "mastodon.social").unwrap();
+        let card = p.card.unwrap();
+        assert_eq!(card.url, "https://sightlessscribbles.com/");
+        assert_eq!(card.title, "Sightless Scribbles");
+    }
+
+    #[test]
+    fn quote_states_map_to_the_model() {
+        let with_state = |state: &str| {
+            let mut v: serde_json::Value = serde_json::from_str(QUOTE).unwrap();
+            v["quote"]["state"] = state.into();
+            parse_status(v.to_string().as_bytes(), "mastodon.social")
+                .unwrap()
+                .quote
+                .map(|q| *q)
+        };
+        assert_eq!(with_state("deleted"), Some(QuotedPost::Deleted));
+        assert_eq!(with_state("blocked_domain"), Some(QuotedPost::Blocked));
+        assert_eq!(
+            with_state("revoked"),
+            Some(QuotedPost::Hidden {
+                reason: "revoked".to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn media_poll_and_warning_fields_map() {
+        let json = r#"{
+            "id":"9","created_at":"2026-12-01T10:00:00.000Z","visibility":"private",
+            "sensitive":true,"spoiler_text":"food","content":"<p>:cat: yum</p>",
+            "emojis":[{"shortcode":"cat","url":"https://cdn.example/cat.png"}],
+            "favourited":true,"reblogged":false,"bookmarked":true,
+            "media_attachments":[
+              {"type":"image","url":"https://m.example/a.jpg","preview_url":"https://m.example/a_s.jpg","description":"a plate","meta":{"original":{"width":800,"height":600}}},
+              {"type":"gifv","url":"https://m.example/b.mp4","meta":{"original":{"width":320,"height":240,"duration":2.5}}},
+              {"type":"unknown","url":"https://m.example/c.bin"}],
+            "poll":{"id":"p1","multiple":true,"votes_count":5,"voted":true,"own_votes":[1],"expires_at":"2026-12-02T10:00:00.000Z",
+              "options":[{"title":"a","votes_count":2},{"title":"b","votes_count":null}]},
+            "account":{"id":"7","username":"zed","acct":"zed@other.example","display_name":" ","bot":true,"note":"","followers_count":3}
+        }"#;
+        let p = parse_status(json.as_bytes(), "mastodon.social").unwrap();
+        assert_eq!(p.visibility, Visibility::FollowersOnly);
+        let cw = p.content_warning.unwrap();
+        assert_eq!((cw.text.as_str(), cw.sensitive_media), ("food", true));
+        assert_eq!(p.media.len(), 2);
+        assert_eq!(p.media[0].alt.as_deref(), Some("a plate"));
+        assert_eq!(p.media[1].duration_ms, Some(2500));
+        let poll = p.poll.unwrap();
+        assert_eq!(poll.options[1].votes, None);
+        assert_eq!((poll.total_votes, poll.own_votes), (5, vec![1]));
+        assert!(poll.expires_at.is_some());
+        assert!(p.viewer.liked && p.viewer.bookmarked && !p.viewer.boosted);
+        assert_eq!(p.author.handle, "zed@other.example");
+        assert_eq!(p.author.display_name, None);
+        assert!(p.author.is_bot);
+        match &p.text.blocks[0] {
+            Block::Paragraph { inlines } => {
+                assert!(
+                    matches!(&inlines[0], Inline::Emoji { shortcode, .. } if shortcode == "cat")
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_bad_entry_is_skipped_and_counted() {
+        let list = format!(
+            "[{REPLY}, {{\"id\":\"1\",\"created_at\":\"nope\",\"account\":{{\"id\":\"2\"}}}}, {{\"oops\":true}}]"
+        );
+        let parsed = parse_statuses(list.as_bytes(), "mastodon.social").unwrap();
+        assert_eq!((parsed.posts.len(), parsed.skipped), (1, 2));
+        assert!(parse_statuses(b"{}", "mastodon.social").is_err());
+    }
+
+    #[test]
+    fn accounts_map_and_quote_nesting_is_capped() {
+        let a = parse_account(
+            br#"{"id":"5","username":"amy","acct":"amy","display_name":"Amy","note":"<p>hi</p>","avatar":"https://a.example/a.png","header":"","followers_count":10,"following_count":2,"statuses_count":7}"#,
+            "example.social",
+        )
+        .unwrap();
+        assert_eq!(a.handle, "amy@example.social");
+        assert_eq!(a.banner_url, None);
+        assert_eq!(a.bio.unwrap().to_plain(), "hi");
+        assert_eq!(
+            (a.followers, a.following, a.posts),
+            (Some(10), Some(2), Some(7))
+        );
+
+        let mut json = r#"{"id":"1","created_at":"2026-12-01T10:00:00Z","content":"x","account":{"id":"1","acct":"a"}}"#.to_owned();
+        for n in 2..9 {
+            json = format!(
+                r#"{{"id":"{n}","created_at":"2026-12-01T10:00:00Z","content":"x","account":{{"id":"1","acct":"a"}},"quote":{{"state":"accepted","quoted_status":{json}}}}}"#
+            );
+        }
+        let p = parse_status(json.as_bytes(), "example.social").unwrap();
+        let mut depth = 0;
+        let mut cur = p.quote.as_deref().cloned();
+        while let Some(QuotedPost::Available { post }) = cur {
+            depth += 1;
+            cur = post.quote.map(|q| *q);
+        }
+        assert_eq!(depth, 3);
+        assert!(matches!(cur, Some(QuotedPost::Hidden { .. })));
+    }
+
+    #[test]
+    fn next_cursor_reads_the_link_header() {
+        let h = r#"<https://mastodon.social/api/v1/timelines/home?max_id=1234>; rel="next", <https://mastodon.social/api/v1/timelines/home?min_id=9999>; rel="prev""#;
+        assert_eq!(next_cursor(Some(h)).as_deref(), Some("1234"));
+        assert_eq!(
+            next_cursor(Some(r#"<https://x.example/?min_id=1>; rel="prev""#)),
+            None
+        );
+        assert_eq!(next_cursor(None), None);
+        assert_eq!(next_cursor(Some("garbage")), None);
+    }
+}

@@ -87,3 +87,11 @@ Open point for phase 5: reqwest's rustls uses the platform certificate verifier.
 ## 013 HTML sanitizer is a small tolerant parser
 
 Mastodon sends HTML. The parser tokenizes it and builds the model tree directly. No DOM and no raw markup survive, only http and https links are kept, and unknown tags are dropped while their text stays. Input is capped at 200k characters, quote depth at 6. The fuzz test is a seeded random run in the normal test suite, so it is repeatable and in CI. A coverage-guided fuzzer (cargo-fuzz) is not set up yet.
+
+## 014 Mastodon mapping choices
+
+- Mastodon 4.5 and later send native quotes (a quote object with a state and the quoted status). They map to the model quote, with rejected, revoked, pending and muted states shown as hidden. A recorded mastodon.social status is the fixture. This replaces the earlier assumption in 012 that quotes stay off.
+- A reply carries only its parent id, so the thread root is set to the parent until the thread view loads context.
+- A status that is sensitive with no warning text becomes a content warning with empty text and sensitive media set.
+- An unknown visibility value is shown as followers only, the most restrictive audience.
+- A list entry that cannot be read is skipped and counted so one odd post cannot hide a timeline.
