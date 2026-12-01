@@ -141,3 +141,11 @@ The Compose app talks to the Rust core through `kokofeed-ffi`. The Kotlin side i
 ## 025: The iOS app is built on CI only
 
 The iOS client is UIKit over the same `kokofeed-ffi` library as Android, packed as an xcframework with generated Swift bindings. Secrets go in the Keychain, readable after first unlock and never synced. Sign-in uses `ASWebAuthenticationSession` with the `dev.pages.kokofeed` scheme. There is no Mac on the build host, so the project is generated and built by a macOS CI job, and a green CI run is the only proof it compiles. A signed IPA needs Apple signing secrets that are not set, so releases do not carry an iOS build yet.
+
+## 026: Dependency audit findings
+
+cargo-deny runs in CI (`deny.toml`). Two advisories were open on 2026-12-01.
+
+- RUSTSEC-2026-0459, bundled SQLite in `libsqlite3-sys`: fixed by moving `rusqlite` from 0.37 to 0.41, which bundles SQLite 3.54. This raises the minimum Rust version to 1.89. The store tests pass on the new version.
+- RUSTSEC-2026-0387, constant-time issues in `crypto-bigint` 0.5.5: the patched 0.7.6 needs a newer `p256` than any release we can use. The code path is the P-256 signing for DPoP and Web Push on the user's own device. We ignore the advisory, record it here, and will drop the ignore once `p256` ships on the new `crypto-bigint`. This is a known open risk, not a fix.
+
