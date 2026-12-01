@@ -11,12 +11,14 @@
     )
 )]
 
+mod api;
 mod error;
 mod html;
 mod instance;
 mod mapping;
 mod oauth;
 
+pub use api::{MastodonApi, NewPoll, NewPost};
 pub use error::MastodonError;
 pub use instance::{
     fetch_instance, parse_instance, parse_version, InstanceInfo, MediaLimits, Software, Version,

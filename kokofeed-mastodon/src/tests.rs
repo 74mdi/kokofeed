@@ -834,3 +834,286 @@ mod mapping_tests {
         assert_eq!(next_cursor(Some("garbage")), None);
     }
 }
+
+mod api_tests {
+    use kokofeed_http::testing::{json_ok, status, ScriptedTransport, Step};
+    use kokofeed_http::{origin_from_input, Client};
+    use kokofeed_model::{AccountId, FeedKind, NotificationKind, RemoteId, ThreadNode, Visibility};
+
+    use crate::{MastodonApi, MastodonError, NewPoll, NewPost};
+
+    const REPLY: &str = include_str!("../tests/fixtures/status-reply.json");
+
+    fn api(steps: Vec<Step>) -> MastodonApi<ScriptedTransport> {
+        let client = Client::new(ScriptedTransport::new(steps), "kokofeed-test/0");
+        MastodonApi::new(
+            client,
+            origin_from_input("mastodon.social").unwrap(),
+            AccountId("acc1".to_owned()),
+            "secret-token".to_owned(),
+        )
+        .unwrap()
+    }
+
+    fn list(items: &[&str]) -> String {
+        format!("[{}]", items.join(","))
+    }
+
+    #[tokio::test]
+    async fn home_timeline_sends_the_token_and_reads_the_cursor() {
+        let link = r#"<https://mastodon.social/api/v1/timelines/home?max_id=777>; rel="next""#;
+        let a = api(vec![Step::on(
+            "GET https://mastodon.social/api/v1/timelines/home?limit=20&max_id=900",
+            status(200, &[("Link", link)], &list(&[REPLY])),
+        )]);
+        let page = a.timeline(&FeedKind::Home, Some("900"), 20).await.unwrap();
+        assert_eq!(page.posts.len(), 1);
+        assert_eq!(page.next_cursor.as_deref(), Some("777"));
+        let sent = &a.client().transport().requests()[0];
+        assert!(sent
+            .headers
+            .contains(&("Authorization".to_owned(), "Bearer secret-token".to_owned())));
+    }
+
+    #[tokio::test]
+    async fn timeline_kinds_use_the_right_endpoints() {
+        let cases: Vec<(FeedKind, &str)> = vec![
+            (
+                FeedKind::Local,
+                "GET https://mastodon.social/api/v1/timelines/public?limit=5&local=true",
+            ),
+            (
+                FeedKind::Federated,
+                "GET https://mastodon.social/api/v1/timelines/public?limit=5",
+            ),
+            (
+                FeedKind::Bookmarks,
+                "GET https://mastodon.social/api/v1/bookmarks?limit=5",
+            ),
+            (
+                FeedKind::Hashtag {
+                    tag: "a/b c".to_owned(),
+                },
+                "GET https://mastodon.social/api/v1/timelines/tag/a%2Fb%20c?limit=5",
+            ),
+            (
+                FeedKind::Profile {
+                    id: RemoteId("12".to_owned()),
+                },
+                "GET https://mastodon.social/api/v1/accounts/12/statuses?limit=5",
+            ),
+        ];
+        for (kind, line) in cases {
+            let a = api(vec![Step::on(line, json_ok("[]"))]);
+            let page = a.timeline(&kind, None, 5).await.unwrap();
+            assert!(page.posts.is_empty() && page.next_cursor.is_none());
+        }
+        let a = api(vec![]);
+        let err = a
+            .timeline(
+                &FeedKind::CustomFeed {
+                    uri: RemoteId("at://x".to_owned()),
+                },
+                None,
+                5,
+            )
+            .await;
+        assert!(matches!(err, Err(MastodonError::Unsupported(_))));
+        assert!(a.client().transport().requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_401_means_the_session_ended() {
+        let a = api(vec![Step::any(status(
+            401,
+            &[],
+            r#"{"error":"The access token was revoked"}"#,
+        ))]);
+        assert_eq!(
+            a.verify_credentials().await,
+            Err(MastodonError::SessionEnded)
+        );
+    }
+
+    #[tokio::test]
+    async fn like_boost_bookmark_and_delete_hit_the_right_paths() {
+        let a = api(vec![
+            Step::on(
+                "POST https://mastodon.social/api/v1/statuses/5/favourite",
+                json_ok(REPLY),
+            ),
+            Step::on(
+                "POST https://mastodon.social/api/v1/statuses/5/unreblog",
+                json_ok(REPLY),
+            ),
+            Step::on(
+                "POST https://mastodon.social/api/v1/statuses/5/bookmark",
+                json_ok(REPLY),
+            ),
+            Step::on(
+                "DELETE https://mastodon.social/api/v1/statuses/5",
+                json_ok("{}"),
+            ),
+        ]);
+        let id = RemoteId("5".to_owned());
+        a.set_liked(&id, true).await.unwrap();
+        a.set_boosted(&id, false).await.unwrap();
+        a.set_bookmarked(&id, true).await.unwrap();
+        a.delete_status(&id).await.unwrap();
+        assert_eq!(a.client().transport().remaining(), 0);
+    }
+
+    #[tokio::test]
+    async fn publish_sends_json_with_an_idempotency_key() {
+        let a = api(vec![Step::on(
+            "POST https://mastodon.social/api/v1/statuses",
+            json_ok(REPLY),
+        )]);
+        let post = NewPost {
+            text: "hello".to_owned(),
+            content_warning: Some("food".to_owned()),
+            sensitive_media: true,
+            visibility: Some(Visibility::FollowersOnly),
+            language: Some("en".to_owned()),
+            reply_to: Some(RemoteId("42".to_owned())),
+            media_ids: vec!["m1".to_owned()],
+            poll: Some(NewPoll {
+                options: vec!["a".to_owned(), "b".to_owned()],
+                expires_in_seconds: 3600,
+                multiple: false,
+            }),
+        };
+        a.publish(&post, "outbox-1").await.unwrap();
+        let sent = &a.client().transport().requests()[0];
+        assert!(sent
+            .headers
+            .contains(&("Idempotency-Key".to_owned(), "outbox-1".to_owned())));
+        assert!(sent.retry_safe);
+        let body: serde_json::Value = serde_json::from_slice(&sent.body).unwrap();
+        assert_eq!(body["status"], "hello");
+        assert_eq!(body["spoiler_text"], "food");
+        assert_eq!(body["visibility"], "private");
+        assert_eq!(body["in_reply_to_id"], "42");
+        assert_eq!(body["poll"]["expires_in"], 3600);
+        assert_eq!(body["media_ids"][0], "m1");
+    }
+
+    #[tokio::test]
+    async fn a_plain_post_leaves_optional_fields_out() {
+        let a = api(vec![Step::any(json_ok(REPLY))]);
+        a.publish(
+            &NewPost {
+                text: "hi".to_owned(),
+                ..NewPost::default()
+            },
+            "k",
+        )
+        .await
+        .unwrap();
+        let body: serde_json::Value =
+            serde_json::from_slice(&a.client().transport().requests()[0].body).unwrap();
+        assert_eq!(
+            body,
+            serde_json::json!({"status": "hi", "sensitive": false})
+        );
+    }
+
+    #[tokio::test]
+    async fn edit_uses_put_and_vote_posts_choices() {
+        let a = api(vec![
+            Step::on(
+                "PUT https://mastodon.social/api/v1/statuses/9",
+                json_ok(REPLY),
+            ),
+            Step::on(
+                "POST https://mastodon.social/api/v1/polls/3/votes",
+                json_ok("{}"),
+            ),
+        ]);
+        a.edit(
+            &RemoteId("9".to_owned()),
+            &NewPost {
+                text: "fixed".to_owned(),
+                ..NewPost::default()
+            },
+        )
+        .await
+        .unwrap();
+        a.vote(&RemoteId("3".to_owned()), &[0, 2]).await.unwrap();
+        let sent = a.client().transport().requests();
+        assert_eq!(sent[1].body, br#"{"choices":[0,2]}"#);
+    }
+
+    fn status_json(id: &str, parent: Option<&str>) -> String {
+        let parent = parent.map_or("null".to_owned(), |p| format!("\"{p}\""));
+        format!(
+            r#"{{"id":"{id}","created_at":"2026-12-01T10:00:00Z","content":"<p>{id}</p>","in_reply_to_id":{parent},"account":{{"id":"1","acct":"a"}}}}"#
+        )
+    }
+
+    #[tokio::test]
+    async fn a_thread_becomes_a_tree() {
+        let focus = status_json("10", Some("9"));
+        let context = format!(
+            r#"{{"ancestors":[{}],"descendants":[{},{},{},{}]}}"#,
+            status_json("9", None),
+            status_json("11", Some("10")),
+            status_json("12", Some("11")),
+            status_json("13", Some("10")),
+            status_json("14", Some("missing"))
+        );
+        let a = api(vec![
+            Step::on(
+                "GET https://mastodon.social/api/v1/statuses/10",
+                json_ok(&focus),
+            ),
+            Step::on(
+                "GET https://mastodon.social/api/v1/statuses/10/context",
+                json_ok(&context),
+            ),
+        ]);
+        let t = a.thread(&RemoteId("10".to_owned())).await.unwrap();
+        assert_eq!(t.ancestors.len(), 1);
+        let ids: Vec<String> = t
+            .replies
+            .iter()
+            .map(|r| match &r.node {
+                ThreadNode::Post { post } => post.id.0.clone(),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(ids, ["11", "13", "14"]);
+        assert_eq!(t.replies[0].replies.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn notifications_map_kinds_and_skip_unreadable_entries() {
+        let body = format!(
+            r#"[{{"id":"1","type":"favourite","created_at":"2026-12-01T10:00:00Z","account":{{"id":"2","acct":"b"}},"status":{}}},
+               {{"id":"2","type":"follow","created_at":"2026-12-01T10:01:00Z","account":{{"id":"3","acct":"c@x.example"}}}},
+               {{"id":"3","type":"brand_new","created_at":"2026-12-01T10:02:00Z"}},
+               {{"id":"4","type":"mention","created_at":"bad"}},
+               {{"type":"mention"}}]"#,
+            status_json("5", None)
+        );
+        let link = r#"<https://mastodon.social/api/v1/notifications?max_id=1>; rel="next""#;
+        let a = api(vec![Step::on(
+            "GET https://mastodon.social/api/v1/notifications?limit=40",
+            status(200, &[("Link", link)], &body),
+        )]);
+        let (items, next) = a.notifications(None, 99).await.unwrap();
+        let kinds: Vec<_> = items.iter().map(|n| n.kind).collect();
+        assert_eq!(
+            kinds,
+            [
+                NotificationKind::Like,
+                NotificationKind::Follow,
+                NotificationKind::Other
+            ]
+        );
+        assert!(items[0].post.is_some() && items[0].actor.is_some());
+        assert_eq!(items[0].account.0, "acc1");
+        assert_eq!(items[1].actor.as_ref().unwrap().handle, "c@x.example");
+        assert_eq!(next.as_deref(), Some("1"));
+    }
+}
