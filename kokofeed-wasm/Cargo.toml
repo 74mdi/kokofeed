@@ -15,6 +15,9 @@ crate-type = ["cdylib", "rlib"]
 kokofeed-http = { path = "../kokofeed-http" }
 kokofeed-atproto = { path = "../kokofeed-atproto" }
 kokofeed-mastodon = { path = "../kokofeed-mastodon" }
+kokofeed-core = { path = "../kokofeed-core" }
+kokofeed-model = { path = "../kokofeed-model" }
+serde = "1"
 serde_json = "1"
 js-sys = "0.3"
 wasm-bindgen = "=0.2.130"

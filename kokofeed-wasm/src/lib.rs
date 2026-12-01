@@ -55,6 +55,9 @@ pub async fn inspect_instance(input: String) -> Result<String, JsValue> {
     .to_string())
 }
 
+mod app;
+pub use app::Kokofeed;
+
 fn fail(e: &dyn std::fmt::Display) -> JsValue {
     JsValue::from_str(&e.to_string())
 }
