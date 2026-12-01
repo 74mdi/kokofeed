@@ -7,7 +7,13 @@
     post,
     onact,
     onreply,
-  }: { post: Post; onact: (action: Action) => void; onreply: () => void } = $props();
+    onopen,
+  }: {
+    post: Post;
+    onact: (action: Action) => void;
+    onreply: () => void;
+    onopen?: () => void;
+  } = $props();
 
   let open = $state(false);
   let hidden = $derived(post.content_warning !== null && !open);
@@ -63,6 +69,7 @@
 
   <footer>
     <button onclick={onreply}>reply {post.counts.replies}</button>
+    {#if onopen}<button onclick={onopen}>thread</button>{/if}
     <button class:on={post.viewer.boosted} onclick={() => onact(post.viewer.boosted ? "unboost" : "boost")}>
       {post.network === "bluesky" ? "repost" : "boost"} {post.counts.boosts}
     </button>

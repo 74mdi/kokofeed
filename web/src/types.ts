@@ -58,3 +58,28 @@ export interface Home {
   cursors: Record<string, string>;
   failures: { account: string; message: string }[];
 }
+
+export type ThreadNode =
+  | { state: "post"; post: Post }
+  | { state: "deleted" | "blocked" | "not_found" };
+
+export interface ThreadReply {
+  node: ThreadNode;
+  replies: ThreadReply[];
+}
+
+export interface Thread {
+  ancestors: ThreadNode[];
+  focus: ThreadNode;
+  replies: ThreadReply[];
+}
+
+export interface Notification {
+  account: string;
+  id: string;
+  kind: string;
+  created_at: number;
+  read: boolean;
+  actor: Profile | null;
+  post: Post | null;
+}

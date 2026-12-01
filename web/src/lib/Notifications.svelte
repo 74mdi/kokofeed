@@ -1,0 +1,52 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { notifications } from "./core";
+  import type { Notification } from "../types";
+
+  let items = $state<Notification[]>([]);
+  let failures = $state<string[]>([]);
+  let loading = $state(true);
+
+  const verbs: Record<string, string> = {
+    mention: "mentioned you",
+    reply: "replied to you",
+    quote: "quoted you",
+    like: "liked your post",
+    boost: "boosted your post",
+    follow: "followed you",
+    follow_request: "asked to follow you",
+    poll: "a poll you voted in ended",
+    post_update: "edited a post",
+    new_post: "posted",
+    other: "did something",
+  };
+
+  function preview(n: Notification): string {
+    const blocks = n.post?.text.blocks ?? [];
+    return blocks
+      .map((b) => (b.kind === "paragraph" ? b.inlines.map((i) => ("text" in i ? i.text : "")).join("") : ""))
+      .join(" ")
+      .slice(0, 140);
+  }
+
+  onMount(async () => {
+    const result = await notifications();
+    items = result.items;
+    failures = result.failures;
+    loading = false;
+  });
+</script>
+
+{#each failures as f}<div class="alert">{f}</div>{/each}
+{#if loading}<p class="dim pad">Loading…</p>{/if}
+{#each items as n (n.account + n.id)}
+  <article>
+    <div>
+      <strong>{n.actor?.display_name ?? n.actor?.handle ?? "Someone"}</strong>
+      <span class="dim">{verbs[n.kind] ?? verbs.other}</span>
+    </div>
+    {#if preview(n)}<p class="dim small">{preview(n)}</p>{/if}
+  </article>
+{:else}
+  {#if !loading}<p class="dim pad">No notifications.</p>{/if}
+{/each}

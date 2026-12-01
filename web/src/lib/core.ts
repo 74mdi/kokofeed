@@ -5,7 +5,7 @@ import init, {
   finishBlueskyLogin,
   finishMastodonLogin,
 } from "../wasm/kokofeed_wasm.js";
-import type { Account, Home, Post } from "../types";
+import type { Account, Home, Notification, Post, Thread } from "../types";
 import { loadSecrets, saveSecrets } from "./vault";
 
 const SITE = "https://kokofeed.pages.dev";
@@ -120,4 +120,25 @@ export async function publish(
   const id = await need().publish(account, text, replyTo ? JSON.stringify(replyTo) : "", contentWarning);
   await persist();
   return id;
+}
+
+export async function thread(account: string, post: Post): Promise<Thread> {
+  return JSON.parse(await need().thread(account, JSON.stringify(post)));
+}
+
+/** Notifications from every account that answers, newest first. Failures come back by name. */
+export async function notifications(): Promise<{ items: Notification[]; failures: string[] }> {
+  const items: Notification[] = [];
+  const failures: string[] = [];
+  for (const a of accounts()) {
+    try {
+      const page = JSON.parse(await need().notifications(a.id, undefined));
+      items.push(...page.items);
+    } catch (e) {
+      failures.push(`@${a.handle}: ${String(e)}`);
+    }
+  }
+  await persist();
+  items.sort((x, y) => y.created_at - x.created_at);
+  return { items, failures };
 }

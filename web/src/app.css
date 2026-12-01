@@ -71,3 +71,6 @@ footer button.on { color: var(--accent); }
 .compose .row { display: flex; align-items: center; gap: var(--space-2); }
 .compose .send { padding: 0 var(--space-4); min-height: 32px; }
 .over { color: var(--danger); }
+.bar2 { padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); }
+.focus { background: var(--surface); }
+.reply { border-left: 1px solid var(--line); }

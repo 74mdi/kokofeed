@@ -6,6 +6,30 @@
   import PostCard from "./lib/PostCard.svelte";
   import SignIn from "./lib/SignIn.svelte";
   import Compose from "./lib/Compose.svelte";
+  import ThreadView from "./lib/ThreadView.svelte";
+  import Notifications from "./lib/Notifications.svelte";
+  import type { Thread } from "./types";
+
+  let view = $state<"home" | "notifications" | "thread">("home");
+  let open = $state<{ account: string; thread: Thread } | null>(null);
+
+  async function openThread(item: HomeItem) {
+    try {
+      open = { account: item.account, thread: await core.thread(item.account, item.post) };
+      view = "thread";
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
+  async function actIn(account: string, post: Post, action: core.Action) {
+    try {
+      await core.interact(account, post, action);
+      if (open) open = { account, thread: await core.thread(account, open.thread.focus.state === "post" ? open.thread.focus.post : post) };
+    } catch (e) {
+      error = String(e);
+    }
+  }
   import type { Post } from "./types";
 
   let composing = $state<{ account: string; post: Post } | "new" | null>(null);
@@ -126,6 +150,20 @@
     </main>
   {:else}
     <main>
+      <nav class="tabs bar2">
+        <button class:on={view === "home"} onclick={() => (view = "home")}>Home</button>
+        <button class:on={view === "notifications"} onclick={() => (view = "notifications")}>Notifications</button>
+      </nav>
+      {#if view === "notifications"}
+        <Notifications />
+      {:else if view === "thread" && open}
+        <ThreadView
+          thread={open.thread}
+          onact={(p, a) => actIn(open!.account, p, a)}
+          onreply={(p) => (composing = { account: open!.account, post: p })}
+          onback={() => { view = "home"; open = null; }}
+        />
+      {:else}
       <nav class="accounts">
         {#each accounts as a}
           <span class="chip" title={a.server}>
@@ -137,13 +175,14 @@
       </nav>
       {#each problems as p}<div class="alert">{p}</div>{/each}
       {#each items as item (item.account + item.post.id)}
-        <PostCard post={item.post} onact={(a) => act(item, a)} onreply={() => (composing = { account: item.account, post: item.post })} />
+        <PostCard post={item.post} onact={(a) => act(item, a)} onreply={() => (composing = { account: item.account, post: item.post })} onopen={() => openThread(item)} />
       {:else}
         {#if !loading}<p class="dim pad">Nothing here yet.</p>{/if}
       {/each}
       {#if loading}<p class="dim pad">Loading…</p>{/if}
       {#if Object.keys(cursors).length > 0 && !loading}
         <button class="more" onclick={() => load(true)}>Older posts</button>
+      {/if}
       {/if}
     </main>
   {/if}
