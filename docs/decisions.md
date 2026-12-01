@@ -95,3 +95,9 @@ Mastodon sends HTML. The parser tokenizes it and builds the model tree directly.
 - A status that is sensitive with no warning text becomes a content warning with empty text and sensitive media set.
 - An unknown visibility value is shown as followers only, the most restrictive audience.
 - A list entry that cannot be read is skipped and counted so one odd post cannot hide a timeline.
+
+## 015 Push keys and stream tokens
+
+- The push private key and auth secret are the app's secrets. The crate only builds and restores them from bytes the caller supplies, and keeps them out of Debug output. The OS keystore holds them.
+- The streaming token goes in the `Sec-WebSocket-Protocol` header, never in the URL, so it stays out of proxy and server logs. `stream_url` refuses `ws://` and drops any query the base address carried.
+- Decryption follows RFC 8291 and RFC 8188. Record size is capped at 64 KiB and the message at 64 KiB, because real pushes are a few hundred bytes.

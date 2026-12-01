@@ -11,7 +11,10 @@ description = "Mastodon-compatible REST client: instance detection, OAuth, timel
 [dependencies]
 kokofeed-model = { path = "../kokofeed-model" }
 kokofeed-http = { path = "../kokofeed-http" }
+aes-gcm = "0.10"
 base64 = "0.22"
+hkdf = "0.12"
+p256 = { version = "0.13", default-features = false, features = ["ecdh", "arithmetic"] }
 sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

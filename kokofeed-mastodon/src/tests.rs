@@ -1377,3 +1377,300 @@ mod compose_tests {
         a.cancel_scheduled(&RemoteId("8".to_owned())).await.unwrap();
     }
 }
+
+mod push_tests {
+    use aes_gcm::aead::{Aead, KeyInit};
+    use aes_gcm::{Aes128Gcm, Nonce};
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64::Engine;
+    use hkdf::Hkdf;
+    use kokofeed_http::testing::{json_ok, ScriptedTransport, Step};
+    use kokofeed_http::{origin_from_input, Client};
+    use kokofeed_model::AccountId;
+    use p256::ecdh::diffie_hellman;
+    use p256::elliptic_curve::sec1::ToEncodedPoint;
+    use p256::SecretKey;
+    use sha2::Sha256;
+
+    use crate::{parse_push_payload, MastodonApi, MastodonError, PushAlerts, PushKeys};
+
+    fn b64(s: &str) -> Vec<u8> {
+        URL_SAFE_NO_PAD.decode(s).unwrap()
+    }
+
+    // RFC 8291, section 5 and appendix A.
+    const UA_PRIVATE: &str = "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94";
+    const UA_PUBLIC: &str =
+        "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4";
+    const AUTH: &str = "BTBZMqHH6r4Tts7J_aSIgg";
+    const AS_PRIVATE: &str = "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw";
+    // The RFC prints the 86-byte header and the ciphertext separately, so decode them apart.
+    const HEADER: &str = "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
+    const CIPHERTEXT: &str =
+        "8pfeW0KbunFT06SuDKoJH9Ql87S1QUrdirN6GcG7sFz1y1sqLgVi1VhjVkHsUoEsbI_0LpXMuGvnzQ";
+
+    fn message() -> Vec<u8> {
+        let mut m = b64(HEADER);
+        m.extend(b64(CIPHERTEXT));
+        m
+    }
+
+    fn rfc_keys() -> PushKeys {
+        PushKeys::from_saved(&b64(UA_PRIVATE), &b64(AUTH)).unwrap()
+    }
+
+    #[test]
+    fn decrypts_the_rfc_8291_example() {
+        let keys = rfc_keys();
+        assert_eq!(keys.public_key_b64(), UA_PUBLIC);
+        assert_eq!(keys.auth_b64(), AUTH);
+        let plain = keys.decrypt(&message()).unwrap();
+        assert_eq!(plain, b"When I grow up, I want to be a watermelon");
+    }
+
+    #[test]
+    fn tampering_and_wrong_keys_fail() {
+        let keys = rfc_keys();
+        let mut msg = message();
+        let last = msg.len() - 1;
+        msg[last] ^= 1;
+        assert!(keys.decrypt(&msg).is_err());
+
+        let other = PushKeys::from_random(&[9; 32], &[3; 16]).unwrap();
+        assert!(other.decrypt(&message()).is_err());
+        let wrong_auth = PushKeys::from_saved(&b64(UA_PRIVATE), &[0; 16]).unwrap();
+        assert!(wrong_auth.decrypt(&message()).is_err());
+    }
+
+    #[test]
+    fn malformed_input_is_rejected_without_panicking() {
+        let keys = rfc_keys();
+        let msg = message();
+        for cut in 0..msg.len() {
+            let _ = keys.decrypt(&msg[..cut]);
+        }
+        assert!(keys.decrypt(&[]).is_err());
+        assert!(keys.decrypt(&vec![0; 70_000]).is_err());
+        let mut small_rs = msg.clone();
+        small_rs[16..20].copy_from_slice(&5u32.to_be_bytes());
+        assert!(keys.decrypt(&small_rs).is_err());
+        let mut bad_point = msg.clone();
+        bad_point[22] ^= 0xff;
+        assert!(keys.decrypt(&bad_point).is_err());
+    }
+
+    /// The sender side, only for these tests. It encrypts in several records so the
+    /// per-record nonce and padding rules get exercised.
+    fn encrypt(ua: &PushKeys, plain: &[u8], rs: usize, pad: usize) -> Vec<u8> {
+        let as_secret = SecretKey::from_slice(&b64(AS_PRIVATE)).unwrap();
+        let as_public = as_secret.public_key().to_encoded_point(false);
+        let ua_public = b64(&ua.public_key_b64());
+        let ua_key = p256::PublicKey::from_sec1_bytes(&ua_public).unwrap();
+        let ecdh = diffie_hellman(as_secret.to_nonzero_scalar(), ua_key.as_affine());
+        let mut key_info = b"WebPush: info\0".to_vec();
+        key_info.extend_from_slice(&ua_public);
+        key_info.extend_from_slice(as_public.as_bytes());
+        let mut ikm = [0u8; 32];
+        Hkdf::<Sha256>::new(Some(&ua.auth_bytes()), ecdh.raw_secret_bytes())
+            .expand(&key_info, &mut ikm)
+            .unwrap();
+        let salt = [5u8; 16];
+        let prk = Hkdf::<Sha256>::new(Some(&salt), &ikm);
+        let (mut cek, mut nonce) = ([0u8; 16], [0u8; 12]);
+        prk.expand(b"Content-Encoding: aes128gcm\0", &mut cek)
+            .unwrap();
+        prk.expand(b"Content-Encoding: nonce\0", &mut nonce)
+            .unwrap();
+        let cipher = Aes128Gcm::new(&cek.into());
+
+        let mut out = salt.to_vec();
+        out.extend_from_slice(&(rs as u32).to_be_bytes());
+        out.push(65);
+        out.extend_from_slice(as_public.as_bytes());
+        let room = rs - 16 - 1;
+        let chunks: Vec<&[u8]> = plain.chunks(room).collect();
+        for (seq, chunk) in chunks.iter().enumerate() {
+            let last = seq == chunks.len() - 1;
+            let mut record = chunk.to_vec();
+            record.push(if last { 2 } else { 1 });
+            if last {
+                record.extend(std::iter::repeat(0).take(pad));
+            }
+            let mut n = nonce;
+            n[11] ^= seq as u8;
+            out.extend(
+                cipher
+                    .encrypt(Nonce::from_slice(&n), record.as_slice())
+                    .unwrap(),
+            );
+        }
+        out
+    }
+
+    #[test]
+    fn multi_record_messages_with_padding_round_trip() {
+        let keys = PushKeys::from_random(&[11; 32], &[7; 16]).unwrap();
+        let text: Vec<u8> = (0..200u8).collect();
+        let msg = encrypt(&keys, &text, 64, 5);
+        assert_eq!(keys.decrypt(&msg).unwrap(), text);
+        // Dropping the final records leaves one that claims "more follows".
+        let first_two = &msg[..86 + 64];
+        assert!(keys.decrypt(first_two).is_err());
+    }
+
+    #[test]
+    fn saved_keys_come_back_the_same_and_stay_out_of_debug() {
+        let keys = PushKeys::from_random(&[11; 32], &[7; 16]).unwrap();
+        let again = PushKeys::from_saved(&keys.private_bytes(), &keys.auth_bytes()).unwrap();
+        assert_eq!(keys.public_key_b64(), again.public_key_b64());
+        assert!(!format!("{keys:?}").contains(&keys.auth_b64()));
+        assert!(PushKeys::from_random(&[0; 32], &[0; 16]).is_err());
+        assert!(PushKeys::from_saved(&[1; 32], &[0; 3]).is_err());
+    }
+
+    #[test]
+    fn payloads_parse_with_missing_fields() {
+        let p = parse_push_payload(
+            br#"{"access_token":"t","notification_id":123,"notification_type":"mention","title":"Amy mentioned you","body":"hi"}"#,
+        )
+        .unwrap();
+        assert_eq!(p.notification_type, "mention");
+        assert_eq!(p.icon, None);
+        assert!(matches!(
+            parse_push_payload(b"nope"),
+            Err(MastodonError::BadPush(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn subscribe_sends_the_keys_and_alerts() {
+        let client = Client::new(
+            ScriptedTransport::new(vec![
+                Step::on(
+                    "POST https://example.social/api/v1/push/subscription",
+                    json_ok("{}"),
+                ),
+                Step::on(
+                    "DELETE https://example.social/api/v1/push/subscription",
+                    json_ok("{}"),
+                ),
+            ]),
+            "kokofeed-test/0",
+        );
+        let api = MastodonApi::new(
+            client,
+            origin_from_input("example.social").unwrap(),
+            AccountId("a".to_owned()),
+            "t".to_owned(),
+        )
+        .unwrap();
+        let keys = rfc_keys();
+        let alerts = PushAlerts {
+            mention: true,
+            follow: true,
+            favourite: false,
+            reblog: false,
+            poll: true,
+        };
+        api.subscribe_push("https://push.example/abc", &keys, alerts)
+            .await
+            .unwrap();
+        api.unsubscribe_push().await.unwrap();
+        let sent = api.client().transport().requests();
+        let body: serde_json::Value = serde_json::from_slice(&sent[0].body).unwrap();
+        assert_eq!(body["subscription"]["keys"]["p256dh"], UA_PUBLIC);
+        assert_eq!(body["subscription"]["keys"]["auth"], AUTH);
+        assert_eq!(body["data"]["alerts"]["favourite"], false);
+        assert_eq!(body["data"]["alerts"]["poll"], true);
+    }
+}
+
+mod stream_tests {
+    use kokofeed_model::{AccountId, RemoteId};
+
+    use crate::{parse_stream_event, stream_url, StreamEvent, StreamKind};
+
+    const REPLY: &str = include_str!("../tests/fixtures/status-reply.json");
+
+    fn acct() -> AccountId {
+        AccountId("a".to_owned())
+    }
+
+    fn message(event: &str, payload: &str) -> String {
+        serde_json::json!({"stream": ["user"], "event": event, "payload": payload}).to_string()
+    }
+
+    #[test]
+    fn urls_keep_the_token_out_and_require_tls() {
+        assert_eq!(
+            stream_url("wss://streaming.example", &StreamKind::User).unwrap(),
+            "wss://streaming.example/api/v1/streaming?stream=user"
+        );
+        assert_eq!(
+            stream_url(
+                "https://example.social/x?access_token=leak",
+                &StreamKind::PublicLocal
+            )
+            .unwrap(),
+            "wss://example.social/api/v1/streaming?stream=public%3Alocal"
+        );
+        assert_eq!(
+            stream_url("wss://s.example", &StreamKind::Hashtag("a b".to_owned())).unwrap(),
+            "wss://s.example/api/v1/streaming?stream=hashtag&tag=a+b"
+        );
+        assert_eq!(
+            stream_url(
+                "wss://s.example",
+                &StreamKind::List(RemoteId("4".to_owned()))
+            )
+            .unwrap(),
+            "wss://s.example/api/v1/streaming?stream=list&list=4"
+        );
+        assert!(stream_url("ws://plain.example", &StreamKind::User).is_err());
+        assert!(stream_url("nonsense", &StreamKind::User).is_err());
+    }
+
+    #[test]
+    fn events_map_to_the_model() {
+        let new =
+            parse_stream_event(&message("update", REPLY), "mastodon.social", &acct()).unwrap();
+        assert!(matches!(new, StreamEvent::NewPost(p) if p.id.0 == "117707547882968751"));
+        let edited =
+            parse_stream_event(&message("status.update", REPLY), "mastodon.social", &acct())
+                .unwrap();
+        assert!(matches!(edited, StreamEvent::PostEdited(_)));
+        assert_eq!(
+            parse_stream_event(&message("delete", "99"), "x.example", &acct()).unwrap(),
+            StreamEvent::PostDeleted(RemoteId("99".to_owned()))
+        );
+        assert_eq!(
+            parse_stream_event(&message("filters_changed", ""), "x.example", &acct()).unwrap(),
+            StreamEvent::FiltersChanged
+        );
+        assert_eq!(
+            parse_stream_event(&message("announcement", "{}"), "x.example", &acct()).unwrap(),
+            StreamEvent::Other("announcement".to_owned())
+        );
+        let note = r#"{"id":"5","type":"follow","created_at":"2026-12-01T10:00:00Z","account":{"id":"2","acct":"b"}}"#;
+        let got = parse_stream_event(&message("notification", note), "x.example", &acct()).unwrap();
+        assert!(matches!(got, StreamEvent::Notification(n) if n.id.0 == "5"));
+    }
+
+    #[test]
+    fn bad_messages_are_errors_not_panics() {
+        for m in [
+            "not json",
+            "{}",
+            r#"{"event":"update","payload":"nope"}"#,
+            r#"{"event":"notification","payload":"{}"}"#,
+            r#"{"event":"delete"}"#,
+        ] {
+            let got = parse_stream_event(m, "x.example", &acct());
+            // "delete" with no id is the one case that falls through to Other.
+            assert!(
+                got.is_err() || matches!(got, Ok(StreamEvent::Other(_))),
+                "{m}"
+            );
+        }
+    }
+}

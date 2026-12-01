@@ -13,6 +13,8 @@ pub enum MastodonError {
     SessionEnded,
     #[error("not available on Mastodon: {0}")]
     Unsupported(&'static str),
+    #[error("a push message could not be read: {0}")]
+    BadPush(String),
     #[error("the sign-in answer did not match this request, so it was ignored")]
     StateMismatch,
     #[error("sign-in was declined: {0}")]

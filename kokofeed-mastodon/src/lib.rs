@@ -18,7 +18,9 @@ mod html;
 mod instance;
 mod mapping;
 mod oauth;
+mod push;
 mod social;
+mod stream;
 
 pub use api::{MastodonApi, NewPoll, NewPost};
 pub use compose::{ScheduledPost, UploadedMedia};
@@ -26,7 +28,9 @@ pub use error::MastodonError;
 pub use instance::{
     fetch_instance, parse_instance, parse_version, InstanceInfo, MediaLimits, Software, Version,
 };
+pub use push::{parse_push_payload, PushAlerts, PushKeys, PushPayload};
 pub use social::{ListInfo, SearchKind, SearchResults};
+pub use stream::{parse_stream_event, stream_url, StreamEvent, StreamKind};
 
 pub use html::html_to_rich_text;
 pub use mapping::{next_cursor, parse_account, parse_status, parse_statuses, ParsedStatuses};
