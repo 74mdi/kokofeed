@@ -589,4 +589,50 @@ mod hub_tests {
         };
         assert_eq!(h.publish(&id("b"), &out).await.unwrap(), uri);
     }
+
+    const THREAD: &str = include_str!("../../kokofeed-atproto/tests/fixtures/thread.json");
+
+    #[tokio::test]
+    async fn a_bluesky_thread_comes_back_as_a_tree() {
+        let h = hub(
+            vec![Step::any(json_ok(BSKY_FEED)), Step::any(json_ok(THREAD))],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("b", Network::Bluesky), bluesky_creds(NOW + 900_000))
+            .unwrap();
+        let post = h
+            .fetch(&id("b"), &FeedKind::Home, None)
+            .await
+            .unwrap()
+            .posts
+            .remove(0);
+        let thread = h.thread(&id("b"), &post).await.unwrap();
+        assert!(matches!(
+            thread.focus,
+            kokofeed_model::ThreadNode::Post { .. }
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_thread_for_a_post_from_another_network_is_refused() {
+        let h = hub(
+            vec![Step::any(json_ok(BSKY_FEED))],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("b", Network::Bluesky), bluesky_creds(NOW + 900_000))
+            .unwrap();
+        h.book()
+            .add(account("m", Network::Mastodon), mastodon_creds())
+            .unwrap();
+        let post = h
+            .fetch(&id("b"), &FeedKind::Home, None)
+            .await
+            .unwrap()
+            .posts
+            .remove(0);
+        let err = h.thread(&id("m"), &post).await.unwrap_err();
+        assert!(matches!(err, CoreError::Unsupported(_)));
+    }
 }

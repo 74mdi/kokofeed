@@ -7,7 +7,8 @@ use kokofeed_atproto::{
 use kokofeed_http::{Client, Transport};
 use kokofeed_mastodon::{MastodonApi, MastodonError, NewPost};
 use kokofeed_model::{
-    Account, AccountId, FeedKind, FeedPage, Network, Post, ReplyRef, SessionState,
+    Account, AccountId, FeedKind, FeedPage, Network, Notification, Post, ReplyRef, SessionState,
+    Thread,
 };
 use url::Url;
 
@@ -311,6 +312,74 @@ impl<T: Transport, S: SecretStore + 'static> Hub<T, S> {
             _ => Err(CoreError::Unsupported(
                 "this post belongs to a different network than the account",
             )),
+        }
+    }
+
+    /// A post with the posts above it and the replies below it.
+    pub async fn thread(&self, id: &AccountId, post: &Post) -> Result<Thread, CoreError> {
+        let result = self.thread_inner(id, post).await;
+        if let Err(e) = &result {
+            self.note_failure(id, e);
+        }
+        result
+    }
+
+    async fn thread_inner(&self, id: &AccountId, post: &Post) -> Result<Thread, CoreError> {
+        match (self.book.credentials(id)?, post.network) {
+            (
+                Credentials::Mastodon {
+                    origin,
+                    access_token,
+                    ..
+                },
+                Network::Mastodon,
+            ) => {
+                let api = self.mastodon(id, &origin, access_token)?;
+                Ok(api.thread(&post.id).await?)
+            }
+            (Credentials::Bluesky { session, dpop_key }, Network::Bluesky) => {
+                let client = self.bluesky(id, *session, &dpop_key)?;
+                let api = BlueskyApi::new(&client, id.clone());
+                Ok(api.thread(&post.id.0).await?)
+            }
+            _ => Err(CoreError::Unsupported(
+                "this post belongs to a different network than the account",
+            )),
+        }
+    }
+
+    /// One page of an account's notifications and the cursor for the next page.
+    pub async fn notifications(
+        &self,
+        id: &AccountId,
+        cursor: Option<&str>,
+    ) -> Result<(Vec<Notification>, Option<String>), CoreError> {
+        let result = self.notifications_inner(id, cursor).await;
+        if let Err(e) = &result {
+            self.note_failure(id, e);
+        }
+        result
+    }
+
+    async fn notifications_inner(
+        &self,
+        id: &AccountId,
+        cursor: Option<&str>,
+    ) -> Result<(Vec<Notification>, Option<String>), CoreError> {
+        match self.book.credentials(id)? {
+            Credentials::Mastodon {
+                origin,
+                access_token,
+                ..
+            } => {
+                let api = self.mastodon(id, &origin, access_token)?;
+                Ok(api.notifications(cursor, PAGE_SIZE).await?)
+            }
+            Credentials::Bluesky { session, dpop_key } => {
+                let client = self.bluesky(id, *session, &dpop_key)?;
+                let api = BlueskyApi::new(&client, id.clone());
+                Ok(api.notifications(cursor).await?)
+            }
         }
     }
 

@@ -256,6 +256,31 @@ impl Kokofeed {
         .to_string())
     }
 
+    /// A post with its ancestors and replies, as JSON.
+    pub async fn thread(&self, account: String, post: String) -> Result<String, JsValue> {
+        let post: Post = parse(&post, "the post")?;
+        let thread = self
+            .hub
+            .thread(&AccountId(account), &post)
+            .await
+            .map_err(|e| fail(&e))?;
+        serde_json::to_string(&thread).map_err(|e| fail(&e))
+    }
+
+    /// One page of notifications as JSON: `{"items", "cursor"}`.
+    pub async fn notifications(
+        &self,
+        account: String,
+        cursor: Option<String>,
+    ) -> Result<String, JsValue> {
+        let (items, next) = self
+            .hub
+            .notifications(&AccountId(account), cursor.as_deref())
+            .await
+            .map_err(|e| fail(&e))?;
+        Ok(serde_json::json!({ "items": items, "cursor": next }).to_string())
+    }
+
     /// Publish a post. `reply_to` is a post as JSON, or empty. `content_warning` is empty for
     /// none. Returns the new post's id.
     pub async fn publish(
