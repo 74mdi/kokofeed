@@ -5,6 +5,10 @@
   import { loadSetting, saveSetting } from "./lib/vault";
   import PostCard from "./lib/PostCard.svelte";
   import SignIn from "./lib/SignIn.svelte";
+  import Compose from "./lib/Compose.svelte";
+  import type { Post } from "./types";
+
+  let composing = $state<{ account: string; post: Post } | "new" | null>(null);
 
   let ready = $state(false);
   let accounts = $state<Account[]>([]);
@@ -90,6 +94,7 @@
   <header class="bar">
     <strong>Kokofeed</strong>
     <span class="grow"></span>
+    <button class="primary new" onclick={() => (composing = "new")} disabled={accounts.length === 0}>Post</button>
     <select value={theme} onchange={(e) => chooseTheme(e.currentTarget.value)} aria-label="Theme">
       {#each themes as t}<option value={t}>{t}</option>{/each}
     </select>
@@ -100,6 +105,15 @@
       {error}
       <button onclick={() => (error = "")}>dismiss</button>
     </div>
+  {/if}
+
+  {#if composing}
+    <Compose
+      {accounts}
+      replyTo={composing === "new" ? null : composing}
+      onclose={() => (composing = null)}
+      ondone={() => { composing = null; load(false); }}
+    />
   {/if}
 
   {#if !ready}
@@ -123,7 +137,7 @@
       </nav>
       {#each problems as p}<div class="alert">{p}</div>{/each}
       {#each items as item (item.account + item.post.id)}
-        <PostCard post={item.post} onact={(a) => act(item, a)} />
+        <PostCard post={item.post} onact={(a) => act(item, a)} onreply={() => (composing = { account: item.account, post: item.post })} />
       {:else}
         {#if !loading}<p class="dim pad">Nothing here yet.</p>{/if}
       {/each}

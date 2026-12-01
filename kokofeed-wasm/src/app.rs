@@ -8,7 +8,8 @@ use std::sync::Arc;
 
 use kokofeed_atproto::{OAuthClient, Session};
 use kokofeed_core::{
-    AccountBook, Credentials, Entropy, Hub, Interaction, MemorySecrets, SecretError, SecretStore,
+    AccountBook, Credentials, Entropy, Hub, Interaction, MemorySecrets, Outgoing, SecretError,
+    SecretStore,
 };
 use kokofeed_http::Client;
 use kokofeed_model::{Account, AccountId, FeedKind, Network, Post, RemoteId, SessionState};
@@ -253,6 +254,32 @@ impl Kokofeed {
             "failures": failures,
         })
         .to_string())
+    }
+
+    /// Publish a post. `reply_to` is a post as JSON, or empty. `content_warning` is empty for
+    /// none. Returns the new post's id.
+    pub async fn publish(
+        &self,
+        account: String,
+        text: String,
+        reply_to: String,
+        content_warning: String,
+    ) -> Result<String, JsValue> {
+        let reply_to: Option<Post> = if reply_to.is_empty() {
+            None
+        } else {
+            Some(parse(&reply_to, "the post being answered")?)
+        };
+        let out = Outgoing {
+            text,
+            reply_to,
+            content_warning: (!content_warning.is_empty()).then_some(content_warning),
+            idempotency_key: hex(&random_bytes::<16>()?),
+        };
+        self.hub
+            .publish(&AccountId(account), &out)
+            .await
+            .map_err(|e| fail(&e))
     }
 
     /// `action` is one of `like`, `unlike`, `boost`, `unboost`. Returns the post as it now is.

@@ -110,3 +110,14 @@ export async function interact(account: string, post: Post, action: Action): Pro
   await persist();
   return updated;
 }
+
+export async function publish(
+  account: string,
+  text: string,
+  replyTo: Post | null,
+  contentWarning: string,
+): Promise<string> {
+  const id = await need().publish(account, text, replyTo ? JSON.stringify(replyTo) : "", contentWarning);
+  await persist();
+  return id;
+}

@@ -65,3 +65,9 @@ footer button.on { color: var(--accent); }
 @media (prefers-reduced-motion: no-preference) {
   button, input { transition: background var(--t-hover) var(--ease-out), border-color var(--t-hover) var(--ease-out); }
 }
+.new { padding: 0 var(--space-3); min-height: 28px; }
+.compose { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); background: var(--surface); }
+.compose textarea, .compose select { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); resize: vertical; }
+.compose .row { display: flex; align-items: center; gap: var(--space-2); }
+.compose .send { padding: 0 var(--space-4); min-height: 32px; }
+.over { color: var(--danger); }
