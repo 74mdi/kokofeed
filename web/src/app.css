@@ -137,3 +137,18 @@ form.compose { max-width: none; }
 .kind-boost { color: var(--ok); }
 .kind-follow { color: var(--accent); }
 .note-row p { margin: var(--space-1) 0 0 28px; }
+
+/* Profile view. */
+.profile .head { display: flex; gap: var(--space-3); align-items: center; }
+.avatar.big { width: 56px; height: 56px; font-size: var(--text-xl); }
+.profile h2 { margin: 0; font-size: var(--text-lg); font-weight: 500; }
+.profile .bio { padding-block: 0; }
+.stats { display: flex; gap: var(--space-5); margin: 0; }
+.stats div { display: grid; }
+.stats dt { color: var(--ink3); font-size: var(--text-xs); order: 2; }
+.stats dd { margin: 0; font-size: var(--text-md); font-weight: 500; }
+.profile .row { display: flex; gap: var(--space-2); }
+.profile .row button { min-height: 36px; padding: 0 var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.profile .row button.primary { border-color: transparent; }
+.profile .row button[aria-pressed="true"] { border-color: var(--danger); color: var(--danger); }
+.profile .tight { padding-block: 0; margin: 0; }

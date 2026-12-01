@@ -5,6 +5,7 @@
   import Compose from "./lib/Compose.svelte";
   import SignIn from "./lib/SignIn.svelte";
   import ThreadView from "./lib/ThreadView.svelte";
+  import Search from "./lib/Search.svelte";
   import type { Account, Block, Post, Thread } from "./types";
 
   const view = new URLSearchParams(location.search).get("view") ?? "home";

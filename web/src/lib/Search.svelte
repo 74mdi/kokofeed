@@ -2,6 +2,7 @@
   import type { Account, Post } from "../types";
   import * as core from "./core";
   import PostCard from "./PostCard.svelte";
+  import Rich from "./Rich.svelte";
 
   let { accounts, onerror, onopen, onreply }: {
     accounts: Account[];
@@ -63,22 +64,34 @@
 </form>
 
 {#if shown}
-  <section class="pad profile">
-    <button class="link" onclick={() => (shown = null)}>Back to results</button>
-    <h2>{shown.display_name ?? shown.handle}</h2>
-    <p class="dim">@{shown.handle}</p>
-    <p class="dim">
-      {shown.posts ?? "?"} posts, {shown.following ?? "?"} following, {shown.followers ?? "?"} followers
-      {#if shown.viewer.followed_by}, follows you{/if}
-    </p>
-    <div class="row">
+  <section class="profile">
+    <div class="back"><button class="link" onclick={() => (shown = null)}>&larr; Results</button></div>
+    <div class="pad head">
+      {#if shown.avatar_url}
+        <img class="avatar big" src={shown.avatar_url} alt="" />
+      {:else}
+        <span class="avatar big blank" aria-hidden="true">{[...(shown.display_name ?? shown.handle)][0]?.toUpperCase() ?? "?"}</span>
+      {/if}
+      <div class="who">
+        <h2>{shown.display_name ?? shown.handle}</h2>
+        <span class="dim">@{shown.handle}</span>
+      </div>
+    </div>
+    {#if shown.bio}<div class="pad bio body"><Rich blocks={shown.bio.blocks} /></div>{/if}
+    <dl class="stats pad">
+      <div><dt>posts</dt><dd>{shown.posts ?? "?"}</dd></div>
+      <div><dt>following</dt><dd>{shown.following ?? "?"}</dd></div>
+      <div><dt>followers</dt><dd>{shown.followers ?? "?"}</dd></div>
+    </dl>
+    {#if shown.viewer.followed_by}<p class="dim small pad tight">Follows you</p>{/if}
+    <div class="row pad">
       {#if shown.viewer.following}
         <button onclick={() => relate("unfollow")}>Unfollow</button>
       {:else}
         <button class="primary" onclick={() => relate("follow")}>Follow</button>
       {/if}
-      <button onclick={() => relate(shown!.viewer.muted ? "unmute" : "mute")}>{shown.viewer.muted ? "Unmute" : "Mute"}</button>
-      <button onclick={() => relate(shown!.viewer.blocked ? "unblock" : "block")}>{shown.viewer.blocked ? "Unblock" : "Block"}</button>
+      <button aria-pressed={shown.viewer.muted} onclick={() => relate(shown!.viewer.muted ? "unmute" : "mute")}>{shown.viewer.muted ? "Unmute" : "Mute"}</button>
+      <button aria-pressed={shown.viewer.blocked} onclick={() => relate(shown!.viewer.blocked ? "unblock" : "block")}>{shown.viewer.blocked ? "Unblock" : "Block"}</button>
     </div>
   </section>
 {:else if result}
