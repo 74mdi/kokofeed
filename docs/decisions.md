@@ -37,3 +37,13 @@ The site is Cloudflare Pages at `kokofeed.pages.dev`, deployed with wrangler. Pa
 - Limits: 64 KiB per theme file, 16 KiB per share string, 3 MiB per font file, name up to 40 characters. Custom fonts are checked for size and signature only. Clients decode them off the main thread and fall back to Paper Mono if the text engine refuses them.
 - Contrast below AA produces warnings and never blocks the theme.
 - Share strings are `kokotheme1:` plus unpadded base64url of the compact JSON.
+
+## 008. Model shape
+
+`Account` is a signed-in account and `Profile` is anyone else. Posts carry `Option` fields and variants for network-only things (content warning, poll, quote, boost, labels, record ids for undoing likes) and `Capabilities` says what each server supports, so a UI reads flags and never checks the network name.
+
+- Text is a typed tree (`RichText`), never HTML. Network crates parse into it.
+- `link_domain` extracts the host that is really on the link, with userinfo and backslash tricks handled, so every link can show its domain.
+- Deleted, blocked and hidden posts are variants in quotes and threads, not errors, so one bad branch never breaks a thread.
+- Notification kinds the server adds later map to `Other` and are kept.
+- Timestamps are Unix milliseconds. Durations are milliseconds. No floats in the model so every type can derive `Eq`.

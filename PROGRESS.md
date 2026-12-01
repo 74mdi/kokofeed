@@ -14,7 +14,7 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 ## Phase 1: model, design, store
 
 - [x] `kokofeed-design`: theme schema v1, validation, presets from `design/tokens.json`, accents, WCAG contrast warnings, `.kokotheme.json` and share string import/export, font file checks. 20 unit tests pass (**tested**, run locally and in CI). Nothing renders it yet.
-- [ ] `kokofeed-model` unified types.
+- [x] `kokofeed-model`: accounts, profiles, posts, media, polls, quotes, notifications, feeds, threads, capabilities, rich text tree, `link_domain`. 8 unit tests pass (**tested**). No network mapping yet; that arrives with the protocol crates.
 - [ ] `kokofeed-store` (SQLite, FTS5, outbox, drafts, accounts).
 
 ## Not started
