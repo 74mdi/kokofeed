@@ -78,6 +78,24 @@ impl<T: Transport> AuthedClient<T> {
         decode(self.send(Method::Post, &url, Some(bytes)).await?)
     }
 
+    /// A procedure whose answer carries nothing the caller needs. Many write calls answer with
+    /// an empty body.
+    pub async fn procedure_empty<B: Serialize>(
+        &self,
+        nsid: &str,
+        body: &B,
+    ) -> Result<(), AtprotoError> {
+        let url = self.endpoint(nsid, &[]).await?;
+        let bytes = serde_json::to_vec(body)
+            .map_err(|e| AtprotoError::BadResponse(format!("request body: {e}")))?;
+        let res = self.send(Method::Post, &url, Some(bytes)).await?;
+        if res.is_success() {
+            Ok(())
+        } else {
+            Err(http_error(res.status, &res.body))
+        }
+    }
+
     async fn endpoint(&self, nsid: &str, params: &[(&str, &str)]) -> Result<String, AtprotoError> {
         let pds = self.session.lock().await.pds.clone();
         let mut url = Url::parse(&format!("{pds}/xrpc/{nsid}")).map_err(|_| {

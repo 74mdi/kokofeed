@@ -11,6 +11,7 @@
     )
 )]
 
+mod api;
 mod discovery;
 mod dpop;
 mod error;
@@ -19,6 +20,7 @@ mod mapping;
 mod oauth;
 mod xrpc;
 
+pub use api::{BlueskyApi, RecordRef};
 pub use discovery::{
     discover_auth_server, parse_auth_server, parse_protected_resource, AuthServer,
 };

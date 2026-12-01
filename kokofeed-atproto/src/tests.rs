@@ -1214,3 +1214,211 @@ mod mapping_tests {
         assert_eq!(t.replies[0].node, ThreadNode::NotFound);
     }
 }
+
+mod api_tests {
+    use kokofeed_http::testing::{json_ok, status, ScriptedTransport, Step};
+    use kokofeed_http::Client;
+    use kokofeed_model::{AccountId, NotificationKind};
+    use serde_json::{json, Value};
+
+    use crate::api::{rfc3339, split_at_uri};
+    use crate::{AtprotoError, AuthedClient, BlueskyApi, DpopKey, OAuthClient, Session};
+
+    const FEED: &str = include_str!("../tests/fixtures/feed-bsky-app.json");
+    const DID: &str = "did:plc:me";
+    const NOW: i64 = 1_764_600_612_345;
+
+    fn authed(steps: Vec<Step>) -> AuthedClient<ScriptedTransport> {
+        let mut n = 0u32;
+        AuthedClient::new(
+            Client::new(
+                ScriptedTransport::new(steps).with_clock(NOW),
+                "kokofeed-test/0",
+            ),
+            OAuthClient {
+                client_id: "https://kokofeed.pages.dev/oauth/client-metadata-web.json".to_owned(),
+                redirect_uri: "https://kokofeed.pages.dev/oauth/callback".to_owned(),
+            },
+            DpopKey::from_random(&[42; 32]).unwrap(),
+            Session {
+                did: DID.to_owned(),
+                handle: Some("me.test".to_owned()),
+                pds: "https://pds.example".to_owned(),
+                issuer: "https://bsky.social".to_owned(),
+                token_endpoint: "https://bsky.social/oauth/token".to_owned(),
+                revocation_endpoint: None,
+                access_token: "at".to_owned(),
+                refresh_token: "rt".to_owned(),
+                expires_at_ms: NOW + 900_000,
+                scope: "atproto".to_owned(),
+                auth_nonce: None,
+                pds_nonce: None,
+            },
+            Box::new(move || {
+                n += 1;
+                format!("j{n}")
+            }),
+            Box::new(|_: &Session| {}),
+        )
+    }
+
+    fn api(c: &AuthedClient<ScriptedTransport>) -> BlueskyApi<'_, ScriptedTransport> {
+        BlueskyApi::new(c, AccountId("acct-1".to_owned()))
+    }
+
+    fn sent(c: &AuthedClient<ScriptedTransport>, i: usize) -> (String, Value) {
+        let r = &c.http().transport().requests()[i];
+        (
+            r.url.clone(),
+            serde_json::from_slice(&r.body).unwrap_or(Value::Null),
+        )
+    }
+
+    fn author(did: &str, handle: &str) -> Value {
+        json!({"did": did, "handle": handle})
+    }
+
+    fn post_json(uri: &str, text: &str) -> Value {
+        json!({"uri": uri, "cid": "bafy", "author": author("did:plc:a", "a.test"),
+               "record": {"text": text, "createdAt": "2026-12-01T10:00:00.000Z"}})
+    }
+
+    #[tokio::test]
+    async fn the_timeline_asks_for_a_page_and_maps_it() {
+        let c = authed(vec![Step::any(json_ok(FEED))]);
+        let page = api(&c).timeline(Some("cur-1")).await.unwrap();
+        assert_eq!(page.posts.len(), 6);
+        let (url, _) = sent(&c, 0);
+        assert!(url.starts_with("https://pds.example/xrpc/app.bsky.feed.getTimeline?"));
+        assert!(url.contains("cursor=cur-1") && url.contains("limit=50"));
+    }
+
+    #[tokio::test]
+    async fn notifications_are_joined_with_the_posts_they_are_about() {
+        let list = json!({"cursor": "n2", "notifications": [
+            {"uri":"at://did:plc:b/app.bsky.feed.like/1","cid":"c","author":author("did:plc:b","b.test"),
+             "reason":"like","reasonSubject":"at://did:plc:me/app.bsky.feed.post/mine","record":{},"isRead":false,"indexedAt":"2026-12-01T10:00:00.000Z"},
+            {"uri":"at://did:plc:a/app.bsky.feed.post/reply","cid":"c","author":author("did:plc:a","a.test"),
+             "reason":"reply","record":{},"isRead":true,"indexedAt":"2026-12-01T11:00:00.000Z"},
+            {"uri":"at://did:plc:c/app.bsky.graph.follow/1","cid":"c","author":author("did:plc:c","c.test"),
+             "reason":"follow","record":{},"isRead":false,"indexedAt":"2026-12-01T12:00:00.000Z"},
+            {"uri":"at://x/y/z","cid":"c","author":author("did:plc:c","c.test"),
+             "reason":"something-new","record":{},"isRead":false,"indexedAt":"not a time"}
+        ]});
+        let posts = json!({"posts": [
+            post_json("at://did:plc:me/app.bsky.feed.post/mine", "my post"),
+            post_json("at://did:plc:a/app.bsky.feed.post/reply", "a reply"),
+        ]});
+        let c = authed(vec![
+            Step::any(json_ok(&list.to_string())),
+            Step::any(json_ok(&posts.to_string())),
+        ]);
+        let (items, cursor) = api(&c).notifications(None).await.unwrap();
+        assert_eq!(cursor.as_deref(), Some("n2"));
+        assert_eq!(
+            items.len(),
+            3,
+            "the item with an unreadable time is dropped"
+        );
+        assert_eq!(items[0].kind, NotificationKind::Like);
+        assert_eq!(items[0].post.as_ref().unwrap().text.to_plain(), "my post");
+        assert_eq!(items[1].kind, NotificationKind::Reply);
+        assert!(items[1].read);
+        assert_eq!(items[2].kind, NotificationKind::Follow);
+        assert!(items[2].post.is_none());
+        let (url, _) = sent(&c, 1);
+        assert!(url.contains("getPosts") && url.matches("uris=").count() == 2);
+    }
+
+    #[tokio::test]
+    async fn liking_writes_a_like_record_for_the_post() {
+        let page_json = FEED;
+        let c = authed(vec![
+            Step::any(json_ok(page_json)),
+            Step::any(json_ok(
+                r#"{"uri":"at://did:plc:me/app.bsky.feed.like/3k","cid":"bafyl"}"#,
+            )),
+        ]);
+        let page = api(&c).timeline(None).await.unwrap();
+        let post = &page.posts[0];
+        let rec = api(&c).like(post).await.unwrap();
+        assert_eq!(rec.uri, "at://did:plc:me/app.bsky.feed.like/3k");
+        let (url, body) = sent(&c, 1);
+        assert!(url.ends_with("/xrpc/com.atproto.repo.createRecord"));
+        assert_eq!(body["repo"], DID);
+        assert_eq!(body["collection"], "app.bsky.feed.like");
+        assert_eq!(body["record"]["subject"]["uri"], post.id.0);
+        assert_eq!(body["record"]["subject"]["cid"], post.cid.clone().unwrap());
+        assert_eq!(body["record"]["createdAt"], "2025-12-01T14:50:12.345Z");
+    }
+
+    #[tokio::test]
+    async fn undoing_deletes_only_your_own_record() {
+        let c = authed(vec![Step::any(json_ok("{}"))]);
+        api(&c)
+            .delete_record("at://did:plc:me/app.bsky.feed.like/3k")
+            .await
+            .unwrap();
+        let (_, body) = sent(&c, 0);
+        assert_eq!(
+            body,
+            json!({"repo": DID, "collection": "app.bsky.feed.like", "rkey": "3k"})
+        );
+        let refused = api(&c)
+            .delete_record("at://did:plc:other/app.bsky.feed.like/3k")
+            .await;
+        assert!(matches!(refused, Err(AtprotoError::BadResponse(_))));
+        assert_eq!(c.http().transport().requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn unfollow_looks_up_the_follow_record_first() {
+        let profile = json!({"did":"did:plc:a","handle":"a.test","viewer":{"following":"at://did:plc:me/app.bsky.graph.follow/f1"}});
+        let c = authed(vec![
+            Step::any(json_ok(&profile.to_string())),
+            Step::any(status(200, &[], "")),
+        ]);
+        api(&c).unfollow("did:plc:a").await.unwrap();
+        let (_, body) = sent(&c, 1);
+        assert_eq!(body["rkey"], "f1");
+        assert_eq!(body["collection"], "app.bsky.graph.follow");
+        let not_following = json!({"did":"did:plc:a","handle":"a.test"});
+        let c = authed(vec![Step::any(json_ok(&not_following.to_string()))]);
+        api(&c).unfollow("did:plc:a").await.unwrap();
+        assert_eq!(c.http().transport().requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn muting_accepts_an_empty_answer() {
+        let c = authed(vec![Step::any(status(200, &[], ""))]);
+        api(&c).mute("did:plc:a").await.unwrap();
+        let (url, body) = sent(&c, 0);
+        assert!(url.ends_with("app.bsky.graph.muteActor"));
+        assert_eq!(body, json!({"actor": "did:plc:a"}));
+    }
+
+    #[tokio::test]
+    async fn a_failed_write_reports_why() {
+        let c = authed(vec![Step::any(status(
+            400,
+            &[],
+            r#"{"error":"InvalidRequest","message":"Could not find repo"}"#,
+        ))]);
+        let err = api(&c).mute("did:plc:a").await.unwrap_err();
+        assert!(matches!(err, AtprotoError::Http { status: 400, .. }));
+    }
+
+    #[test]
+    fn times_and_record_addresses_are_formatted_exactly() {
+        assert_eq!(rfc3339(0), "1970-01-01T00:00:00.000Z");
+        assert_eq!(rfc3339(951_782_400_000), "2000-02-29T00:00:00.000Z");
+        assert_eq!(rfc3339(-1), "1969-12-31T23:59:59.999Z");
+        assert_eq!(rfc3339(NOW), "2025-12-01T14:50:12.345Z");
+        let parsed = kokofeed_model::Timestamp::parse_rfc3339(&rfc3339(NOW)).unwrap();
+        assert_eq!(parsed.0, NOW);
+        assert_eq!(split_at_uri("at://d/c/r"), Some(("d", "c", "r")));
+        assert_eq!(split_at_uri("at://d/c"), None);
+        assert_eq!(split_at_uri("at://d/c/r/x"), None);
+        assert_eq!(split_at_uri("https://d/c/r"), None);
+    }
+}
