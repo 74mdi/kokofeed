@@ -1248,3 +1248,132 @@ mod social_tests {
         assert_eq!(a.client().transport().remaining(), 0);
     }
 }
+
+mod compose_tests {
+    use kokofeed_http::testing::{json_ok, status, ScriptedTransport, Step};
+    use kokofeed_http::{origin_from_input, Client};
+    use kokofeed_model::{AccountId, RemoteId, Timestamp};
+
+    use crate::compose::{format_rfc3339, multipart};
+    use crate::{MastodonApi, NewPost};
+
+    fn api(steps: Vec<Step>) -> MastodonApi<ScriptedTransport> {
+        let client = Client::new(ScriptedTransport::new(steps), "kokofeed-test/0");
+        MastodonApi::new(
+            client,
+            origin_from_input("example.social").unwrap(),
+            AccountId("a".to_owned()),
+            "t".to_owned(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn times_format_and_parse_back() {
+        for ms in [0, 1_700_000_000_123, 951_782_400_000, 4_102_444_799_999, -1] {
+            let text = format_rfc3339(Timestamp(ms));
+            assert_eq!(
+                Timestamp::parse_rfc3339(&text),
+                Some(Timestamp(ms)),
+                "{text}"
+            );
+        }
+        assert_eq!(format_rfc3339(Timestamp(0)), "1970-01-01T00:00:00.000Z");
+        assert_eq!(
+            format_rfc3339(Timestamp(951_782_400_000)),
+            "2000-02-29T00:00:00.000Z"
+        );
+    }
+
+    #[test]
+    fn multipart_is_well_formed_and_avoids_a_clashing_boundary() {
+        let (ct, body) = multipart(
+            "a\"b\r\n.png",
+            "image/png",
+            b"DATA",
+            &[("description", "alt")],
+        );
+        let boundary = ct.strip_prefix("multipart/form-data; boundary=").unwrap();
+        let text = String::from_utf8(body).unwrap();
+        assert!(text.starts_with(&format!("--{boundary}\r\n")));
+        assert!(text.ends_with(&format!("\r\n--{boundary}--\r\n")));
+        assert!(text.contains("name=\"description\"\r\n\r\nalt\r\n"));
+        assert!(text.contains("filename=\"ab.png\""));
+        assert!(text.contains("\r\n\r\nDATA\r\n"));
+
+        let (_, first) = multipart("f", "x/y", b"", &[]);
+        let first = String::from_utf8(first).unwrap();
+        let marker = first.lines().next().unwrap().to_owned();
+        let (ct2, _) = multipart("f", "x/y", marker.as_bytes(), &[]);
+        assert!(!ct2.ends_with(&marker[2..]));
+    }
+
+    #[tokio::test]
+    async fn upload_reports_ready_or_processing() {
+        let a = api(vec![
+            Step::on(
+                "POST https://example.social/api/v2/media",
+                status(202, &[], r#"{"id":"31","url":null}"#),
+            ),
+            Step::on(
+                "GET https://example.social/api/v1/media/31",
+                status(206, &[], r#"{"id":"31"}"#),
+            ),
+            Step::on(
+                "GET https://example.social/api/v1/media/31",
+                json_ok(r#"{"id":"31"}"#),
+            ),
+        ]);
+        let up = a
+            .upload_media("cat.png", "image/png", b"png", Some("a cat"))
+            .await
+            .unwrap();
+        assert_eq!((up.id.0.as_str(), up.ready), ("31", false));
+        assert!(!a.media_ready(&up.id).await.unwrap());
+        assert!(a.media_ready(&up.id).await.unwrap());
+        let sent = &a.client().transport().requests()[0];
+        assert!(sent
+            .headers
+            .iter()
+            .any(|(k, v)| k == "Content-Type" && v.starts_with("multipart/form-data")));
+        assert!(String::from_utf8_lossy(&sent.body).contains("a cat"));
+    }
+
+    #[tokio::test]
+    async fn scheduled_posts_round_trip() {
+        let scheduled =
+            r#"{"id":"8","scheduled_at":"2026-12-05T09:00:00.000Z","params":{"text":"later"}}"#;
+        let a = api(vec![
+            Step::on(
+                "POST https://example.social/api/v1/statuses",
+                json_ok(scheduled),
+            ),
+            Step::on(
+                "GET https://example.social/api/v1/scheduled_statuses",
+                json_ok(&format!("[{scheduled}]")),
+            ),
+            Step::on(
+                "DELETE https://example.social/api/v1/scheduled_statuses/8",
+                json_ok("{}"),
+            ),
+        ]);
+        let at = Timestamp::parse_rfc3339("2026-12-05T09:00:00Z").unwrap();
+        let got = a
+            .schedule(
+                &NewPost {
+                    text: "later".to_owned(),
+                    ..NewPost::default()
+                },
+                at,
+                "k1",
+            )
+            .await
+            .unwrap();
+        assert_eq!((got.at, got.text.as_str()), (at, "later"));
+        let body: serde_json::Value =
+            serde_json::from_slice(&a.client().transport().requests()[0].body).unwrap();
+        assert_eq!(body["scheduled_at"], "2026-12-05T09:00:00.000Z");
+        assert_eq!(a.scheduled_posts().await.unwrap().len(), 1);
+        a.cancel_scheduled(&RemoteId("8".to_owned())).await.unwrap();
+    }
+}

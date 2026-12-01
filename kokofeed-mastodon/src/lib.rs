@@ -12,6 +12,7 @@
 )]
 
 mod api;
+mod compose;
 mod error;
 mod html;
 mod instance;
@@ -20,6 +21,7 @@ mod oauth;
 mod social;
 
 pub use api::{MastodonApi, NewPoll, NewPost};
+pub use compose::{ScheduledPost, UploadedMedia};
 pub use error::MastodonError;
 pub use instance::{
     fetch_instance, parse_instance, parse_version, InstanceInfo, MediaLimits, Software, Version,

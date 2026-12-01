@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use kokofeed_http::{Client, Limits, Method, Request, Response, Transport};
+use kokofeed_http::{Client, Method, Request, Response, Transport};
 use kokofeed_model::{
     AccountId, FeedKind, FeedPage, Notification, NotificationKind, Post, Profile, RemoteId, Thread,
     ThreadNode, ThreadReply, Timestamp, Visibility,
@@ -42,7 +42,7 @@ struct PollBody<'a> {
 }
 
 #[derive(Serialize)]
-struct StatusBody<'a> {
+pub(crate) struct StatusBody<'a> {
     status: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     spoiler_text: Option<&'a str>,
@@ -123,8 +123,7 @@ impl<T: Transport> MastodonApi<T> {
         Ok(url.into())
     }
 
-    fn authed(&self, mut req: Request) -> Request {
-        req.limits = Limits::default();
+    fn authed(&self, req: Request) -> Request {
         req.header("Authorization", &format!("Bearer {}", self.token))
             .header("Accept", "application/json")
     }
@@ -271,7 +270,7 @@ impl<T: Transport> MastodonApi<T> {
         self.send(req).await.map(|_| ())
     }
 
-    fn status_body<'a>(&self, post: &'a NewPost) -> StatusBody<'a> {
+    pub(crate) fn status_body<'a>(&self, post: &'a NewPost) -> StatusBody<'a> {
         StatusBody {
             status: &post.text,
             spoiler_text: post.content_warning.as_deref().filter(|s| !s.is_empty()),
