@@ -44,3 +44,37 @@ jobs:
           flag=""
           case "$GITHUB_REF_NAME" in *-*) flag="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" out/* --title "$GITHUB_REF_NAME" --notes-file /tmp/notes.md $flag
+  desktop:
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, label: linux-x86_64, bin: kokofeed }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, label: windows-x86_64, bin: kokofeed.exe }
+          - { os: macos-latest, target: aarch64-apple-darwin, label: macos-arm64, bin: kokofeed }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "${{ matrix.target }}" }
+      - uses: Swatinem/rust-cache@v2
+      - name: build
+        run: cargo build --release --locked -p kokofeed-client --target ${{ matrix.target }}
+      - name: package and upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="kokofeed-${GITHUB_REF_NAME}-${{ matrix.label }}"
+          mkdir "$name"
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin }}" "$name/"
+          cp LICENSE README.md "$name/" 2>/dev/null || true
+          if [ "${{ matrix.os }}" = windows-latest ]; then
+            7z a "$name.zip" "$name" > /dev/null
+            asset="$name.zip"
+          else
+            tar czf "$name.tar.gz" "$name"
+            asset="$name.tar.gz"
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$asset"
