@@ -7,3 +7,7 @@ node_modules/
 *.jks
 *.p12
 .DS_Store
+web/dist/
+web/src/wasm/
+web/src/theme.css
+site/app/

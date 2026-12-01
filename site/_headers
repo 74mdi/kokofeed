@@ -1,9 +1,16 @@
 /*
-  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Cross-Origin-Opener-Policy: same-origin
+
+/
+  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+
+# The web client talks to whichever Bluesky or Mastodon server the person signs in to, so
+# connect-src and img-src cannot name them ahead of time. Scripts stay locked to this origin.
+/app/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' https: data:; media-src https:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 
 /oauth/*
   Content-Type: application/json; charset=utf-8

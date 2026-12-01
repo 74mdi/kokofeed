@@ -1,0 +1,72 @@
+<script lang="ts">
+  import type { Post } from "../types";
+  import type { Action } from "./core";
+  import Rich from "./Rich.svelte";
+
+  let {
+    post,
+    onact,
+  }: { post: Post; onact: (action: Action) => void } = $props();
+
+  let open = $state(false);
+  let hidden = $derived(post.content_warning !== null && !open);
+
+  function when(ms: number): string {
+    const s = Math.max(0, (Date.now() - ms) / 1000);
+    if (s < 60) return "now";
+    if (s < 3600) return `${Math.floor(s / 60)}m`;
+    if (s < 86400) return `${Math.floor(s / 3600)}h`;
+    return `${Math.floor(s / 86400)}d`;
+  }
+</script>
+
+<article>
+  {#if post.boosted_by}
+    <div class="note">{post.boosted_by.display_name ?? post.boosted_by.handle} boosted</div>
+  {/if}
+  <header>
+    {#if post.author.avatar_url}
+      <img class="avatar" src={post.author.avatar_url} alt="" loading="lazy" />
+    {:else}
+      <span class="avatar"></span>
+    {/if}
+    <div class="who">
+      <strong>{post.author.display_name ?? post.author.handle}</strong>
+      <span class="dim">@{post.author.handle}</span>
+    </div>
+    <span class="dim net">{post.network === "bluesky" ? "bsky" : "masto"} · {when(post.created_at)}</span>
+  </header>
+
+  {#if post.content_warning}
+    <button class="cw" onclick={() => (open = !open)}>
+      {post.content_warning.text || "Content warning"} · {open ? "hide" : "show"}
+    </button>
+  {/if}
+
+  {#if !hidden}
+    <div class="body"><Rich blocks={post.text.blocks} /></div>
+    {#if post.media.length > 0}
+      <div class="media">
+        {#each post.media as m}
+          {#if m.kind === "image" || m.kind === "gif"}
+            <img src={m.preview_url ?? m.url} alt={m.alt ?? ""} loading="lazy" />
+          {:else if m.kind === "video"}
+            <video src={m.url} poster={m.preview_url ?? undefined} controls preload="none" aria-label={m.alt ?? "video"}><track kind="captions" /></video>
+          {:else}
+            <audio src={m.url} controls preload="none"></audio>
+          {/if}
+        {/each}
+      </div>
+    {/if}
+  {/if}
+
+  <footer>
+    <span class="count">{post.counts.replies} replies</span>
+    <button class:on={post.viewer.boosted} onclick={() => onact(post.viewer.boosted ? "unboost" : "boost")}>
+      {post.network === "bluesky" ? "repost" : "boost"} {post.counts.boosts}
+    </button>
+    <button class:on={post.viewer.liked} onclick={() => onact(post.viewer.liked ? "unlike" : "like")}>
+      like {post.counts.likes}
+    </button>
+  </footer>
+</article>

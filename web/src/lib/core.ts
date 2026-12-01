@@ -1,0 +1,112 @@
+import init, {
+  Kokofeed,
+  beginBlueskyLogin,
+  beginMastodonLogin,
+  finishBlueskyLogin,
+  finishMastodonLogin,
+} from "../wasm/kokofeed_wasm.js";
+import type { Account, Home, Post } from "../types";
+import { loadSecrets, saveSecrets } from "./vault";
+
+const SITE = "https://kokofeed.pages.dev";
+const BLUESKY_CLIENT_ID = `${SITE}/oauth/client-metadata-web.json`;
+const BLUESKY_REDIRECT = `${SITE}/app/oauth/callback`;
+const PENDING = "kokofeed.pending";
+
+let core: Kokofeed | undefined;
+
+function need(): Kokofeed {
+  if (!core) throw new Error("The core is not loaded yet.");
+  return core;
+}
+
+export async function start(): Promise<void> {
+  await init();
+  core = new Kokofeed(await loadSecrets(), BLUESKY_CLIENT_ID, BLUESKY_REDIRECT);
+}
+
+async function persist(): Promise<void> {
+  await saveSecrets(need().dump());
+}
+
+export function accounts(): Account[] {
+  return JSON.parse(need().accounts());
+}
+
+export async function removeAccount(id: string): Promise<void> {
+  need().removeAccount(id);
+  await persist();
+}
+
+/** Sends the person to their server to approve. Does not return when it succeeds. */
+export async function signInBluesky(handle: string): Promise<void> {
+  const begun = JSON.parse(await beginBlueskyLogin(handle, BLUESKY_CLIENT_ID, BLUESKY_REDIRECT));
+  sessionStorage.setItem(
+    PENDING,
+    JSON.stringify({ network: "bluesky", pending: begun.pending, dpopSeed: begun.dpopSeed }),
+  );
+  location.assign(begun.url);
+}
+
+function mastodonRedirect(): string {
+  return `${location.origin}/app/oauth/callback`;
+}
+
+export async function signInMastodon(instance: string): Promise<void> {
+  const begun = JSON.parse(await beginMastodonLogin(instance, mastodonRedirect(), SITE));
+  sessionStorage.setItem(PENDING, JSON.stringify({ network: "mastodon", begun }));
+  location.assign(begun.url);
+}
+
+/** True when the page was opened by a server sending the person back. */
+export function isReturning(): boolean {
+  return location.pathname.replace(/\/$/, "").endsWith("/oauth/callback") && sessionStorage.getItem(PENDING) !== null;
+}
+
+export async function finishSignIn(): Promise<Account> {
+  const raw = sessionStorage.getItem(PENDING);
+  sessionStorage.removeItem(PENDING);
+  if (!raw) throw new Error("There is no sign-in waiting to finish. Start again.");
+  const saved = JSON.parse(raw);
+  let account: string;
+  if (saved.network === "bluesky") {
+    const done = await finishBlueskyLogin(
+      JSON.stringify(saved.pending),
+      location.href,
+      Uint8Array.from(saved.dpopSeed),
+      BLUESKY_CLIENT_ID,
+      BLUESKY_REDIRECT,
+    );
+    account = need().addBlueskyAccount(done);
+  } else {
+    const b = saved.begun;
+    const token = await finishMastodonLogin(
+      b.origin,
+      b.clientId,
+      b.clientSecret,
+      mastodonRedirect(),
+      location.href,
+      b.verifier,
+      b.state,
+    );
+    account = await need().addMastodonAccount(JSON.stringify(b), token);
+  }
+  await persist();
+  return JSON.parse(account);
+}
+
+export async function home(cursors: Record<string, string>): Promise<Home> {
+  const empty = Object.keys(cursors).length === 0;
+  const result = JSON.parse(await need().home(empty ? "" : JSON.stringify(cursors)));
+  // Bluesky may rotate tokens during a fetch, so keep what the core now holds.
+  await persist();
+  return result;
+}
+
+export type Action = "like" | "unlike" | "boost" | "unboost";
+
+export async function interact(account: string, post: Post, action: Action): Promise<Post> {
+  const updated = JSON.parse(await need().interact(account, JSON.stringify(post), action));
+  await persist();
+  return updated;
+}

@@ -113,3 +113,15 @@ Login and refresh are free functions over a Transport. PendingLogin and Session 
 ## 018: Bluesky mapping skips bad posts instead of failing the page
 
 A feed item with no usable time or missing required fields is dropped. The rest of the page still shows. Facet offsets are bytes; facets that are out of range, split a character or overlap are ignored and the plain text is kept. Only http and https links become links. Quotes nest two levels, then fold.
+
+## 019: The web client keeps secrets in memory and in an encrypted IndexedDB blob
+
+The core holds tokens and keys in memory only. After anything that can change them (sign-in, a fetch that rotated tokens) the page calls `dump`, encrypts the result with an AES-GCM key created non-extractable, and stores it in IndexedDB. The key stops scripts from reading its bytes. It does not stop code running on this page from asking the browser to decrypt, so a script injection would still get the tokens. The page has no inline script and its policy allows scripts from its own origin only, which is the real defence. The sign-in state that must survive the trip to the server (PKCE verifier, DPoP seed) sits in sessionStorage until the browser comes back, then is deleted.
+
+## 020: The web app's policy allows any https server
+
+The site's own pages keep a tight policy. `/app/*` must reach whichever Bluesky or Mastodon server the person signs in to, so `connect-src` and `img-src` allow any https address. Scripts and styles stay limited to the site's own origin, plus `wasm-unsafe-eval` so the core can start.
+
+## 021: Handle lookup falls back in the browser
+
+`https://<handle>/.well-known/atproto-did` is blocked by CORS on most hosts, bsky.app included. The browser build therefore usually gets its answer from the public resolver, and the DID document still has to list the handle back.

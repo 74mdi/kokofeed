@@ -24,6 +24,28 @@ jobs:
         run: |
           rustup target add wasm32-unknown-unknown
           cargo check --locked --target wasm32-unknown-unknown -p kokofeed-model -p kokofeed-design -p kokofeed-http -p kokofeed-atproto -p kokofeed-mastodon -p kokofeed-core
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown }
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: wasm-bindgen
+        run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - name: build the core for the browser
+        working-directory: web
+        run: sh scripts/build-wasm.sh
+      - working-directory: web
+        run: npm ci
+      - working-directory: web
+        run: npm test
+      - working-directory: web
+        run: npm run check
+      - working-directory: web
+        run: npm run build
   site:
     runs-on: ubuntu-latest
     steps:

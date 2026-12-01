@@ -1,0 +1,136 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import type { Account, HomeItem } from "./types";
+  import * as core from "./lib/core";
+  import { loadSetting, saveSetting } from "./lib/vault";
+  import PostCard from "./lib/PostCard.svelte";
+  import SignIn from "./lib/SignIn.svelte";
+
+  let ready = $state(false);
+  let accounts = $state<Account[]>([]);
+  let items = $state<HomeItem[]>([]);
+  let cursors = $state<Record<string, string>>({});
+  let problems = $state<string[]>([]);
+  let loading = $state(false);
+  let adding = $state(false);
+  let error = $state("");
+  let theme = $state("dark");
+  const themes = ["dark", "light", "amoled", "contrast"];
+
+  function applyTheme(name: string) {
+    theme = name;
+    document.documentElement.dataset.theme = name;
+  }
+
+  async function chooseTheme(name: string) {
+    applyTheme(name);
+    await saveSetting("theme", name);
+  }
+
+  async function load(more: boolean) {
+    loading = true;
+    try {
+      const page = await core.home(more ? cursors : {});
+      items = more ? [...items, ...page.items] : page.items;
+      cursors = page.cursors;
+      problems = page.failures.map((f) => {
+        const who = accounts.find((a) => a.id === f.account);
+        return `${who ? `@${who.handle}` : "An account"}: ${f.message}`;
+      });
+      accounts = core.accounts();
+    } catch (e) {
+      error = String(e);
+    }
+    loading = false;
+  }
+
+  async function act(item: HomeItem, action: core.Action) {
+    try {
+      const updated = await core.interact(item.account, item.post, action);
+      items = items.map((i) => (i === item ? { ...i, post: updated } : i));
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
+  async function signOut(id: string) {
+    await core.removeAccount(id);
+    accounts = core.accounts();
+    await load(false);
+  }
+
+  onMount(async () => {
+    const saved = await loadSetting("theme");
+    if (saved) applyTheme(saved);
+    try {
+      await core.start();
+      if (core.isReturning()) {
+        await core.finishSignIn();
+        history.replaceState(null, "", "/app/");
+      }
+      accounts = core.accounts();
+      ready = true;
+      if (accounts.length > 0) await load(false);
+    } catch (e) {
+      error = String(e);
+      history.replaceState(null, "", "/app/");
+      try {
+        accounts = core.accounts();
+      } catch {
+        accounts = [];
+      }
+      ready = true;
+    }
+  });
+
+  let showSignIn = $derived(ready && (accounts.length === 0 || adding));
+</script>
+
+<div class="shell">
+  <header class="bar">
+    <strong>Kokofeed</strong>
+    <span class="grow"></span>
+    <select value={theme} onchange={(e) => chooseTheme(e.currentTarget.value)} aria-label="Theme">
+      {#each themes as t}<option value={t}>{t}</option>{/each}
+    </select>
+  </header>
+
+  {#if error}
+    <div class="alert" role="alert">
+      {error}
+      <button onclick={() => (error = "")}>dismiss</button>
+    </div>
+  {/if}
+
+  {#if !ready}
+    <p class="dim pad">Loading…</p>
+  {:else if showSignIn}
+    <main class="pad">
+      <h1>{accounts.length === 0 ? "Sign in" : "Add an account"}</h1>
+      <SignIn onerror={(m) => (error = m)} />
+      {#if adding}<button class="link" onclick={() => (adding = false)}>Back to the timeline</button>{/if}
+    </main>
+  {:else}
+    <main>
+      <nav class="accounts">
+        {#each accounts as a}
+          <span class="chip" title={a.server}>
+            @{a.handle}
+            <button onclick={() => signOut(a.id)} aria-label={`Remove ${a.handle}`}>×</button>
+          </span>
+        {/each}
+        <button class="chip add" onclick={() => (adding = true)}>+ account</button>
+      </nav>
+      {#each problems as p}<div class="alert">{p}</div>{/each}
+      {#each items as item (item.account + item.post.id)}
+        <PostCard post={item.post} onact={(a) => act(item, a)} />
+      {:else}
+        {#if !loading}<p class="dim pad">Nothing here yet.</p>{/if}
+      {/each}
+      {#if loading}<p class="dim pad">Loading…</p>{/if}
+      {#if Object.keys(cursors).length > 0 && !loading}
+        <button class="more" onclick={() => load(true)}>Older posts</button>
+      {/if}
+    </main>
+  {/if}
+</div>
