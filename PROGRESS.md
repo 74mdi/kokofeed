@@ -48,6 +48,16 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 - [x] Android app (Compose): sign-in, home, like and boost, posting. The Kotlin compiles and the CI job builds a debug APK with the native library inside. **Never installed or launched.** Search and profiles are not in its UI yet. The rustls certificate verifier on Android is untested.
 - [x] iOS app (UIKit): the CI job builds the xcframework and the simulator app for arm64 and passed on f3d44ba (**compiles**). **Never launched**: no simulator or device run, so sign-in and Keychain code are untested. Search and profile screens are not in its UI yet.
 
+## Phase 8: audit so far (2026-12-02)
+
+- [x] `cargo test --workspace --locked` on the build host: 216 tests passed, 0 failed, across 19 suites (includes doc tests; all against scripted responses and recorded fixtures).
+- [x] gitleaks over the full history, run by hand (83 commits): no leaks. CI runs it on every push too.
+- [x] cargo-deny (advisories, licences, bans, sources) passes, and runs in CI. One advisory is ignored on purpose, see decision 026.
+- [x] Tokens in logs: the non-test source has no `println`, `eprintln`, `dbg`, `tracing` or `log` calls at all, checked by grep. Debug output of the account book hides tokens (unit tested).
+- [ ] **Memory and leak checks were not done.** The host has no nightly toolchain and no valgrind, so no sanitizer or leak run exists. Do not read the passing tests as a memory result.
+- [ ] No profile of memory use or startup time for any client; none has been launched.
+- [ ] Mastodon has never run against a real account. Bluesky has, only through the scripted core run.
+
 ## Not started
 
 Phases 5 to 8 from the brief, and the rest of phase 4. No client builds exist yet.
