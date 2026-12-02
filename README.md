@@ -1,20 +1,46 @@
 # Kokofeed
 
-A native client for Bluesky and Mastodon. One app, several accounts, any server. It talks straight to your PDS or instance. There is no Kokofeed backend.
+A native client for Bluesky and Mastodon. One app, several accounts, any server. It talks straight to your PDS or instance. There is no Kokofeed backend, and your keys stay on your device.
 
-Status: phase 0. The repo, CI and a landing page exist. There is no usable app yet. See [PROGRESS.md](PROGRESS.md) for what works and what does not.
+![Home timeline, dark theme](docs/img/home-dark.png) ![Thread view, dark theme](docs/img/thread-dark.png) ![Home timeline, light theme](docs/img/home-light.png)
 
-## Plan
+The screenshots are the real web components rendered with sample posts, not a signed-in account.
 
-A Rust core shared by every client: desktop (iced), Android (Compose), iOS (UIKit) and web (Svelte over WASM). The look comes from [koko](https://github.com/74mdi/koko): Paper Mono, sharp corners by default, and a theme you can change fully, in every client.
+## Status
+
+Pre-release (`0.1.0-alpha.4`). Read [PROGRESS.md](PROGRESS.md) for the exact state of each part. The short version:
+
+- **Run against a real account:** Bluesky sign-in, home timeline and paging, token refresh, like and unlike, search, profile lookup and notifications, through the Rust core in a scripted run. Nothing else has touched a live account.
+- **Tested with scripted responses only:** posting, follow, mute and block, threads, Mastodon end to end. No Mastodon account has been used.
+- **Compiles on CI, never launched:** the desktop app (Linux, macOS, Windows), the Android app, the iOS app. The Android APK is debug-signed.
+- **Web client:** deployed at https://kokofeed.pages.dev/app/. Sign-in screen checked in headless Chromium; the signed-in screens have only been type-checked.
+
+## What is in it
+
+A Rust core shared by every client: desktop (iced), Android (Compose), iOS (UIKit) and web (Svelte over WASM). Sign-in uses OAuth for both networks (atproto OAuth with PKCE, PAR and DPoP; Mastodon code flow with PKCE). Tokens go in the platform keystore or encrypted browser storage and are never logged.
+
+The look comes from [koko](https://github.com/74mdi/koko): Paper Mono, sharp corners by default, four built-in themes, and themes you can import.
 
 Decisions and the reasons for them are in [docs/decisions.md](docs/decisions.md).
+
+## Install
+
+Builds for each release are on the [releases page](https://github.com/74mdi/kokofeed/releases) with a `SHA256SUMS` file. Check it before you run anything:
+
+```
+sha256sum -c SHA256SUMS
+```
+
+The Android APK is signed with a debug key, so Android will warn you. There is no iOS installer yet; it needs Apple signing.
 
 ## Build
 
 ```
 cargo test --workspace
+cd web && npm install && npm run wasm && npm run build
 ```
+
+Rust 1.89 or newer. Android and iOS builds are described in `scripts/build-android.sh` and `scripts/build-ios.sh`.
 
 ## Licence
 
