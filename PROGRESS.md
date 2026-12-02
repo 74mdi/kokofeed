@@ -54,7 +54,7 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 - [x] gitleaks over the full history, run by hand (83 commits): no leaks. CI runs it on every push too.
 - [x] cargo-deny (advisories, licences, bans, sources) passes, and runs in CI. One advisory is ignored on purpose, see decision 026.
 - [x] Tokens in logs: the non-test source has no `println`, `eprintln`, `dbg`, `tracing` or `log` calls at all, checked by grep. Debug output of the account book hides tokens (unit tested).
-- [ ] **Memory and leak checks were not done.** The host has no nightly toolchain and no valgrind, so no sanitizer or leak run exists. Do not read the passing tests as a memory result.
+- [x] AddressSanitizer with LeakSanitizer (nightly, x86_64 Linux) over the unit tests of model, store, core, mastodon, atproto and http: 189 tests passed, no sanitizer or leak reports. That covers the Rust libraries only. It does not cover the iced desktop client, the wasm build, the FFI layer on a device, or any run with a real UI.
 - [ ] No profile of memory use or startup time for any client; none has been launched.
 - [ ] Mastodon has never run against a real account. Bluesky has, only through the scripted core run.
 

@@ -4,6 +4,15 @@
 
 - Nothing yet.
 
+## 0.1.0
+
+First release that is not marked alpha. It is the full phase list from the brief, with these honest limits:
+
+- Bluesky was exercised live once through the Rust core (sign-in, timeline, paging, token refresh, like and unlike, search, profile, notifications). Posting, follow, mute and block, and Mastodon have only run against scripted responses.
+- No client UI has been launched signed in: the web app, the desktop apps, the Android app (debug-signed) and the iOS app (compiles on CI only).
+- Audit: 216 tests, ASan and LeakSanitizer clean on the Rust libraries, gitleaks clean over the history, cargo-deny clean with one documented ignore (decision 026).
+- Everything in the alpha.4 notes below, plus the app icon and a profile view in the web client.
+
 ## 0.1.0-alpha.4
 
 - Web: search for people and posts, a profile view with follow, mute and block, and drafts that survive closing the composer.
