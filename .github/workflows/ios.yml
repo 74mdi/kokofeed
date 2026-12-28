@@ -1,0 +1,32 @@
+# The iOS build, on its own so a cancelled macOS runner does not turn every commit
+# red. ci.yml is the gate for merging; the release workflow calls this one and
+# waits for it before it publishes. See README.md in this directory.
+name: ios
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-apple-ios,aarch64-apple-ios-sim" }
+      - uses: Swatinem/rust-cache@v2
+      - run: brew install xcodegen
+      - name: native library, bindings and xcframework
+        run: sh scripts/build-ios.sh
+      - name: build for the simulator
+        working-directory: ios
+        run: |
+          xcodegen generate
+          xcodebuild build -project Kokofeed.xcodeproj -scheme Kokofeed -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO

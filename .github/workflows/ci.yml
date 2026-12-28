@@ -1,4 +1,7 @@
 name: ci
+# The gate for merging. The iOS build is not here: macOS runners on this plan are
+# often cancelled before a step runs, and the release workflow requires that build
+# before it publishes. See README.md in this directory.
 on:
   push:
     branches: [main]
@@ -89,20 +92,3 @@ jobs:
       - name: debug build
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug
-
-  ios:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with: { targets: "aarch64-apple-ios,aarch64-apple-ios-sim" }
-      - uses: Swatinem/rust-cache@v2
-      - run: brew install xcodegen
-      - name: native library, bindings and xcframework
-        run: sh scripts/build-ios.sh
-      - name: build for the simulator
-        working-directory: ios
-        run: |
-          xcodegen generate
-          xcodebuild build -project Kokofeed.xcodeproj -scheme Kokofeed -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO

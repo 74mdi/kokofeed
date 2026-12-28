@@ -5,7 +5,11 @@ on:
 permissions:
   contents: write
 jobs:
+  # Nothing ships unless the iOS build is green. This is the one place it blocks.
+  ios:
+    uses: ./.github/workflows/ios.yml
   web:
+    needs: ios
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

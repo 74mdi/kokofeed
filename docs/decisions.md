@@ -483,3 +483,16 @@ The screen is now a scrolling column, so a larger text size or a looser line hei
 below the fold instead of deleting it. Verified on the redroid emulator at loose, with the app
 confirmed as the focused window: the hint is cut at the bottom edge, a swipe brings it fully into
 view, and it reads in two lines (`docs/img/android-lines-loose.png`).
+
+
+## 047: The iOS build gets its own gate
+
+`ci.yml` was red on 2026-12-28 with every code job green. The ios job was given a macOS runner at
+07:59, ran no steps at all, and was cancelled at 08:14. The same happened to several commits that
+day while others got a runner and passed. A run that fails for a reason outside the change cannot
+be the gate for merging, and `continue-on-error` would have hidden a real iOS failure behind a
+green tick.
+
+The iOS build now lives in `ios.yml`, which still runs on every push and pull request so its result
+stays visible. `release.yml` calls it and waits for it, so nothing ships with a broken iOS build.
+`ci.yml` keeps the jobs that say whether the code is sound.
