@@ -17,6 +17,8 @@ pub struct Prefs {
     pub shape: String,
     /// An imported theme file, as its text, or empty for none.
     pub custom: String,
+    /// The typeface: mono for the bundled Paper Mono, system for the platform's own.
+    pub font: String,
 }
 
 impl Default for Prefs {
@@ -26,6 +28,7 @@ impl Default for Prefs {
             accent: None,
             shape: "sharp".to_owned(),
             custom: String::new(),
+            font: "mono".to_owned(),
         }
     }
 }
@@ -155,6 +158,7 @@ mod tests {
             accent: Some("#b897d8".to_owned()),
             shape: "pill".to_owned(),
             custom: String::new(),
+            font: "system".to_owned(),
         };
         let text = serde_json::to_string(&prefs).unwrap_or_default();
         let back = Prefs::parse(&text);
@@ -172,6 +176,7 @@ mod tests {
             accent: None,
             shape: "rounded".to_owned(),
             custom: String::new(),
+            font: "mono".to_owned(),
         };
         assert!(prefs.save_to(&file).is_ok());
         assert_eq!(Prefs::load_from(&file), prefs);
