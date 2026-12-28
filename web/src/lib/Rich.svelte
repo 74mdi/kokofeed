@@ -17,7 +17,7 @@
     {:else if part.kind === "line_break"}
       <br />
     {:else if part.kind === "mention"}
-      <span class="mention">{part.label}</span>
+      {#if safe(part.target)}<a class="mention" href={part.target} target="_blank" rel="noopener noreferrer nofollow">{part.label}</a>{:else}<span class="mention">{part.label}</span>{/if}
     {:else if part.kind === "hashtag"}
       <span class="tag">#{part.tag}</span>
     {:else if part.kind === "link"}

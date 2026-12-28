@@ -31,7 +31,7 @@ What was run, and where: the web client did the whole OAuth flow against a live 
 - Web: a service worker, so the app opens with no network. It precaches the built shell (page, bundles, wasm, font, icons, manifest) and answers navigations from that cache; nothing from a Bluesky or Mastodon server is ever cached.
 - Dependencies: serde_json moved to 1.0.157 for three advisories reported on 2026-12-28 (RUSTSEC-2026-0649, 0650, 0659). RUSTSEC-2026-0724 on zbus is ignored until zbus 6.9 reaches keyring and iced, see decision 028.
 
-- **No iOS artifact in this release.** The iOS build is pending with no date. It needs a macOS runner that this account does not reliably get, and the last green iOS compile was 4c90bc5.
+- **No iOS binary is attached to this release.** The iOS build passed in this release's workflow run, so the artifact lives on that run, not here; the macOS runner is a capacity lottery on this account, which is why it is not attached.
 
 ## 0.1.0
 

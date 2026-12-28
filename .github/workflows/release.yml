@@ -5,12 +5,14 @@ on:
 permissions:
   contents: write
 jobs:
-  # The iOS build runs and reports, but it no longer gates the release: the macOS runner is a
-  # capacity lottery on this account, and a web or Android fix should not wait on it. The release
-  # notes say when the iOS artifact is absent and that it has no date.
+  # A cancelled iOS job means no macOS runner was granted: a capacity miss, which reports and lets
+  # the release through. A failed one means the iOS build broke, which holds the release. Nothing
+  # else gets through, so a broken build can never look like a missing runner.
   ios:
     uses: ./.github/workflows/ios.yml
   web:
+    needs: ios
+    if: ${{ always() && (needs.ios.result == 'success' || needs.ios.result == 'cancelled') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
