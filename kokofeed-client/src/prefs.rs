@@ -101,7 +101,11 @@ fn platform_dir() -> Option<PathBuf> {
 #[cfg(target_os = "macos")]
 fn platform_dir() -> Option<PathBuf> {
     std::env::var_os("HOME")
-        .map(|home| PathBuf::from(home).join("Library").join("Application Support"))
+        .map(|home| {
+            PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+        })
         .map(|base| base.join("kokofeed"))
 }
 
@@ -118,7 +122,8 @@ mod tests {
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("kokofeed-prefs-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("kokofeed-prefs-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir
     }
@@ -181,7 +186,10 @@ mod tests {
     #[test]
     fn the_config_path_ends_in_the_file_name() {
         if let Some(path) = path() {
-            assert_eq!(path.file_name().and_then(|n| n.to_str()), Some("appearance.json"));
+            assert_eq!(
+                path.file_name().and_then(|n| n.to_str()),
+                Some("appearance.json")
+            );
         }
     }
 }

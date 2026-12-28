@@ -378,7 +378,11 @@ impl App {
         let mut presets = row![].spacing(2);
         for preset in Preset::ALL {
             let chosen = self.prefs.theme == preset.key();
-            let style = if chosen { button::primary } else { button::text };
+            let style = if chosen {
+                button::primary
+            } else {
+                button::text
+            };
             presets = presets.push(
                 button(text(preset.key()).size(11))
                     .style(style)
@@ -388,7 +392,11 @@ impl App {
         let mut shapes = row![].spacing(2);
         for shape in ["sharp", "rounded", "pill"] {
             let chosen = self.prefs.shape == shape;
-            let style = if chosen { button::primary } else { button::text };
+            let style = if chosen {
+                button::primary
+            } else {
+                button::text
+            };
             shapes = shapes.push(
                 button(text(shape).size(11))
                     .style(style)
@@ -406,7 +414,11 @@ impl App {
         for (_, swatch) in kokofeed_design::accent_presets().unwrap_or_default() {
             let hex = swatch.to_hex();
             let chosen = self.prefs.accent.as_deref() == Some(hex.as_str());
-            let style = if chosen { button::primary } else { button::text };
+            let style = if chosen {
+                button::primary
+            } else {
+                button::text
+            };
             accents = accents.push(
                 button(text("\u{25a0}").size(17).color(color(swatch)))
                     .style(style)
