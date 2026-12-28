@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.1
+
+The web client signed in to a real server for the first time, and every client now says one plain sentence when a request fails.
+
+What was run, and where: the web client did the whole OAuth flow against a live GoToSocial server reached over a public tunnel, drew a timeline of 28 posts, opened a thread and paged with Older posts, and every request answered 200. The Android app signed in and posted on the emulator. The iOS app has no artifact in this release.
+
 - Android: the sign-in screen scrolls, so a larger text size or a loose line height pushes the hint under Continue below the fold instead of removing it.
 - Desktop: a failed fetch says what happened in one sentence, that the server could not be reached, and the account id and status code go to the log instead of the window. The duplicate theme file label is gone.
 - Desktop: the appearance controls line up in one grid, a label column beside a control column, so the corner shapes no longer sit on the accent row and the typeface no longer floats at the far right. The theme file path keeps the room it needs.
@@ -22,6 +30,8 @@
 - Android: the app now draws with the design system instead of stock Material colours, with the four themes, an accent and three corner shapes picked from a row at the top and saved between launches. A CI check keeps the Kotlin palettes in step with `design/tokens.json`.
 - Web: a service worker, so the app opens with no network. It precaches the built shell (page, bundles, wasm, font, icons, manifest) and answers navigations from that cache; nothing from a Bluesky or Mastodon server is ever cached.
 - Dependencies: serde_json moved to 1.0.157 for three advisories reported on 2026-12-28 (RUSTSEC-2026-0649, 0650, 0659). RUSTSEC-2026-0724 on zbus is ignored until zbus 6.9 reaches keyring and iced, see decision 028.
+
+- **No iOS artifact in this release.** The iOS build is pending with no date. It needs a macOS runner that this account does not reliably get, and the last green iOS compile was 4c90bc5.
 
 ## 0.1.0
 

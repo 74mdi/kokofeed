@@ -5,11 +5,12 @@ on:
 permissions:
   contents: write
 jobs:
-  # Nothing ships unless the iOS build is green. This is the one place it blocks.
+  # The iOS build runs and reports, but it no longer gates the release: the macOS runner is a
+  # capacity lottery on this account, and a web or Android fix should not wait on it. The release
+  # notes say when the iOS artifact is absent and that it has no date.
   ios:
     uses: ./.github/workflows/ios.yml
   web:
-    needs: ios
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
