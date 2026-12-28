@@ -10,7 +10,9 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: var(--text-base) / 1.5 var(--font);
+  font-family: var(--font);
+  font-size: var(--text-base);
+  line-height: var(--line-height, 1.5);
   -webkit-text-size-adjust: 100%;
 }
 button, input, select { font: inherit; color: inherit; }

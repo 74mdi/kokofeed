@@ -72,6 +72,23 @@ test("a theme file's font scale, shapes, counts, density and motion are read", (
   assert.deepEqual(settings.data, { density: "comfortable", counts: "off", motion: "reduced" });
 });
 
+test("a theme file's font and line height reach the page", () => {
+  const vars = new Map(
+    themeSettings({ font: { kind: "system" }, line_height: 1.6 }).vars,
+  );
+  assert.match(vars.get("--font"), /system-ui/);
+  assert.equal(vars.get("--line-height"), "1.6");
+});
+
+test("a font the page cannot draw and an out of range line height are left alone", () => {
+  const vars = new Map(
+    themeSettings({ font: { kind: "custom", id: "mine" }, line_height: 3 }).vars,
+  );
+  assert.equal(vars.has("--font"), false);
+  assert.equal(vars.has("--line-height"), false);
+  assert.match(new Map(themeSettings({ font: "paper_mono" }).vars).get("--font"), /Paper Mono/);
+});
+
 test("values outside the schema's range are ignored", () => {
   const settings = themeSettings({ font_scale: 4, density: "airy", motion: "slow" });
   assert.equal(new Map(settings.vars).has("--font-scale"), false);

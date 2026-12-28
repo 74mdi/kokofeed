@@ -86,6 +86,25 @@ export function themeFileName(theme) {
  * @param {any} theme
  * @returns {{ vars: [string, string][], data: Record<string, string> }}
  */
+/**
+ * The CSS font stack for a theme's font choice, or null for one the page cannot draw yet.
+ * @param {any} font
+ * @returns {string | null}
+ */
+export function fontStack(font) {
+  const kind = String((typeof font === "string" ? font : font?.kind) ?? "").toLowerCase();
+  if (kind === "paper_mono") {
+    return '"Paper Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  }
+  if (kind === "system") {
+    return 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  }
+  if (kind === "system_mono") {
+    return 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  }
+  return null;
+}
+
 export function themeSettings(theme) {
   const vars = themeVars(theme);
   const data = {};
@@ -103,6 +122,14 @@ export function themeSettings(theme) {
   const media = String(theme?.media_shape ?? "").toLowerCase();
   if (media === "square") vars.push(["--media-radius", "0"]);
   else if (media === "rounded") vars.push(["--media-radius", "var(--radius-md)"]);
+
+  const font = fontStack(theme?.font);
+  if (font) vars.push(["--font", font]);
+
+  const lineHeight = Number(theme?.line_height);
+  if (Number.isFinite(lineHeight) && lineHeight >= 1 && lineHeight <= 2) {
+    vars.push(["--line-height", String(lineHeight)]);
+  }
 
   const density = String(theme?.density ?? "").toLowerCase();
   if (density === "compact" || density === "comfortable") {
