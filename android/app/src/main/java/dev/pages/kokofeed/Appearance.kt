@@ -12,8 +12,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.isSp
+import androidx.compose.ui.unit.sp
 
 /**
  * The four built-in palettes, the accent presets and the corner shapes. They mirror
@@ -111,11 +112,11 @@ val PAPER_MONO: FontFamily = FontFamily(
  */
 fun typography(family: FontFamily?, lines: Float): Typography {
     val base = Typography()
-    val ratio = lines / 1.5f
-    fun of(style: TextStyle) = style.copy(
-        fontFamily = family ?: style.fontFamily,
-        lineHeight = if (style.lineHeight.isSp) style.lineHeight * ratio else style.lineHeight,
-    )
+    fun of(style: TextStyle): TextStyle {
+        val size = style.fontSize
+        val height = if (size == TextUnit.Unspecified) style.lineHeight else (size.value * lines).sp
+        return style.copy(fontFamily = family ?: style.fontFamily, lineHeight = height)
+    }
     return Typography(
         displayLarge = of(base.displayLarge),
         displayMedium = of(base.displayMedium),
