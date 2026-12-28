@@ -314,3 +314,24 @@ together (`docs/img/android-large.png`), tapping small shrank them (`docs/img/an
 and the star moved with the pick. The app has never been signed in, so nothing about a timeline at a
 larger text size is tested, and the font, line height and spacing controls the web client has are
 still missing here.
+
+## 038: Android gets the bundled font and a spacing factor
+
+The web client has had a font choice and a spacing choice since decisions 035 and 036; Android had
+neither. Both are cheap here. The font is a `FontFamily` built from the two subset TTFs the design
+already ships, `PaperMono-Regular` and `PaperMono-Medium`, copied into `res/font` so they travel in
+the APK and need no network. It is applied by rebuilding every type style with that family, because
+Material's styles carry their own family and a local text style would not reach them.
+
+Spacing is a multiplier on the dp density, 0.9 for compact and 1 for comfortable, applied next to
+the font scale override decision 037 added. Text and layout therefore scale independently: the text
+size changes only sp, the spacing changes only dp.
+
+The app carries the two static weights and not the variable woff2, which keeps the APK smaller and
+is what Android's font resources want anyway.
+
+Verified on the redroid emulator: the screen renders in Paper Mono with mono picked, switches to the
+system font with system picked (`docs/img/android-system-font.png`), and tightens every row with
+compact picked so the whole sign-in screen fits without scrolling (`docs/img/android-compact.png`).
+The app has never been signed in, so a timeline at these settings is untested, and the line height
+is the one web control Android still lacks.
