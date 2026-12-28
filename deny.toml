@@ -6,7 +6,12 @@ all-features = true
 version = 2
 # RUSTSEC-2026-0387 (crypto-bigint 0.5.5, via p256 0.13): the fix is in crypto-bigint 0.7.6, which
 # no released p256 uses yet. See docs/decisions.md, decision 026. Remove this line when p256 moves.
-ignore = ["RUSTSEC-2026-0387"]
+# RUSTSEC-2026-0724 (zbus before 6.9): a peer on the session bus can send a header field zbus does
+# not know, zbus stops reading, and the app loses the bus until it restarts. The fix is in zbus 6.9,
+# which neither keyring 3.6 (secret-service 4) nor iced's accessibility bridge (mundy 0.2) takes
+# yet. Kokofeed is a client of the bus, so the effect is a lost connection, not a leak or a change
+# of data. See docs/decisions.md, decision 028.
+ignore = ["RUSTSEC-2026-0387", "RUSTSEC-2026-0724"]
 
 [licenses]
 version = 2

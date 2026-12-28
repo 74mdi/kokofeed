@@ -159,3 +159,11 @@ The accent is one of the six presets from `design/tokens.json`, a colour the rea
 The corner shape uses the `data-shape` switch the tokens file already defines, so `sharp`, `rounded` and `pill` come from `design/tokens.json` and nothing is duplicated.
 
 Not in this yet: importing and exporting theme files and share strings in the browser, and the same controls in the desktop, Android and iOS apps.
+
+## 028: A D-Bus advisory is ignored until zbus 6.9 reaches our dependencies
+
+cargo-deny reported RUSTSEC-2026-0724 on 2026-12-28. A peer that can send messages on the session bus may include a header field zbus does not know; zbus stops reading the connection and the program loses the bus. The fix is in zbus 6.9. We reach zbus two ways: `keyring` 3.6 through `secret-service` 4 (the Linux keystore) pins zbus 4.4, and iced's accessibility bridge `mundy` 0.2 pins zbus 5.19. Neither takes zbus 6.9 yet, and zbus 5.19.1 is the newest patch that exists.
+
+The advisory rates it a local denial of service with no effect on confidentiality or integrity (CVSS 5.5). Kokofeed is a client of the bus, so what a local attacker gains is a lost connection to the keystore or the accessibility bridge until the app restarts, which is less than they could do with the same access anyway. We ignore it in `deny.toml` with this reasoning and will drop the ignore once either dependency moves to zbus 6.9.
+
+The same check on the same day found three serde_json advisories (RUSTSEC-2026-0649, 0650, 0659). Those are fixed by moving serde_json from 1.0.154 to 1.0.157, which is in this change.

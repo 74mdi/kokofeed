@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Web: a display panel for the theme, an accent of your own and the corner shape. An accent too faint for the current background is mixed toward black or white until links reach 4.5:1, and the panel says which colour it drew.
+- Dependencies: serde_json moved to 1.0.157 for three advisories reported on 2026-12-28 (RUSTSEC-2026-0649, 0650, 0659). RUSTSEC-2026-0724 on zbus is ignored until zbus 6.9 reaches keyring and iced, see decision 028.
 
 ## 0.1.0
 
