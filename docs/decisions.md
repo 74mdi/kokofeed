@@ -275,3 +275,25 @@ cover the stack mapping and the range check; 29 web tests pass and `svelte-check
 The panel still has no switch for the font or the line height, so today they arrive only in a theme
 file. The remaining fields neither client draws are the timeline layout, the action bar style and
 autoplay.
+
+## 036: The web panel picks the font, the text size and the spacing
+
+Until now those three arrived only in a theme file, which is a strange thing to ask of someone who
+just wants the app in a font they can read. The display panel has three more rows: Type (mono,
+system, the system's code font), Text (small, normal, large) and Spacing (comfortable, compact).
+They are saved with the rest of the look in the same record and applied at once, like the theme and
+the accent.
+
+The defaults are the values the tokens file already uses, so a first visit shows a highlighted
+button in every row and the page looks exactly as it did. A saved value outside the panel's list
+falls back to the default rather than leaving a row with nothing chosen.
+
+Precedence follows decision 032: the panel's own choices apply first and an imported theme file
+overrides them while it is in use. Removing the file brings the panel's choices back, which is what
+the accent already did.
+
+Verified in headless Chromium against a local build: clicking System, Large and Compact changed the
+computed body font to the system stack, the size to 14.95px (13px at 1.15) and the root density to
+compact, and a reload kept all three (screenshots `docs/img/web-panel.png` and
+`docs/img/web-panel-type.png`). `svelte-check` is clean and 29 web tests pass. The line height is
+the one field still reachable only through a theme file.
