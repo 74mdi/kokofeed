@@ -203,3 +203,36 @@ Still not drawn, because the web client has no switch for them: the timeline lay
 A file the core refuses is reported in the panel with the reason the core gave, for example an unknown enum value. Nothing changes on the page in that case.
 
 An imported file overrides the accent the controls picked, and removing it goes back to the preset. The file is stored in the same settings record as the rest of the appearance, so a reload keeps it.
+
+## 033: The desktop keeps an imported theme as its text, not as a path
+
+The desktop window now has the same theme file exchange the browser got in decision 032, and it
+goes through the same code in `kokofeed-design`: `Theme::to_json` writes the file and
+`Theme::from_json` checks one before anything is applied. A file the crate refuses leaves the
+window as it was and the crate's reason is shown in the danger colour.
+
+What the app saves is the file's text, in a `custom` field of `appearance.json`, not the path. A
+path would mean the next launch reads whatever happens to sit there: a deleted file would quietly
+fall back to the preset and an edited one would change the look without the person touching the
+app. Keeping the text makes the look the person imported the look they get, and the field is empty
+until they import something.
+
+The path box defaults to `kokofeed.kokotheme.json` beside `appearance.json`, the same directory
+the prefs live in, and a typed path overrides it for that session. Export writes the theme in use,
+so an exported file carries an imported theme's colours rather than the preset's.
+
+Text sizes go through one factor, `scaled()`, which multiplies the size by the theme's
+`font_scale` and clamps it to 8 through 48 px. Before this the sizes were literals in the view
+code, so a theme file's scale reached the browser but not the desktop.
+
+Still not drawn on the desktop, and therefore ignored when a file sets them: the font itself, line
+height, density, the avatar and media shapes, motion, the action bar style and autoplay. The
+browser has the same gap for a different list (decision 032). Closing it means giving each client
+a switch for each field, which is the next piece of theme parity work.
+
+Verified on the build host under Xvfb with software rendering, driving the window with `xdotool`:
+one run clicked Export and produced a version 1 file with the preset's colours, and a second run
+started on a config directory holding a roomy test theme and clicked Import, which switched the
+window to that theme's navy background, teal accent, mono font and 1.2 text scale and wrote the
+text into `appearance.json`. The window has still never run signed in, so nothing about how the
+timeline looks under an imported theme is tested.
