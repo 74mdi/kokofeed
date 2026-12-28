@@ -4,11 +4,12 @@ use std::sync::Arc;
 use iced::widget::{button, column, container, row, scrollable, text, text_input, Column};
 use iced::{Element, Length, Task};
 use kokofeed_core::{AccountBook, Entropy, Hub, Interaction, Outgoing};
-use kokofeed_design::Theme;
+use kokofeed_design::{Preset, Theme};
 use kokofeed_http::NativeTransport;
 use kokofeed_model::{Account, AccountId, Network, Post};
 
 use crate::keystore::Keystore;
+use crate::prefs::Prefs;
 use crate::signin::{self, Finished};
 use crate::theme::{color, iced_theme};
 
@@ -51,10 +52,14 @@ pub enum Message {
     Published(Result<String, String>),
     Remove(AccountId),
     Removed(Result<Vec<Account>, String>),
+    Theme(String),
+    Accent(Option<String>),
+    Shape(String),
 }
 
 pub struct App {
     hub: Option<SharedHub>,
+    prefs: Prefs,
     theme: Theme,
     accounts: Vec<Account>,
     adding: bool,
@@ -88,7 +93,8 @@ fn build_hub() -> Result<SharedHub, String> {
 
 impl App {
     pub fn boot() -> (App, Task<Message>) {
-        let theme = Theme::default_theme().unwrap_or_else(|_| unreachable_theme());
+        let prefs = Prefs::load();
+        let theme = theme_for(&prefs);
         let (hub, error) = match build_hub() {
             Ok(h) => (Some(h), None),
             Err(e) => (None, Some(e)),
@@ -106,6 +112,7 @@ impl App {
         (
             App {
                 hub,
+                prefs,
                 theme,
                 accounts: Vec::new(),
                 adding: false,
@@ -307,6 +314,18 @@ impl App {
                 self.error = Some(e);
                 Task::none()
             }
+            Message::Theme(key) => {
+                self.prefs.theme = key;
+                self.restyle()
+            }
+            Message::Accent(hex) => {
+                self.prefs.accent = hex;
+                self.restyle()
+            }
+            Message::Shape(key) => {
+                self.prefs.shape = key;
+                self.restyle()
+            }
             Message::Remove(id) => {
                 let Some(hub) = self.hub.clone() else {
                     return Task::none();
@@ -322,6 +341,15 @@ impl App {
         }
     }
 
+    /// Applies the saved look to the window, then writes it back for the next run.
+    fn restyle(&mut self) -> Task<Message> {
+        self.theme = theme_for(&self.prefs);
+        if let Err(e) = self.prefs.save() {
+            self.error = Some(e);
+        }
+        Task::none()
+    }
+
     pub fn view(&self) -> Element<'_, Message> {
         let dim = color(self.theme.colors.ink2);
         let mut page = Column::new().spacing(8).padding(16).max_width(640);
@@ -334,6 +362,7 @@ impl App {
             ]
             .spacing(8),
         );
+        page = page.push(self.display_view(dim));
         if let Some(e) = &self.error {
             page = page.push(text(e.clone()).color(color(self.theme.colors.danger)));
         }
@@ -343,6 +372,59 @@ impl App {
             page = page.push(self.timeline_view(dim));
         }
         container(scrollable(page)).center_x(Length::Fill).into()
+    }
+
+    fn display_view(&self, dim: iced::Color) -> Element<'_, Message> {
+        let mut presets = row![].spacing(2);
+        for preset in Preset::ALL {
+            let chosen = self.prefs.theme == preset.key();
+            let style = if chosen { button::primary } else { button::text };
+            presets = presets.push(
+                button(text(preset.key()).size(11))
+                    .style(style)
+                    .on_press(Message::Theme(preset.key().to_owned())),
+            );
+        }
+        let mut shapes = row![].spacing(2);
+        for shape in ["sharp", "rounded", "pill"] {
+            let chosen = self.prefs.shape == shape;
+            let style = if chosen { button::primary } else { button::text };
+            shapes = shapes.push(
+                button(text(shape).size(11))
+                    .style(style)
+                    .on_press(Message::Shape(shape.to_owned())),
+            );
+        }
+        let mut accents = row![].spacing(2);
+        let plain = self.prefs.accent.is_none();
+        let style = if plain { button::primary } else { button::text };
+        accents = accents.push(
+            button(text("theme").size(11))
+                .style(style)
+                .on_press(Message::Accent(None)),
+        );
+        for (_, swatch) in kokofeed_design::accent_presets().unwrap_or_default() {
+            let hex = swatch.to_hex();
+            let chosen = self.prefs.accent.as_deref() == Some(hex.as_str());
+            let style = if chosen { button::primary } else { button::text };
+            accents = accents.push(
+                button(text("\u{25a0}").size(17).color(color(swatch)))
+                    .style(style)
+                    .on_press(Message::Accent(Some(hex))),
+            );
+        }
+        column![
+            row![
+                text("Theme").size(11).color(dim),
+                presets,
+                container(text("")).width(Length::Fill),
+                shapes,
+            ]
+            .spacing(6),
+            row![text("Accent").size(11).color(dim), accents].spacing(6),
+        ]
+        .spacing(2)
+        .into()
     }
 
     fn sign_in_view(&self, dim: iced::Color) -> Element<'_, Message> {
@@ -505,6 +587,20 @@ impl App {
         );
         container(body).padding([10, 0]).width(Length::Fill).into()
     }
+}
+
+/// The theme the saved choices describe. A preset that will not parse falls back to the default,
+/// and an accent that will not parse leaves the preset's own.
+fn theme_for(prefs: &Prefs) -> Theme {
+    let plain = Theme::preset(prefs.preset()).unwrap_or_else(|_| unreachable_theme());
+    let mut theme = match prefs.accent.as_deref() {
+        Some(hex) => Theme::preset(prefs.preset())
+            .and_then(|theme| theme.with_accent(hex))
+            .unwrap_or(plain),
+        None => plain,
+    };
+    theme.radii = prefs.radii();
+    theme
 }
 
 /// The built-in theme is checked by a test, so a failure here means the build is broken.

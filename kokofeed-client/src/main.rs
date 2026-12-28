@@ -3,6 +3,7 @@
 
 mod app;
 mod keystore;
+mod prefs;
 mod signin;
 mod theme;
 
