@@ -3,7 +3,7 @@
 // scripts/theme.mjs keeps owning every value it already sets.
 
 import { fitAccent, parseHex, readableOn, SHAPES, THEMES } from "./palette";
-import { themeSettings } from "./theme-file";
+import { fontStack, themeSettings } from "./theme-file";
 import { loadSetting, saveSetting } from "./vault";
 
 export type Appearance = {
@@ -12,7 +12,19 @@ export type Appearance = {
   shape: string;
   /** An imported theme file, as the core answered it, or an empty string for none. */
   custom: string;
+  /** The font the panel picked, or empty to leave the theme's. */
+  font: string;
+  /** The text scale the panel picked, or 0 to leave the theme's. */
+  scale: number;
+  /** The spacing the panel picked, or empty to leave the theme's. */
+  density: string;
 };
+
+/** The font choices the panel offers, as the schema names them. */
+export const FONTS = ["paper_mono", "system", "system_mono"];
+
+/** The spacing choices the panel offers. */
+export const DENSITIES = ["compact", "comfortable"];
 
 /** Dark theme, the theme's own accent, sharp corners: what the tokens file sets. */
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -20,6 +32,9 @@ export const DEFAULT_APPEARANCE: Appearance = {
   accent: "",
   shape: "sharp",
   custom: "",
+  font: "paper_mono",
+  scale: 1,
+  density: "comfortable",
 };
 
 function known(value: unknown, list: string[]): boolean {
@@ -44,6 +59,11 @@ export function parseAppearance(raw: string | undefined): Appearance {
     accent: accent ?? "",
     shape: known(saved.shape, SHAPES) ? (saved.shape as string) : DEFAULT_APPEARANCE.shape,
     custom: typeof saved.custom === "string" ? saved.custom : "",
+    font: known(saved.font, FONTS) ? (saved.font as string) : DEFAULT_APPEARANCE.font,
+    scale: typeof saved.scale === "number" && saved.scale >= 0.8 && saved.scale <= 1.6
+      ? saved.scale
+      : DEFAULT_APPEARANCE.scale,
+    density: known(saved.density, DENSITIES) ? (saved.density as string) : DEFAULT_APPEARANCE.density,
   };
 }
 
@@ -53,6 +73,9 @@ export function serializeAppearance(a: Appearance): string {
     accent: a.accent,
     shape: a.shape,
     custom: a.custom,
+    font: a.font,
+    scale: a.scale,
+    density: a.density,
   });
 }
 
@@ -86,6 +109,10 @@ export function applyAppearance(a: Appearance): void {
     put(root, "--accent", drawn);
     put(root, "--on-accent", readableOn(drawn));
   }
+  const stack = a.font ? fontStack({ kind: a.font }) : null;
+  if (stack) put(root, "--font", stack);
+  if (a.scale > 0) put(root, "--font-scale", String(a.scale));
+  if (a.density) root.dataset.density = a.density;
   if (a.custom) {
     try {
       const settings = themeSettings(JSON.parse(a.custom));

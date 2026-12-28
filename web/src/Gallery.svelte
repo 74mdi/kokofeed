@@ -17,6 +17,9 @@
     accent: params.get("accent") ?? "",
     shape: params.get("shape") ?? "sharp",
     custom: "",
+    font: params.get("font") ?? "",
+    scale: Number(params.get("scale") ?? 0),
+    density: params.get("density") ?? "",
   });
   let displayOpen = $state(view === "display");
   function change(next: Appearance) {

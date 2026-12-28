@@ -21,6 +21,21 @@
     invalid = false;
   });
 
+  const FONTS = [
+    { kind: "paper_mono", name: "Mono" },
+    { kind: "system", name: "System" },
+    { kind: "system_mono", name: "Code" },
+  ];
+  const SIZES = [
+    { scale: 0.9, name: "Small" },
+    { scale: 1, name: "Normal" },
+    { scale: 1.15, name: "Large" },
+  ];
+  const DENSITIES = [
+    { value: "comfortable", name: "Comfortable" },
+    { value: "compact", name: "Compact" },
+  ];
+
   const note = $derived(accentNote(appearance));
   const custom = $derived(appearance.accent !== "" && !ACCENTS.some((a) => a.hex === appearance.accent));
 
@@ -155,6 +170,48 @@
           aria-pressed={appearance.shape === shape}
           onclick={() => set({ shape })}
         >{shape}</button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="field">
+    <span class="name" id="display-type">Type</span>
+    <div class="seg" role="group" aria-labelledby="display-type">
+      {#each FONTS as font (font.kind)}
+        <button
+          type="button"
+          class:on={appearance.font === font.kind}
+          aria-pressed={appearance.font === font.kind}
+          onclick={() => set({ font: font.kind })}
+        >{font.name}</button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="field">
+    <span class="name" id="display-size">Text</span>
+    <div class="seg" role="group" aria-labelledby="display-size">
+      {#each SIZES as size (size.scale)}
+        <button
+          type="button"
+          class:on={appearance.scale === size.scale}
+          aria-pressed={appearance.scale === size.scale}
+          onclick={() => set({ scale: size.scale })}
+        >{size.name}</button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="field">
+    <span class="name" id="display-spacing">Spacing</span>
+    <div class="seg" role="group" aria-labelledby="display-spacing">
+      {#each DENSITIES as density (density.value)}
+        <button
+          type="button"
+          class:on={appearance.density === density.value}
+          aria-pressed={appearance.density === density.value}
+          onclick={() => set({ density: density.value })}
+        >{density.name}</button>
       {/each}
     </div>
   </div>
