@@ -15,6 +15,8 @@ pub struct Prefs {
     pub accent: Option<String>,
     /// Corner shape key: sharp, rounded or pill.
     pub shape: String,
+    /// An imported theme file, as its text, or empty for none.
+    pub custom: String,
 }
 
 impl Default for Prefs {
@@ -23,6 +25,7 @@ impl Default for Prefs {
             theme: Preset::Dark.key().to_owned(),
             accent: None,
             shape: "sharp".to_owned(),
+            custom: String::new(),
         }
     }
 }
@@ -85,6 +88,15 @@ impl Prefs {
     }
 }
 
+/// Where an exported theme goes and an imported one is read from, unless the person types
+/// another path in the window.
+pub fn default_theme_path() -> String {
+    path()
+        .map(|file| file.with_file_name("kokofeed.kokotheme.json"))
+        .map(|file| file.display().to_string())
+        .unwrap_or_default()
+}
+
 /// Where the look is saved, when the system has somewhere to put it.
 pub fn path() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("KOKOFEED_CONFIG_DIR") {
@@ -142,6 +154,7 @@ mod tests {
             theme: "light".to_owned(),
             accent: Some("#b897d8".to_owned()),
             shape: "pill".to_owned(),
+            custom: String::new(),
         };
         let text = serde_json::to_string(&prefs).unwrap_or_default();
         let back = Prefs::parse(&text);
@@ -158,6 +171,7 @@ mod tests {
             theme: "amoled".to_owned(),
             accent: None,
             shape: "rounded".to_owned(),
+            custom: String::new(),
         };
         assert!(prefs.save_to(&file).is_ok());
         assert_eq!(Prefs::load_from(&file), prefs);

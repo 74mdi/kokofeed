@@ -9,7 +9,7 @@ use kokofeed_http::NativeTransport;
 use kokofeed_model::{Account, AccountId, Network, Post};
 
 use crate::keystore::Keystore;
-use crate::prefs::Prefs;
+use crate::prefs::{default_theme_path, Prefs};
 use crate::signin::{self, Finished};
 use crate::theme::{color, iced_theme};
 
@@ -55,12 +55,17 @@ pub enum Message {
     Theme(String),
     Accent(Option<String>),
     Shape(String),
+    ThemePath(String),
+    ExportTheme,
+    ImportTheme,
 }
 
 pub struct App {
     hub: Option<SharedHub>,
     prefs: Prefs,
     theme: Theme,
+    theme_path: String,
+    notice: Option<String>,
     accounts: Vec<Account>,
     adding: bool,
     network: Network,
@@ -114,6 +119,8 @@ impl App {
                 hub,
                 prefs,
                 theme,
+                theme_path: default_theme_path(),
+                notice: None,
                 accounts: Vec::new(),
                 adding: false,
                 network: Network::Bluesky,
@@ -326,6 +333,48 @@ impl App {
                 self.prefs.shape = key;
                 self.restyle()
             }
+            Message::ThemePath(path) => {
+                self.theme_path = path;
+                Task::none()
+            }
+            Message::ExportTheme => {
+                self.notice = None;
+                let path = self.theme_path.clone();
+                let written = self
+                    .theme
+                    .to_json()
+                    .map_err(|e| e.to_string())
+                    .and_then(|json| {
+                        std::fs::write(&path, json)
+                            .map_err(|e| format!("Could not write {path}: {e}"))
+                    });
+                match written {
+                    Ok(()) => self.notice = Some(format!("Theme written to {path}")),
+                    Err(e) => self.error = Some(e),
+                }
+                Task::none()
+            }
+            Message::ImportTheme => {
+                self.notice = None;
+                let path = self.theme_path.clone();
+                match std::fs::read_to_string(&path) {
+                    Ok(text) => match Theme::from_json(&text) {
+                        Ok(theme) => {
+                            self.prefs.custom = text;
+                            self.theme = theme;
+                            self.notice = Some(format!("Using the theme in {path}"));
+                            if let Err(e) = self.prefs.save() {
+                                self.error = Some(e);
+                            }
+                        }
+                        Err(e) => {
+                            self.error = Some(format!("That file is not a theme: {e}"));
+                        }
+                    },
+                    Err(e) => self.error = Some(format!("Could not read {path}: {e}")),
+                }
+                Task::none()
+            }
             Message::Remove(id) => {
                 let Some(hub) = self.hub.clone() else {
                     return Task::none();
@@ -339,6 +388,12 @@ impl App {
                 )
             }
         }
+    }
+
+    /// A text size from the theme's scale, so an imported file can make the whole app larger.
+    fn scaled(&self, base: u16) -> f32 {
+        let scaled = f32::from(base) * self.theme.font_scale;
+        scaled.round().clamp(8.0, 48.0)
     }
 
     /// Applies the saved look to the window, then writes it back for the next run.
@@ -355,7 +410,7 @@ impl App {
         let mut page = Column::new().spacing(8).padding(16).max_width(640);
         page = page.push(
             row![
-                text("Kokofeed").size(18),
+                text("Kokofeed").size(self.scaled(18)),
                 container(text("")).width(Length::Fill),
                 button("Refresh").on_press(Message::Refresh),
                 button("+ account").on_press(Message::AddAccount),
@@ -363,6 +418,7 @@ impl App {
             .spacing(8),
         );
         page = page.push(self.display_view(dim));
+        page = page.push(self.theme_file_view());
         if let Some(e) = &self.error {
             page = page.push(text(e.clone()).color(color(self.theme.colors.danger)));
         }
@@ -372,6 +428,29 @@ impl App {
             page = page.push(self.timeline_view(dim));
         }
         container(scrollable(page)).center_x(Length::Fill).into()
+    }
+
+    fn theme_file_view(&self) -> Element<'_, Message> {
+        let dim = color(self.theme.colors.ink2);
+        let mut block = Column::new().spacing(2).push(
+            row![
+                text("Theme file").size(self.scaled(11)).color(dim),
+                text_input("path to a .kokotheme.json", &self.theme_path)
+                    .on_input(Message::ThemePath)
+                    .width(Length::Fill),
+                button(text("Export").size(self.scaled(11))).on_press(Message::ExportTheme),
+                button(text("Import").size(self.scaled(11))).on_press(Message::ImportTheme),
+            ]
+            .spacing(6),
+        );
+        if let Some(note) = &self.notice {
+            block = block.push(
+                text(note.clone())
+                    .size(self.scaled(11))
+                    .color(color(self.theme.colors.ok)),
+            );
+        }
+        block.into()
     }
 
     fn display_view(&self, dim: iced::Color) -> Element<'_, Message> {
@@ -384,7 +463,7 @@ impl App {
                 button::text
             };
             presets = presets.push(
-                button(text(preset.key()).size(11))
+                button(text(preset.key()).size(self.scaled(11)))
                     .style(style)
                     .on_press(Message::Theme(preset.key().to_owned())),
             );
@@ -398,7 +477,7 @@ impl App {
                 button::text
             };
             shapes = shapes.push(
-                button(text(shape).size(11))
+                button(text(shape).size(self.scaled(11)))
                     .style(style)
                     .on_press(Message::Shape(shape.to_owned())),
             );
@@ -407,7 +486,7 @@ impl App {
         let plain = self.prefs.accent.is_none();
         let style = if plain { button::primary } else { button::text };
         accents = accents.push(
-            button(text("theme").size(11))
+            button(text("theme").size(self.scaled(11)))
                 .style(style)
                 .on_press(Message::Accent(None)),
         );
@@ -420,20 +499,20 @@ impl App {
                 button::text
             };
             accents = accents.push(
-                button(text("\u{25a0}").size(17).color(color(swatch)))
+                button(text("\u{25a0}").size(self.scaled(17)).color(color(swatch)))
                     .style(style)
                     .on_press(Message::Accent(Some(hex))),
             );
         }
         column![
             row![
-                text("Theme").size(11).color(dim),
+                text("Theme").size(self.scaled(11)).color(dim),
                 presets,
                 container(text("")).width(Length::Fill),
                 shapes,
             ]
             .spacing(6),
-            row![text("Accent").size(11).color(dim), accents].spacing(6),
+            row![text("Accent").size(self.scaled(11)).color(dim), accents].spacing(6),
         ]
         .spacing(2)
         .into()
@@ -462,7 +541,7 @@ impl App {
             go = go.on_press(Message::SignIn);
         }
         column![
-            text("Sign in").size(22),
+            text("Sign in").size(self.scaled(22)),
             row![
                 tab("Bluesky", Network::Bluesky),
                 tab("Mastodon", Network::Mastodon)
@@ -473,7 +552,7 @@ impl App {
                 .on_submit(Message::SignIn),
             go,
             text("You approve access on your own server in the browser. Kokofeed never sees your password, and keeps its keys in the system keystore.")
-                .size(12)
+                .size(self.scaled(12))
                 .color(dim),
         ]
         .spacing(10)
@@ -485,7 +564,7 @@ impl App {
         let mut chips = row![].spacing(8);
         for a in &self.accounts {
             chips = chips.push(
-                button(text(format!("@{} x", a.handle)).size(12))
+                button(text(format!("@{} x", a.handle)).size(self.scaled(12)))
                     .style(button::text)
                     .on_press(Message::Remove(a.id.clone())),
             );
@@ -505,7 +584,7 @@ impl App {
                     .on_input(Message::Draft)
                     .on_submit(Message::Publish),
                 row![
-                    text(posting_as).size(11).color(dim),
+                    text(posting_as).size(self.scaled(11)).color(dim),
                     container(text("")).width(Length::Fill),
                     send
                 ],
@@ -515,7 +594,7 @@ impl App {
         for p in &self.problems {
             list = list.push(
                 text(p.clone())
-                    .size(12)
+                    .size(self.scaled(12))
                     .color(color(self.theme.colors.danger)),
             );
         }
@@ -548,8 +627,10 @@ impl App {
             "boost"
         };
         let mut body = column![row![
-            text(name).size(13),
-            text(format!("@{}", post.author.handle)).size(12).color(dim),
+            text(name).size(self.scaled(13)),
+            text(format!("@{}", post.author.handle))
+                .size(self.scaled(12))
+                .color(dim),
         ]
         .spacing(8),]
         .spacing(4);
@@ -559,14 +640,14 @@ impl App {
                     "{} boosted",
                     by.display_name.clone().unwrap_or_else(|| by.handle.clone())
                 ))
-                .size(11)
+                .size(self.scaled(11))
                 .color(dim),
             );
         }
         if let Some(cw) = &post.content_warning {
             body = body.push(text(format!("CW: {}", cw.text)).color(color(self.theme.colors.warn)));
         } else {
-            body = body.push(text(post.text.to_plain()).size(13));
+            body = body.push(text(post.text.to_plain()).size(self.scaled(13)));
         }
         let like = if post.viewer.liked {
             Interaction::Unlike
@@ -578,16 +659,26 @@ impl App {
         } else {
             Interaction::Boost
         };
+        let boost_label = if self.theme.show_counts {
+            format!("{boost} {}", post.counts.boosts)
+        } else {
+            boost.to_owned()
+        };
+        let like_label = if self.theme.show_counts {
+            format!("like {}", post.counts.likes)
+        } else {
+            "like".to_owned()
+        };
         body = body.push(
             row![
-                button(text(format!("{boost} {}", post.counts.boosts)).size(12))
+                button(text(boost_label).size(self.scaled(12)))
                     .style(if post.viewer.boosted {
                         button::primary
                     } else {
                         button::text
                     })
                     .on_press(Message::Act(index, share)),
-                button(text(format!("like {}", post.counts.likes)).size(12))
+                button(text(like_label).size(self.scaled(12)))
                     .style(if post.viewer.liked {
                         button::primary
                     } else {
@@ -604,6 +695,11 @@ impl App {
 /// The theme the saved choices describe. A preset that will not parse falls back to the default,
 /// and an accent that will not parse leaves the preset's own.
 fn theme_for(prefs: &Prefs) -> Theme {
+    if !prefs.custom.is_empty() {
+        if let Ok(theme) = Theme::from_json(&prefs.custom) {
+            return theme;
+        }
+    }
     let plain = Theme::preset(prefs.preset()).unwrap_or_else(|_| unreachable_theme());
     let mut theme = match prefs.accent.as_deref() {
         Some(hex) => Theme::preset(prefs.preset())
