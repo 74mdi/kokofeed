@@ -196,6 +196,10 @@ The chosen look is saved in shared preferences under the app's own file, not in 
 
 The web client can now export the look it is showing as a `.kokotheme.json` and import one back. The file format, its limits and its validation already existed in `kokofeed-design` for the desktop and for share strings, so the browser does not get its own parser: two wasm calls, one that composes a theme from the three controls and one that checks a file, do the work, and the page only maps the checked answer onto CSS variables.
 
-What a theme file can change in the browser today is its colours and its corner radii. The rest of the schema (font scale, density, timeline layout, avatar and media shapes, motion, counts, action bar, autoplay) is read and validated but not drawn yet, because the web client does not implement those switches. A file that sets them is accepted and the extra fields are simply not applied, which is honest but incomplete, and it is the next step for theme parity across the clients.
+What a theme file can change in the browser today: its colours, its corner radii, the text scale, the density, the avatar and media shapes, whether counts show, and reduced motion. The text scale works through one factor, so `scripts/theme.mjs` writes every size as `calc(<size>px * var(--font-scale, 1))` and a theme sets only the factor.
+
+Still not drawn, because the web client has no switch for them: the timeline layout, the action bar style, autoplay, line height and the font itself. A file that sets those is accepted and those fields are ignored, which is honest but incomplete. It is the remaining gap for theme parity across the clients.
+
+A file the core refuses is reported in the panel with the reason the core gave, for example an unknown enum value. Nothing changes on the page in that case.
 
 An imported file overrides the accent the controls picked, and removing it goes back to the preset. The file is stored in the same settings record as the rest of the appearance, so a reload keeps it.
