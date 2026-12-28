@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Web: composing, searching, the profile view and notifications were run signed in on the deployed build and each answered 200, with the frames in `docs/img/web-live-*.png`.
 - Checks: a capture path is validated against blocks of known colour before any screenshot is used to claim something about colour.
 - Release: the checksums file is built whatever the desktop jobs do, so a macOS runner that never comes no longer leaves a published release with sums covering one asset and four others uncovered.
 
