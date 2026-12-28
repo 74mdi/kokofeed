@@ -25,3 +25,8 @@ A first attempt at this used a matrix of two attempts with the first allowed to 
 successful build as a failure, because the second attempt was cancelled after the first succeeded
 and a cancelled job fails the run. Checked on 4c90bc5: build succeeded, second attempt skipped,
 run green.
+
+The second version gated the retry on `needs.build.result`, which is the result after
+`continue-on-error`, so a cancelled first attempt looked like a success and the retry never
+ran (6b52caa: build cancelled, second attempt skipped, run red). It now tests
+`needs.build.outcome`, the job's own result, with `always()`.
