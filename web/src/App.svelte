@@ -119,7 +119,9 @@
   <header class="bar">
     <strong>Kokofeed</strong>
     <span class="grow"></span>
-    <button class="primary new" onclick={() => (composing = "new")} disabled={accounts.length === 0}>Post</button>
+    {#if accounts.length > 0}
+      <button class="primary new" onclick={() => (composing = "new")}>Post</button>
+    {/if}
     <button
       class="icon"
       aria-expanded={displayOpen}
