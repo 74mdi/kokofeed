@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Android: the sign-in screen scrolls, so a larger text size or a loose line height pushes the hint under Continue below the fold instead of removing it.
 - Desktop: a failed fetch says what happened in one sentence, that the server could not be reached, and the account id and status code go to the log instead of the window. The duplicate theme file label is gone.
 - Desktop: the appearance controls line up in one grid, a label column beside a control column, so the corner shapes no longer sit on the accent row and the typeface no longer floats at the far right. The theme file path keeps the room it needs.
 - Desktop: the first signed-in run. Against a GoToSocial server reached over a Cloudflare tunnel with a real certificate, the iced window completed the Mastodon authorization-code flow in the system browser, kept the token in the system keyring, and drew the timeline with the posts in it.

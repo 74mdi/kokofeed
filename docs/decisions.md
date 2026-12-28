@@ -472,3 +472,14 @@ suggests the address may have changed; a keystore that did not answer says that;
 gone says it has to be added again. The raw error, id and status included, goes to stderr for
 diagnosis. Checked in the running window with the test server torn down: one sentence in the window,
 the detail in the log.
+
+## 046: The Android screen scrolls instead of losing its own text
+
+At the loose line height the hint under Continue went past the bottom of the screen and was simply
+gone: the column had no scroll, so anything past the fold did not exist. That is content vanishing
+because of a display preference, which is not a trade the pick is allowed to make.
+
+The screen is now a scrolling column, so a larger text size or a looser line height moves content
+below the fold instead of deleting it. Verified on the redroid emulator at loose, with the app
+confirmed as the focused window: the hint is cut at the bottom edge, a swipe brings it fully into
+view, and it reads in two lines (`docs/img/android-lines-loose.png`).
