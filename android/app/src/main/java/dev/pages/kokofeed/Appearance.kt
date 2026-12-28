@@ -1,0 +1,168 @@
+package dev.pages.kokofeed
+
+import android.content.Context
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+/**
+ * The four built-in palettes, the accent presets and the corner shapes. They mirror
+ * design/tokens.json, and scripts/check-android-theme.py fails when the two drift apart.
+ */
+class Palette(
+    val bg: Color,
+    val surface: Color,
+    val surface2: Color,
+    val ink: Color,
+    val ink2: Color,
+    val line: Color,
+    val accent: Color,
+    val dark: Boolean,
+)
+
+val PRESETS: Map<String, Palette> = linkedMapOf(
+    "dark" to Palette(
+        bg = Color(0xFF111110),
+        surface = Color(0xFF1A1A19),
+        surface2 = Color(0xFF242423),
+        ink = Color(0xFFF2F2F0),
+        ink2 = Color(0xFF9A9A97),
+        line = Color(0x14FFFFFF),
+        accent = Color(0xFF8FB4E8),
+        dark = true,
+    ),
+    "light" to Palette(
+        bg = Color(0xFFFFFFFF),
+        surface = Color(0xFFF5F5F4),
+        surface2 = Color(0xFFECEBE9),
+        ink = Color(0xFF0B0B0B),
+        ink2 = Color(0xFF6E6E6C),
+        line = Color(0x1A000000),
+        accent = Color(0xFF2F5F9E),
+        dark = false,
+    ),
+    "amoled" to Palette(
+        bg = Color(0xFF000000),
+        surface = Color(0xFF0C0C0B),
+        surface2 = Color(0xFF181817),
+        ink = Color(0xFFF2F2F0),
+        ink2 = Color(0xFF9A9A97),
+        line = Color(0x14FFFFFF),
+        accent = Color(0xFF8FB4E8),
+        dark = true,
+    ),
+    "contrast" to Palette(
+        bg = Color(0xFF000000),
+        surface = Color(0xFF000000),
+        surface2 = Color(0xFF1C1C1C),
+        ink = Color(0xFFFFFFFF),
+        ink2 = Color(0xFFE0E0E0),
+        line = Color(0x99FFFFFF),
+        accent = Color(0xFFFFE14D),
+        dark = true,
+    ),
+)
+
+/** The accent presets, as hex, in the order the controls show them. */
+val ACCENTS: Map<String, String> = linkedMapOf(
+    "blue" to "#8fb4e8",
+    "green" to "#8fd0a0",
+    "amber" to "#e6c274",
+    "rose" to "#d897b8",
+    "violet" to "#b897d8",
+    "teal" to "#97d8d8",
+)
+
+/** The corner shapes, as the four radii the tokens file gives each one. */
+val SHAPES: Map<String, List<Int>> = linkedMapOf(
+    "sharp" to listOf(3, 5, 10, 4),
+    "rounded" to listOf(8, 14, 22, 10),
+    "pill" to listOf(16, 22, 30, 18),
+)
+
+/** What the person picked: a preset, an accent as #rrggbb or none, and a corner shape. */
+data class Appearance(
+    val theme: String = "dark",
+    val accent: String? = null,
+    val shape: String = "sharp",
+)
+
+private const val PREFS = "kokofeed"
+private const val KEY_THEME = "theme"
+private const val KEY_ACCENT = "accent"
+private const val KEY_SHAPE = "shape"
+
+fun loadAppearance(context: Context): Appearance {
+    val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val theme = saved.getString(KEY_THEME, null)?.takeIf { PRESETS.containsKey(it) } ?: "dark"
+    val shape = saved.getString(KEY_SHAPE, null)?.takeIf { SHAPES.containsKey(it) } ?: "sharp"
+    val accent = saved.getString(KEY_ACCENT, null)?.takeIf { parseHex(it) != null }
+    return Appearance(theme, accent, shape)
+}
+
+fun saveAppearance(context: Context, appearance: Appearance) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putString(KEY_THEME, appearance.theme)
+        .putString(KEY_SHAPE, appearance.shape)
+        .putString(KEY_ACCENT, appearance.accent)
+        .apply()
+}
+
+/** A colour from #rrggbb text, or null when the text is not one. */
+fun parseHex(text: String): Color? {
+    val bare = text.removePrefix("#")
+    if (bare.length != 6) return null
+    if (!bare.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }) return null
+    return Color(("ff$bare").toLong(16))
+}
+
+/** Black or white, whichever reads better on the given colour. */
+fun readableOn(background: Color): Color {
+    fun channel(value: Float): Double {
+        val c = value.toDouble()
+        return if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+    }
+    val luminance = 0.2126 * channel(background.red) +
+        0.7152 * channel(background.green) +
+        0.0722 * channel(background.blue)
+    val onBlack = (luminance + 0.05) / 0.05
+    val onWhite = 1.05 / (luminance + 0.05)
+    return if (onBlack >= onWhite) Color.Black else Color.White
+}
+
+/** The Material colours this app draws with, from the saved look. */
+fun scheme(appearance: Appearance): ColorScheme {
+    val palette = PRESETS[appearance.theme] ?: PRESETS.getValue("dark")
+    val accent = appearance.accent?.let { parseHex(it) } ?: palette.accent
+    val base = if (palette.dark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = accent,
+        onPrimary = readableOn(accent),
+        background = palette.bg,
+        onBackground = palette.ink,
+        surface = palette.surface,
+        onSurface = palette.ink,
+        surfaceVariant = palette.surface2,
+        onSurfaceVariant = palette.ink2,
+        outline = palette.line,
+        error = Color(0xFFEE9A8E),
+        onError = palette.bg,
+    )
+}
+
+/** The corner radii this app draws with, from the saved look. */
+fun shapes(appearance: Appearance): Shapes {
+    val radii = SHAPES[appearance.shape] ?: SHAPES.getValue("sharp")
+    return Shapes(
+        extraSmall = RoundedCornerShape(radii[0].dp),
+        small = RoundedCornerShape(radii[1].dp),
+        medium = RoundedCornerShape(radii[2].dp),
+        large = RoundedCornerShape(radii[3].dp),
+        extraLarge = RoundedCornerShape(radii[3].dp),
+    )
+}
