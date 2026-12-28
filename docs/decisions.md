@@ -524,3 +524,21 @@ all 63 `org.rustls.platformverifier` entries and `usage.txt` lists none of them.
 
 Not proven: the browser handing the callback back to the app. This image has no browser that
 dispatches a `dev.pages.kokofeed:` link, so that step is proven on its own.
+
+
+## 049: The minified build died before the first frame
+
+The first release build crashed in `onCreate` with `ExceptionInInitializerError`, from
+`com.sun.jna.Structure`: `Structure class M1.l has unknown or zero size (ensure all fields are
+public)`. R8 had renamed or removed the fields of the structures that UniFFI's generated bindings
+extend, so JNA could not compute their size and the class initialiser failed before the activity
+drew anything. Android then fell back to whatever was on top of the stack, which is why the screen
+looked like another app had taken the foreground.
+
+The ProGuard rules only kept `com.sun.jna.**` and the app's own package, so the generated
+`uniffi.**` classes were fair game. They now keep `uniffi.**` and the fields of every `Structure`
+subclass. A release build signed with the debug key launches and draws the sign-in screen on the
+emulator.
+
+The debug variant never had this, which is exactly why a release build has to be the one that is
+checked. Minification is only on in the configuration people install.
