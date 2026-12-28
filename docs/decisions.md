@@ -238,3 +238,17 @@ started on a config directory holding a roomy test theme and clicked Import, whi
 window to that theme's navy background, teal accent, mono font and 1.2 text scale and wrote the
 text into `appearance.json`. The window has still never run signed in, so nothing about how the
 timeline looks under an imported theme is tested.
+
+## 034: The desktop takes its gaps and padding from the theme's density
+
+The desktop view had its gaps and padding as literals, so a theme file's density reached the browser
+and stopped there. Every `.spacing()` and `.padding()` in the window now goes through `spaced()`,
+which multiplies the number by the density: 0.7 for compact, 1.0 for comfortable. Two densities
+exist in the schema, so there is no roomy factor to guess at.
+
+A factor rather than a second set of numbers keeps the layout proportional: the header, the
+appearance rows and the theme file row all tighten together instead of one part of the window
+staying loose. Verified by launching the same build twice with the same colours and text size, once
+with a compact theme and once with a comfortable one: the compact window starts its content closer
+to the edge and stacks the rows tighter (screenshots `docs/img/desk-density-compact.png` against
+`docs/img/desk-theme-import.png`). Nothing here is signed in, so the timeline's density is untested.
