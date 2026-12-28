@@ -149,3 +149,13 @@ cargo-deny runs in CI (`deny.toml`). Two advisories were open on 2026-12-01.
 - RUSTSEC-2026-0459, bundled SQLite in `libsqlite3-sys`: fixed by moving `rusqlite` from 0.37 to 0.41, which bundles SQLite 3.54. This raises the minimum Rust version to 1.89. The store tests pass on the new version.
 - RUSTSEC-2026-0387, constant-time issues in `crypto-bigint` 0.5.5: the patched 0.7.6 needs a newer `p256` than any release we can use. The code path is the P-256 signing for DPoP and Web Push on the user's own device. We ignore the advisory, record it here, and will drop the ignore once `p256` ships on the new `crypto-bigint`. This is a known open risk, not a fix.
 
+
+## 027: Appearance in the web client is a theme, an accent and a shape
+
+The web client used to offer the four themes in a select in the header. It now opens a display panel with the theme, an accent colour and the corner shape, saved as one JSON setting in the browser's store. Older builds saved the theme on its own, and that value is still read when the new setting is missing.
+
+The accent is one of the six presets from `design/tokens.json`, a colour the reader picks, or the theme's own. The presets are tuned for the dark themes: blue reaches 2.1:1 on the light background, under the 4.5:1 that text needs. Rather than warn and leave links unreadable, the client mixes the chosen accent toward black or white until it reaches 4.5:1 and says which colour it drew. The design crate's `contrast_warnings` still warns in the other clients, where a theme file can carry any pair; the browser controls change only the accent.
+
+The corner shape uses the `data-shape` switch the tokens file already defines, so `sharp`, `rounded` and `pill` come from `design/tokens.json` and nothing is duplicated.
+
+Not in this yet: importing and exporting theme files and share strings in the browser, and the same controls in the desktop, Android and iOS apps.

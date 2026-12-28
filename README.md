@@ -19,7 +19,9 @@ Pre-release (`0.1.0-alpha.4`). Read [PROGRESS.md](PROGRESS.md) for the exact sta
 
 A Rust core shared by every client: desktop (iced), Android (Compose), iOS (UIKit) and web (Svelte over WASM). Sign-in uses OAuth for both networks (atproto OAuth with PKCE, PAR and DPoP; Mastodon code flow with PKCE). Tokens go in the platform keystore or encrypted browser storage and are never logged.
 
-The look comes from [koko](https://github.com/74mdi/koko): Paper Mono, sharp corners by default, four built-in themes, and themes you can import.
+The look comes from [koko](https://github.com/74mdi/koko): Paper Mono, sharp corners by default, four built-in themes, and in the web app an accent and a corner shape of your own.
+
+![The display panel in the web app](docs/img/display-dark.png)
 
 Decisions and the reasons for them are in [docs/decisions.md](docs/decisions.md).
 

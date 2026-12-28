@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Nothing yet.
+- Web: a display panel for the theme, an accent of your own and the corner shape. An accent too faint for the current background is mixed toward black or white until links reach 4.5:1, and the panel says which colour it drew.
 
 ## 0.1.0
 
