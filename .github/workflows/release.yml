@@ -184,8 +184,16 @@ jobs:
         run: |
           count=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
           if [ "$count" -eq 0 ]; then echo "the release has no assets to sum"; exit 0; fi
+          want=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | select(.name != "SHA256SUMS")] | length')
           mkdir assets && cd assets
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern 'kokofeed-*'
           sha256sum kokofeed-* > SHA256SUMS
           cat SHA256SUMS
+          # A sums file that covers part of a release looks like a complete answer, so it is never
+          # uploaded unless it covers every asset on the release.
+          got=$(wc -l < SHA256SUMS)
+          if [ "$got" -ne "$want" ]; then
+            echo "the sums cover $got assets and the release has $want" >&2
+            exit 1
+          fi
           gh release upload "$GITHUB_REF_NAME" SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
