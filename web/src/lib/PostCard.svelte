@@ -15,6 +15,22 @@
     onopen?: () => void;
   } = $props();
 
+  // The body and the time are the two big targets on a row, so both open the thread. A link or a
+  // control inside the body keeps its own click, and the action row is never a target.
+  function openFromBody(event: MouseEvent) {
+    if (!onopen) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("a, button, video, audio")) return;
+    onopen();
+  }
+
+  function openFromKey(event: KeyboardEvent) {
+    if (!onopen) return;
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    onopen();
+  }
+
   let open = $state(false);
   let hidden = $derived(post.content_warning !== null && !open);
 
@@ -46,7 +62,13 @@
       <strong>{post.author.display_name ?? post.author.handle}</strong>
       <span class="dim">@{post.author.handle}</span>
     </div>
-    <span class="dim net">{post.network === "bluesky" ? "bsky" : "masto"} · <time datetime={new Date(post.created_at).toISOString()} title={new Date(post.created_at).toLocaleString()}>{when(post.created_at)}</time></span>
+    <span class="dim net">{post.network === "bluesky" ? "bsky" : "masto"} ·
+      {#if onopen}
+        <button class="time" onclick={onopen} title="Open the thread"><time datetime={new Date(post.created_at).toISOString()} title={new Date(post.created_at).toLocaleString()}>{when(post.created_at)}</time></button>
+      {:else}
+        <time datetime={new Date(post.created_at).toISOString()} title={new Date(post.created_at).toLocaleString()}>{when(post.created_at)}</time>
+      {/if}
+    </span>
   </header>
 
   {#if post.content_warning}
@@ -56,7 +78,12 @@
   {/if}
 
   {#if !hidden}
-    <div class="body"><Rich blocks={post.text.blocks} /></div>
+    {#if onopen}
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <div class="body openable" role="link" tabindex="0" onclick={openFromBody} onkeydown={openFromKey}><Rich blocks={post.text.blocks} /></div>
+    {:else}
+      <div class="body"><Rich blocks={post.text.blocks} /></div>
+    {/if}
     {#if post.media.length > 0}
       <div class="media">
         {#each post.media as m}
