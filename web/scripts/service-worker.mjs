@@ -41,8 +41,13 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
+    // A cache that is still being filled, or a navigation the shell was never meant to answer,
+    // must still reach the network. Answering with nothing is a failed navigation in the browser.
     event.respondWith(
-      caches.match(request).then((hit) => hit || caches.match("/app/index.html")),
+      caches
+        .match(request)
+        .then((hit) => hit || caches.match("/app/index.html"))
+        .then((hit) => hit || fetch(request)),
     );
     return;
   }

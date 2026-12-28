@@ -4,6 +4,13 @@
 
 Nothing yet.
 
+## 0.1.4
+
+The same work as 0.1.2 and 0.1.3, plus two defects that only a real release could surface, both found by running it.
+
+- Release: the publish step tried to upload a directory as an asset, because the deploy step unzipped the web bundle inside the folder that then gets attached to the release. The unzip now goes to a temporary folder, so the release carries the zip and the checksums and nothing else. That is why 0.1.3 did not publish; its number stays where it is.
+- Web: signing in on the deployed site failed at the callback with the browser reporting ERR_FAILED. The service worker answered a navigation it had no cached page for with nothing at all. It now falls back to the network for any navigation the cache cannot answer, which is what a cache that is still filling needed.
+
 ## 0.1.3
 
 Same changes as 0.1.2, which could not be published: its tag went out before the workflow that runs on a tag knew how to stop waiting for an iOS runner that never comes, so its run sat queued and was cancelled rather than left there. The number stays where it is; this is the release that carries the work.

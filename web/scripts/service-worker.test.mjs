@@ -28,6 +28,10 @@ test("a navigation with no cached page falls back to the app page", () => {
   assert.ok(source.includes('caches.match("/app/index.html")'));
 });
 
+test("a navigation the cache cannot answer still reaches the network", () => {
+  assert.ok(source.includes(".then((hit) => hit || fetch(request))"), "navigate handler falls back to fetch");
+});
+
 test("old caches are dropped on activate", () => {
   assert.ok(source.includes("keys.filter((key) => key !== CACHE)"));
 });

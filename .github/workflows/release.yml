@@ -99,8 +99,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          cd out && unzip -q kokofeed-web-*.zip && cd ..
-          rm -rf site/app && cp -r "out/kokofeed-web" site/app
+          unzip -q out/kokofeed-web-*.zip -d /tmp/site
+          rm -rf site/app && cp -r /tmp/site/kokofeed-web site/app
           npx --yes wrangler pages deploy site --project-name kokofeed --branch main --commit-hash "$GITHUB_SHA" --commit-message "$GITHUB_REF_NAME"
       - name: publish the release
         env:
