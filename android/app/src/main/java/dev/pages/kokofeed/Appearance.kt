@@ -4,9 +4,14 @@ import android.content.Context
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
@@ -84,6 +89,41 @@ val SHAPES: Map<String, List<Int>> = linkedMapOf(
     "pill" to listOf(16, 22, 30, 18),
 )
 
+/** The fonts the row offers: the bundled Paper Mono, or the system's own. */
+val FONTS: List<String> = listOf("mono", "system")
+
+/** The spacing choices, as a multiplier on every dp the screen is laid out in. */
+val DENSITIES: Map<String, Float> = linkedMapOf("comfortable" to 1f, "compact" to 0.9f)
+
+/** The bundled Paper Mono, in the two weights the design uses. */
+val PAPER_MONO: FontFamily = FontFamily(
+    Font(R.font.paper_mono_regular, FontWeight.Normal),
+    Font(R.font.paper_mono_medium, FontWeight.Medium),
+)
+
+/** Every type style in one family, so a font pick moves the whole screen at once. */
+fun typography(family: FontFamily): Typography {
+    val base = Typography()
+    fun of(style: TextStyle) = style.copy(fontFamily = family)
+    return Typography(
+        displayLarge = of(base.displayLarge),
+        displayMedium = of(base.displayMedium),
+        displaySmall = of(base.displaySmall),
+        headlineLarge = of(base.headlineLarge),
+        headlineMedium = of(base.headlineMedium),
+        headlineSmall = of(base.headlineSmall),
+        titleLarge = of(base.titleLarge),
+        titleMedium = of(base.titleMedium),
+        titleSmall = of(base.titleSmall),
+        bodyLarge = of(base.bodyLarge),
+        bodyMedium = of(base.bodyMedium),
+        bodySmall = of(base.bodySmall),
+        labelLarge = of(base.labelLarge),
+        labelMedium = of(base.labelMedium),
+        labelSmall = of(base.labelSmall),
+    )
+}
+
 /** The text sizes the row offers, as a multiplier on every type style. */
 val SCALES: Map<String, Float> = linkedMapOf("small" to 0.9f, "normal" to 1f, "large" to 1.15f)
 
@@ -93,6 +133,8 @@ data class Appearance(
     val accent: String? = null,
     val shape: String = "sharp",
     val scale: Float = 1f,
+    val font: String = "mono",
+    val density: String = "comfortable",
 )
 
 private const val PREFS = "kokofeed"
@@ -100,6 +142,8 @@ private const val KEY_THEME = "theme"
 private const val KEY_ACCENT = "accent"
 private const val KEY_SHAPE = "shape"
 private const val KEY_SCALE = "scale"
+private const val KEY_FONT = "font"
+private const val KEY_DENSITY = "density"
 
 fun loadAppearance(context: Context): Appearance {
     val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -107,7 +151,9 @@ fun loadAppearance(context: Context): Appearance {
     val shape = saved.getString(KEY_SHAPE, null)?.takeIf { SHAPES.containsKey(it) } ?: "sharp"
     val accent = saved.getString(KEY_ACCENT, null)?.takeIf { parseHex(it) != null }
     val scale = saved.getFloat(KEY_SCALE, 1f).takeIf { it in SCALES.values } ?: 1f
-    return Appearance(theme, accent, shape, scale)
+    val font = saved.getString(KEY_FONT, null)?.takeIf { it in FONTS } ?: "mono"
+    val density = saved.getString(KEY_DENSITY, null)?.takeIf { DENSITIES.containsKey(it) } ?: "comfortable"
+    return Appearance(theme, accent, shape, scale, font, density)
 }
 
 fun saveAppearance(context: Context, appearance: Appearance) {
@@ -116,6 +162,8 @@ fun saveAppearance(context: Context, appearance: Appearance) {
         .putString(KEY_THEME, appearance.theme)
         .putString(KEY_SHAPE, appearance.shape)
         .putFloat(KEY_SCALE, appearance.scale)
+        .putString(KEY_FONT, appearance.font)
+        .putString(KEY_DENSITY, appearance.density)
         .putString(KEY_ACCENT, appearance.accent)
         .apply()
 }

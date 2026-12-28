@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -139,11 +140,19 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        MaterialTheme(colorScheme = scheme(appearance), shapes = shapes(appearance)) {
+        MaterialTheme(
+            colorScheme = scheme(appearance),
+            shapes = shapes(appearance),
+            typography = if (appearance.font == "mono") typography(PAPER_MONO) else Typography(),
+        ) {
         val base = LocalDensity.current
         val picked = if (appearance.scale > 0f) appearance.scale else 1f
+        val spacing = DENSITIES[appearance.density] ?: 1f
         CompositionLocalProvider(
-            LocalDensity provides Density(density = base.density, fontScale = base.fontScale * picked),
+            LocalDensity provides Density(
+                density = base.density * spacing,
+                fontScale = base.fontScale * picked,
+            ),
         ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -284,6 +293,20 @@ class MainActivity : ComponentActivity() {
                 for ((name, value) in SCALES) {
                     TextButton(onClick = { onPick(appearance.copy(scale = value)) }) {
                         Text(if (appearance.scale == value) "$name *" else name, style = small)
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (key in FONTS) {
+                    TextButton(onClick = { onPick(appearance.copy(font = key)) }) {
+                        Text(if (appearance.font == key) "$key *" else key, style = small)
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (key in DENSITIES.keys) {
+                    TextButton(onClick = { onPick(appearance.copy(density = key)) }) {
+                        Text(if (appearance.density == key) "$key *" else key, style = small)
                     }
                 }
             }
