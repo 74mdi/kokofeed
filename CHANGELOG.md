@@ -2,7 +2,15 @@
 
 ## Unreleased
 
-- Web: a hashtag now opens the page that lists it, in a new tab, so the accent colour means a link and not a word that does nothing. The model carries the target for a tag: Mastodon takes it from the tag anchor the server sends, Bluesky from its own appview, `https://bsky.app/hashtag/<tag>`, because a Bluesky facet carries no link of its own.
+Nothing yet.
+
+## 0.1.2
+
+Two controls that looked like links and did nothing are links now, and a broken iOS build can hold a release again.
+
+- Web: a mention opens the account it names, in a new tab.
+- Web and model: a hashtag opens the page that lists it, in a new tab. `Inline::Hashtag` now carries a target: Mastodon sends the tag anchor, and Bluesky, whose facet has no link of its own, gets `https://bsky.app/hashtag/<tag>`. Both URL shapes were checked in a browser, not with curl: bsky.app answers 200 with the same shell for a real tag and a nonsense one, while the rendered page says "Hashtag — Bluesky" and "#rust Top Latest", and mastodon.social/tags/rust is titled "#rust - Mastodon.social".
+- Release: the release workflow gates on the iOS build failing, not on the macOS runner being missing. A cancelled iOS job means no runner was granted and the release goes ahead; a failed one holds it. The release notes say which happened.
 
 ## 0.1.1
 
