@@ -173,3 +173,13 @@ The same check on the same day found three serde_json advisories (RUSTSEC-2026-0
 The desktop client saves the theme preset, the accent and the corner shape to `appearance.json` in the platform config directory: `%APPDATA%\kokofeed` on Windows, `~/Library/Application Support/kokofeed` on macOS, and `$XDG_CONFIG_HOME/kokofeed` or `~/.config/kokofeed` on Linux. `KOKOFEED_CONFIG_DIR` overrides all of them, which is how the headless screenshot run picks a look without touching a real profile.
 
 The file holds no secrets, so it is not encrypted and does not go through the keystore. A missing file, a broken file and a key this build does not know all fall back to the default look instead of refusing to start. The accent is stored as hex and applied through the design crate's `with_accent`, which also flips the text colour on top of it; an accent that will not parse leaves the preset's own.
+
+## 030: The service worker caches the app, never the timeline
+
+The web client registers a service worker at `/app/sw.js` with the scope `/app/`. The build writes the worker after vite finishes, from the list of files that build actually made, so the precache list is never a hand kept list that drifts. The cache name carries a hash of that list, and the worker drops every other cache on activate.
+
+What it does not cache matters as much as what it does. Only same-origin GET requests are considered, so every call to a PDS or a Mastodon instance goes to the network untouched: those answers belong to a signed-in account and a stale copy would show the wrong thing. Account secrets stay where they were, in IndexedDB under a non-extractable AES key; the worker never touches them.
+
+The app font lives beside the marketing site rather than in the app, so the build copies `PaperMono-var.subset.woff2` into the app output and the worker carries it. Offline the app therefore keeps its own type, not a fallback.
+
+Verification: the build was served on a local port in headless Chromium, the worker was allowed to install, the server was then killed, and the page reloaded. It came back with its own font and the sign-in screen. Playwright's offline emulation was not usable for this: it fails the navigation before the worker is asked, which looks like a broken worker when the worker is fine.
