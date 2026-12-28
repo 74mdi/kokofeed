@@ -391,3 +391,26 @@ Verified on the redroid emulator with one build: tapping loose spreads the appea
 the hint under the Continue button, tapping tight packs them
 (`docs/img/android-lines-loose.png`, `docs/img/android-lines-tight.png`). The app was never signed
 in, so a timeline at either line height is untested.
+
+## 042: A local server for the first signed-in run
+
+No client had ever held a session, so every theme field was checked against a sign-in screen. The
+answer is a server of our own rather than the person's account: GoToSocial 0.22.6 in a container,
+SQLite, one test account, and four statuses written from the client's own compose.
+
+The client refuses non-public addresses on purpose (decision 013): the instance domain must be
+https and must not be a loopback or a local name, which is what stops a feed entry from pointing the
+app at something on the machine it runs on. That check stays. The test rig works with it rather than
+around it: the server presents a self-signed certificate for `kf.local.test`, and the browser under
+test maps that name to the local port with `--host-resolver-rules`, ignoring certificate errors.
+To the client the instance is an ordinary https host, so the OAuth flow, the CORS preflights, the
+token exchange and every API call are the real ones.
+
+What this proves: sign-in over the Mastodon authorization-code flow, token storage, the home
+timeline, and the display panel's line height, text size and spacing drawn against real posts
+(`docs/img/web-signed-in.png`, `docs/img/web-signed-in-lines-loose.png`,
+`docs/img/web-signed-in-lines-tight.png`).
+
+What it does not prove: anything Bluesky, anything on the desktop, Android or iOS apps, paging,
+threads, search, notifications, posting an image, and how the client behaves against a large
+instance. The account is a throwaway on a machine that will be wiped, not a person's account.

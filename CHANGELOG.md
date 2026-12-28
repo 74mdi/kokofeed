@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Web: the first signed-in run. Against a GoToSocial server on the build host, the client went through the real OAuth flow, posted four statuses through the Mastodon API and drew them in the timeline, and the display panel's line height, text size and spacing were checked against those posts rather than a sign-in screen.
 - Android: the appearance row picks the line height (tight, normal, loose), saved with the text size, font and spacing. The three are kept apart: the text size scales the font, the line height scales the space between lines, and the spacing scales the gaps between elements.
 - Web: a display panel for the theme, an accent of your own and the corner shape. An accent too faint for the current background is mixed toward black or white until links reach 4.5:1, and the panel says which colour it drew.
 - Desktop: the same appearance controls (four themes, an accent, three corner shapes), saved to a small file in the platform config directory and applied at boot. The app was launched for the first time, under Xvfb, and the sign-in screen and the appearance row render.
