@@ -59,6 +59,12 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 - [ ] No profile of memory use or startup time for any client; none has been launched.
 - [ ] Mastodon has never run against a real account. Bluesky has, only through the scripted core run.
 
+## Next batches, in order
+
+1. **Desktop rich text.** The desktop draws post text as plain text, so a mention, a hashtag and a link are indistinguishable there, while the web draws all three. This is the largest parity gap in the client and the one a person notices first. Done means: mentions in the theme's mention colour, hashtags in it too, links in the accent, the same three the web draws, all through the design crate rather than a second parse; and a frame in `docs/img/` showing one post with all three, taken after `scripts/check-capture.py` passes.
+2. **The two release gaps that need a runner**, and are not work: the macOS archive attaching to a published release after the fact, and the release gate's deadline branch firing for real. Both are recorded above; the next tagged run that gets a macOS runner settles the first, and the next one that does not settles the second.
+3. Whatever the next release surfaces. The last three releases each found a defect that no local check could see, so this slot stays open on purpose.
+
 ## Not started
 
 Phases 5 to 8 from the brief, and the rest of phase 4. No client builds exist yet.
