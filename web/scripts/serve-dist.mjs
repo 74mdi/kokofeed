@@ -52,9 +52,10 @@ createServer(async (req, res) => {
     res.end(body);
     return;
   }
-  // A path that names a folder gets the redirect Pages would give, not the shell.
-  const asFolder = await file(join(target, "index.html"));
-  if (asFolder && !path.endsWith("/")) {
+  // A path that names a folder gets the redirect Pages would give, not the shell. Pages does this
+  // for any folder, whether or not the folder has a page in it, and the OAuth callback path is one.
+  const isFolder = await stat(target).then((info) => info.isDirectory()).catch(() => false);
+  if (isFolder && !path.endsWith("/")) {
     res.writeHead(308, { location: `${path}/${url.search}` });
     res.end();
     return;

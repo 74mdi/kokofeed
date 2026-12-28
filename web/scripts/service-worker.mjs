@@ -44,15 +44,20 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
-    // A cache that is still being filled, or a navigation the shell was never meant to answer,
-    // must still reach the network. Answering with nothing is a failed navigation in the browser.
+    // The rule, because it is easy to break and the failure is invisible: a service worker cannot
+    // follow a redirect for a navigation it fetches itself. fetch(request) hands the browser a
+    // redirect it will not act on, and the navigation fails with ERR_FAILED and no page at all.
+    // The site answers the OAuth callback with a redirect, so every navigation except the app's own
+    // address goes to the network rather than through this worker's fetch. The app's own address is
+    // cache-first so it still opens with no network, and a navigation both routes fail lands on the
+    // offline page rather than on nothing.
+    const shell = url.pathname === "/app" || url.pathname === "/app/" || url.pathname === "/app/index.html";
     event.respondWith(
-      caches
-        .match(request)
-        .then((hit) => hit || caches.match("/app/index.html"))
-        .then((hit) => hit || fetch(request))
-        .catch(
-          () =>
+      (shell ? caches.match("/app/index.html").then((hit) => hit || fetch(request)) : fetch(request))
+        .catch(() => caches.match("/app/index.html"))
+        .then(
+          (hit) =>
+            hit ||
             new Response(OFFLINE_PAGE, {
               status: 503,
               headers: { "content-type": "text/html; charset=utf-8" },

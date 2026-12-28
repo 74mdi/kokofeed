@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Web: a navigation the service worker cannot answer from its cache or the network now lands on a short page that says so, instead of the browser's blank failure.
+- Web: signing in on the deployed site works again. The service worker was fetching the OAuth callback navigation itself, and a worker cannot follow a redirect for a navigation, so the browser reported ERR_FAILED with no page at all; every navigation except the app's own address now goes to the network, and a navigation both the cache and the network fail lands on a short page that says so.
 - Release: a check refuses to publish if the release folder holds anything but release files, which is the shape of the defect that stopped 0.1.3.
 - Local checks: the built client is served the way the deployed site serves it (only files that exist, the shell only on the app's routes, a 308 where a folder is named), so a path production would refuse cannot pass locally.
 
