@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Checks: a capture path is validated against blocks of known colour before any screenshot is used to claim something about colour.
 - Release: the checksums file is built whatever the desktop jobs do, so a macOS runner that never comes no longer leaves a published release with sums covering one asset and four others uncovered.
 
 ## 0.1.5
