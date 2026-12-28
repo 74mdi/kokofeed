@@ -14,21 +14,14 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  # macOS runners are often refused before a step runs, which says nothing about the code. The
+  # first job is allowed to fail for that reason and the second is only asked for when the first
+  # did not succeed, so one good build is enough and a run with no runner at all still ends red.
   build:
-    # macOS runners are often refused before a step runs. Two requests, a minute apart, give the
-    # workflow a second chance without pretending a cancelled first attempt passed: the first is
-    # allowed to fail, the second decides.
-    name: build (attempt ${{ matrix.attempt }})
-    strategy:
-      fail-fast: false
-      matrix:
-        attempt: [1, 2]
-    continue-on-error: ${{ matrix.attempt == 1 }}
+    name: build
+    continue-on-error: true
     runs-on: macos-latest
-    steps:
-      - name: wait before the second request
-        if: matrix.attempt == 2
-        run: sleep 60
+    steps: &ios-steps
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: "aarch64-apple-ios,aarch64-apple-ios-sim" }
@@ -42,3 +35,10 @@ jobs:
           xcodegen generate
           xcodebuild build -project Kokofeed.xcodeproj -scheme Kokofeed -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO
+
+  build-again:
+    name: build (second attempt)
+    needs: build
+    if: needs.build.result != 'success'
+    runs-on: macos-latest
+    steps: *ios-steps
