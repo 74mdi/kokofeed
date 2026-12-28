@@ -382,14 +382,25 @@ line heights included. The line height pick could ride the same lever, but then 
 the same number and the second would undo the first. It scales the typography instead: every style's
 line height is multiplied by the pick's factor, which moves the gap between lines and nothing else.
 
-Only values that are `sp` are scaled. Material's typography carries some unitless line heights, and
-multiplying one of those made the app crash to the launcher on the first tap, so the helper checks
-`style.lineHeight.isSp` and leaves anything else alone. Text size multiplies the font, line height
-multiplies the leading, spacing multiplies the gaps, and the three do not fight.
+The line height is derived from the font size rather than scaled from Material's own: each style
+keeps its size and gets `fontSize * pick` as its leading. That is what tight, normal and loose mean,
+and it needs nothing from the unit a style happens to carry.
 
-Verified on the redroid emulator with one build: tapping loose spreads the appearance rows and wraps
-the hint under the Continue button, tapping tight packs them
-(`docs/img/android-lines-loose.png`, `docs/img/android-lines-tight.png`). The app was never signed
+The first attempt scaled the existing line heights instead, and checked `TextUnit.isSp` to leave the
+unitless ones alone, because multiplying a unitless height had crashed the app to the launcher on the
+first tap. `androidx.compose.ui.unit.isSp` does not resolve in this Compose version, so the android
+CI job failed on it and `main` was red for one commit (d039e6b fixed it). The local build that had
+reported success on that file did not compile it; restoring the line and rebuilding locally
+reproduces the CI error exactly, which is how that was settled rather than guessed.
+
+Text size multiplies the font, line height sets the leading, spacing multiplies the gaps, and the
+three do not fight.
+
+Verified on the redroid emulator, after the derivation above: tapping loose spreads the appearance
+rows and pushes the hint past the bottom of the screen, tapping tight packs them so the hint fits on
+one line, with the app confirmed as the focused window before each screen was read
+(`docs/img/android-lines-loose.png`, `docs/img/android-lines-tight.png`). The earlier pair of
+screenshots was taken against the scaled-Material version and was replaced, not kept. The app was never signed
 in, so a timeline at either line height is untested.
 
 ## 042: A local server for the first signed-in run
