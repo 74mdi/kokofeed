@@ -295,5 +295,4 @@ the accent already did.
 Verified in headless Chromium against a local build: clicking System, Large and Compact changed the
 computed body font to the system stack, the size to 14.95px (13px at 1.15) and the root density to
 compact, and a reload kept all three (screenshots `docs/img/web-panel.png` and
-`docs/img/web-panel-type.png`). `svelte-check` is clean and 29 web tests pass. The line height is
-the one field still reachable only through a theme file.
+`docs/img/web-panel-type.png`). `svelte-check` is clean and 29 web tests pass. The line height got the same row a step later (tight 1.3, normal 1.5, loose 1.8), so every field the panel can draw is now reachable without a file: the computed line box moved from 16.9px to 23.4px on a 13px size and the choice survived a reload.
