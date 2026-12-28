@@ -183,3 +183,11 @@ What it does not cache matters as much as what it does. Only same-origin GET req
 The app font lives beside the marketing site rather than in the app, so the build copies `PaperMono-var.subset.woff2` into the app output and the worker carries it. Offline the app therefore keeps its own type, not a fallback.
 
 Verification: the build was served on a local port in headless Chromium, the worker was allowed to install, the server was then killed, and the page reloaded. It came back with its own font and the sign-in screen. Playwright's offline emulation was not usable for this: it fails the navigation before the worker is asked, which looks like a broken worker when the worker is fine.
+
+## 031: The Android palettes are written out in Kotlin, with a check to keep them true
+
+The web client reads `design/tokens.json` at build time and the desktop client at compile time. Android cannot do either without a generator in the gradle build, so the four palettes, the six accents and the three shape sets are written out in `Appearance.kt`.
+
+Writing them out invites drift, so `scripts/check-android-theme.py` reads both files and fails when a colour, an accent or a radius no longer matches. It runs in the CI site job next to the metadata and prose checks, which means a tokens change that skips Android goes red before it reaches main.
+
+The chosen look is saved in shared preferences under the app's own file, not in the keystore: it holds no secrets. An accent is stored as hex like the other clients, and an unreadable value falls back to the preset's own accent rather than refusing to start.
