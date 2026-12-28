@@ -55,6 +55,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 scripts/check-metadata.py
       - run: python3 scripts/check-android-theme.py
+      - run: python3 scripts/check-theme-tokens.py
       - run: python3 scripts/prose-check.py
   secrets:
     runs-on: ubuntu-latest

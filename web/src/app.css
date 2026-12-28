@@ -63,7 +63,8 @@ article header { display: flex; align-items: center; gap: var(--space-2); }
 .body p { margin: 0 0 var(--space-2); }
 .body blockquote { margin: 0 0 var(--space-2); padding-left: var(--space-3); border-left: 2px solid var(--line); color: var(--ink2); }
 .body pre { background: var(--surface); padding: var(--space-2); overflow-x: auto; }
-.mention, .tag { color: var(--accent); }
+/* The design system draws a mention in its own colour, not the link colour. */
+.mention, .tag { color: var(--mention); }
 .emoji { height: 1.2em; vertical-align: text-bottom; }
 .cw { margin-top: var(--space-2); background: var(--surface); width: 100%; text-align: left; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); color: var(--warn); }
 .media { display: grid; gap: var(--space-1); margin-top: var(--space-2); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
@@ -82,7 +83,7 @@ footer button.on { color: var(--accent); }
 .compose .send { padding: 0 var(--space-4); min-height: 32px; }
 .over { color: var(--danger); }
 .bar2 { padding: 0 var(--space-2); border-bottom: 1px solid var(--line); }
-.focus { background: var(--surface); }
+.focus { background: var(--highlight); }
 .reply { border-left: 1px solid var(--line); }
 
 .search { display: flex; gap: 0.5rem; }

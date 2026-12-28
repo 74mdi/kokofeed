@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Web: a mention and a hashtag draw in the design system's own colour rather than the link colour, so they read as different things from a link, and the focused post in a thread uses the theme's highlight. This was a call on this side rather than a request, so say if you would rather mentions stayed the same colour as links.
+- Checks: a colour token that no client draws now fails the build instead of sitting in the design system looking used.
 - Web: composing, searching, the profile view and notifications were run signed in on the deployed build and each answered 200, with the frames in `docs/img/web-live-*.png`.
 - Checks: a capture path is validated against blocks of known colour before any screenshot is used to claim something about colour.
 - Release: the checksums file is built whatever the desktop jobs do, so a macOS runner that never comes no longer leaves a published release with sums covering one asset and four others uncovered.
