@@ -459,3 +459,16 @@ after it. The label does not wrap, and the column is wide enough for the longest
 
 Checked in the running window under Xvfb: five rows, labels in one column, controls starting at one
 x, the path showing the whole name before the buttons (`docs/img/desktop-panel-grid.png`).
+
+## 045: A failure on screen is a sentence, not a stack
+
+The window printed `acct-28656170e993c7c6: the server said no (530): no reason given`, which is an
+internal account id, the transport's phrasing and the absence of a reason, one after another. None of
+it helps the person reading it, and all of it makes the app look broken rather than out of touch with
+a server.
+
+`plain_problem` maps the core's error to one sentence: a server that could not be reached says so and
+suggests the address may have changed; a keystore that did not answer says that; an account that is
+gone says it has to be added again. The raw error, id and status included, goes to stderr for
+diagnosis. Checked in the running window with the test server torn down: one sentence in the window,
+the detail in the log.

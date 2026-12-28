@@ -160,7 +160,8 @@ impl App {
                     .map_err(|e| e.to_string())?;
                 let mut problems: Vec<String> = Vec::new();
                 for (id, e) in &home.failures {
-                    problems.push(format!("{}: {e}", id.0));
+                    eprintln!("kokofeed: {id:?} could not load: {e}");
+                    problems.push(plain_problem(e));
                 }
                 Ok(Box::new(HomeData {
                     items: home
@@ -505,10 +506,7 @@ impl App {
                 button(self.words("Clear").size(self.scaled(11))).on_press(Message::ClearTheme),
             );
         }
-        let mut block = Column::new()
-            .spacing(self.spaced(2))
-            .push(self.words("Theme file").size(self.scaled(11)).color(dim))
-            .push(line);
+        let mut block = Column::new().spacing(self.spaced(2)).push(line);
         if let Some(note) = &self.notice {
             block = block.push(
                 self.words(note.clone())
@@ -799,6 +797,26 @@ fn theme_for(prefs: &Prefs) -> Theme {
     };
     theme.radii = prefs.radii();
     theme
+}
+
+/// What a failure looks like to the person reading the window. The detail, with its
+/// account id and status code, goes to the log instead of onto the screen.
+fn plain_problem(e: &kokofeed_core::CoreError) -> String {
+    use kokofeed_core::CoreError as E;
+    match e {
+        E::Mastodon(_) | E::Bluesky(_) => {
+            "Couldn't reach that server. It may be offline, or the address may have changed."
+                .to_owned()
+        }
+        E::Secrets(_) => {
+            "The system keystore didn't answer, so this account can't be used right now.".to_owned()
+        }
+        E::UnknownAccount => "That account is no longer signed in.".to_owned(),
+        E::Corrupt(_) => {
+            "The saved sign-in for this account is damaged, so it has to be added again.".to_owned()
+        }
+        _ => "That didn't work just now. It usually works on the next refresh.".to_owned(),
+    }
 }
 
 /// The built-in theme is checked by a test, so a failure here means the build is broken.
