@@ -455,7 +455,8 @@ mod html_tests {
             target: "https://example.social/@ana".to_owned()
         }));
         assert!(inlines.contains(&Inline::Hashtag {
-            tag: "rust".to_owned()
+            tag: "rust".to_owned(),
+            target: "https://example.social/tags/rust".to_owned()
         }));
     }
 

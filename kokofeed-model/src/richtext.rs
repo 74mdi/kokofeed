@@ -31,7 +31,9 @@ pub enum Inline {
     Text { text: String, style: TextStyle },
     LineBreak,
     Mention { label: String, target: String },
-    Hashtag { tag: String },
+    /// A hashtag carries the page that lists it, so a client can make it a link rather than a
+    /// coloured word that does nothing.
+    Hashtag { tag: String, target: String },
     Link { text: String, url: String },
     Emoji { shortcode: String, url: String },
 }
@@ -92,7 +94,7 @@ fn inline_plain(i: &Inline) -> String {
         Inline::Text { text, .. } | Inline::Link { text, .. } => text.clone(),
         Inline::LineBreak => "\n".into(),
         Inline::Mention { label, .. } => label.clone(),
-        Inline::Hashtag { tag } => format!("#{tag}"),
+        Inline::Hashtag { tag, .. } => format!("#{tag}"),
         Inline::Emoji { shortcode, .. } => format!(":{shortcode}:"),
     }
 }

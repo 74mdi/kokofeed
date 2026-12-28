@@ -29,7 +29,10 @@ fn rich_text_plain_form_keeps_tags_and_emoji() {
     let rt = RichText {
         blocks: vec![Block::Paragraph {
             inlines: vec![
-                Inline::Hashtag { tag: "rust".into() },
+                Inline::Hashtag {
+                    tag: "rust".into(),
+                    target: "https://example.social/tags/rust".into(),
+                },
                 Inline::plain(" "),
                 Inline::Emoji {
                     shortcode: "blob".into(),

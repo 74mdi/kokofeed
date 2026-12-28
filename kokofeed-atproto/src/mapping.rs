@@ -523,8 +523,10 @@ fn facet_inline(feature: &Value, label: &str) -> Inline {
         }
     } else if kind.ends_with("#tag") {
         if let Some(tag) = field("tag") {
+            // Bluesky's own appview is where a tag is listed, and the facet carries no link of its own.
             return Inline::Hashtag {
                 tag: tag.to_owned(),
+                target: format!("https://bsky.app/hashtag/{}", tag.to_owned()),
             };
         }
     }

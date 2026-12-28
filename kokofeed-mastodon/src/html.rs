@@ -443,7 +443,7 @@ impl<'a> Builder<'a> {
         let style = self.style();
         let tag = visible.trim_start_matches('#').to_owned();
         let inline = match link.href {
-            Some(_) if link.hashtag && !tag.is_empty() => Inline::Hashtag { tag },
+            Some(url) if link.hashtag && !tag.is_empty() => Inline::Hashtag { tag, target: url },
             Some(url) if link.mention && !visible.is_empty() => Inline::Mention {
                 label: visible,
                 target: url,

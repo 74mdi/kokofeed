@@ -19,7 +19,7 @@
     {:else if part.kind === "mention"}
       {#if safe(part.target)}<a class="mention" href={part.target} target="_blank" rel="noopener noreferrer nofollow">{part.label}</a>{:else}<span class="mention">{part.label}</span>{/if}
     {:else if part.kind === "hashtag"}
-      <span class="tag">#{part.tag}</span>
+      {#if safe(part.target)}<a class="tag" href={part.target} target="_blank" rel="noopener noreferrer nofollow">#{part.tag}</a>{:else}<span class="tag">#{part.tag}</span>{/if}
     {:else if part.kind === "link"}
       {#if safe(part.url)}<a href={part.url} target="_blank" rel="noopener noreferrer nofollow">{part.text}</a>{:else}{part.text}{/if}
     {:else if part.kind === "emoji"}

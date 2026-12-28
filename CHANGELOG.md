@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Nothing yet.
+- Web: a hashtag now opens the page that lists it, in a new tab, so the accent colour means a link and not a word that does nothing. The model carries the target for a tag: Mastodon takes it from the tag anchor the server sends, Bluesky from its own appview, `https://bsky.app/hashtag/<tag>`, because a Bluesky facet carries no link of its own.
 
 ## 0.1.1
 

@@ -12,7 +12,7 @@ export type Inline =
   | { kind: "text"; text: string; style: { bold: boolean; italic: boolean; code: boolean } }
   | { kind: "line_break" }
   | { kind: "mention"; label: string; target: string }
-  | { kind: "hashtag"; tag: string }
+  | { kind: "hashtag"; tag: string; target: string }
   | { kind: "link"; text: string; url: string }
   | { kind: "emoji"; shortcode: string; url: string };
 

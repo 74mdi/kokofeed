@@ -1157,7 +1157,8 @@ mod mapping_tests {
             url: "https://example.com/x".to_owned()
         }));
         assert!(parts.contains(&Inline::Hashtag {
-            tag: "cool".to_owned()
+            tag: "cool".to_owned(),
+            target: "https://bsky.app/hashtag/cool".to_owned()
         }));
         assert!(parts.contains(&Inline::Mention {
             label: "@you.test".to_owned(),
