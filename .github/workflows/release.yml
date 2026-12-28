@@ -102,6 +102,8 @@ jobs:
           unzip -q out/kokofeed-web-*.zip -d /tmp/site
           rm -rf site/app && cp -r /tmp/site/kokofeed-web site/app
           npx --yes wrangler pages deploy site --project-name kokofeed --branch main --commit-hash "$GITHUB_SHA" --commit-message "$GITHUB_REF_NAME"
+      - name: the release folder holds only release files
+        run: python3 scripts/check-release-assets.py out
       - name: publish the release
         env:
           GH_TOKEN: ${{ github.token }}

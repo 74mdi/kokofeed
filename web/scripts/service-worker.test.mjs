@@ -32,6 +32,11 @@ test("a navigation the cache cannot answer still reaches the network", () => {
   assert.ok(source.includes(".then((hit) => hit || fetch(request))"), "navigate handler falls back to fetch");
 });
 
+test("a navigation the cache and the network both fail still lands on a page", () => {
+  assert.ok(source.includes("OFFLINE_PAGE"), "the worker carries an offline page");
+  assert.ok(source.includes(".catch("), "the navigate handler catches a failed fetch");
+});
+
 test("old caches are dropped on activate", () => {
   assert.ok(source.includes("keys.filter((key) => key !== CACHE)"));
 });
