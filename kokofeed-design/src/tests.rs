@@ -166,3 +166,32 @@ fn accent_picks_readable_text_colour() {
     assert_eq!(dark_accent.colors.on_accent, Color::rgb(255, 255, 255));
     assert!(dark().with_accent("blue").is_err());
 }
+
+#[test]
+fn compose_applies_the_accent_and_the_shape() {
+    let theme = compose(Preset::Light, Some("#b897d8"), Shape::Pill).unwrap();
+    assert_eq!(theme.radii, Radii::PILL);
+    assert_eq!(theme.colors.accent.to_hex(), "#b897d8");
+    assert_eq!(theme.colors.link.to_hex(), "#b897d8");
+}
+
+#[test]
+fn compose_without_an_accent_keeps_the_presets_own() {
+    let plain = Theme::preset(Preset::Dark).unwrap();
+    let theme = compose(Preset::Dark, None, Shape::Rounded).unwrap();
+    assert_eq!(theme.colors.accent, plain.colors.accent);
+    assert_eq!(theme.radii, Radii::ROUNDED);
+}
+
+#[test]
+fn compose_refuses_an_accent_it_cannot_read() {
+    assert!(compose(Preset::Dark, Some("not a colour"), Shape::Sharp).is_err());
+}
+
+#[test]
+fn every_shape_key_round_trips() {
+    for shape in Shape::ALL {
+        assert_eq!(Shape::from_key(shape.key()), shape);
+    }
+    assert_eq!(Shape::from_key("hexagon"), Shape::Sharp);
+}

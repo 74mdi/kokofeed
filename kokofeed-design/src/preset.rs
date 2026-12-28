@@ -148,3 +148,53 @@ pub fn accent_presets() -> Result<Vec<(String, Color)>, ThemeError> {
         .map(|(k, v)| Ok((k, Color::parse(&v)?)))
         .collect()
 }
+
+/// The corner shape the appearance controls offer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shape {
+    Sharp,
+    Rounded,
+    Pill,
+}
+
+impl Shape {
+    pub const ALL: [Shape; 3] = [Shape::Sharp, Shape::Rounded, Shape::Pill];
+
+    /// The key this shape is written as in a saved look.
+    pub fn key(self) -> &'static str {
+        match self {
+            Shape::Sharp => "sharp",
+            Shape::Rounded => "rounded",
+            Shape::Pill => "pill",
+        }
+    }
+
+    /// The corner radii this shape draws with.
+    pub fn radii(self) -> Radii {
+        match self {
+            Shape::Sharp => Radii::SHARP,
+            Shape::Rounded => Radii::ROUNDED,
+            Shape::Pill => Radii::PILL,
+        }
+    }
+
+    /// The shape a saved key names, or sharp corners for a key this build does not know.
+    pub fn from_key(key: &str) -> Shape {
+        Shape::ALL
+            .into_iter()
+            .find(|shape| shape.key() == key)
+            .unwrap_or(Shape::Sharp)
+    }
+}
+
+/// A theme from the three choices the appearance controls offer: a preset, an accent that
+/// replaces the preset's own, and a corner shape.
+pub fn compose(preset: Preset, accent: Option<&str>, shape: Shape) -> Result<Theme, ThemeError> {
+    let theme = Theme::preset(preset)?;
+    let mut theme = match accent {
+        Some(hex) => theme.with_accent(hex)?,
+        None => theme,
+    };
+    theme.radii = shape.radii();
+    Ok(theme)
+}
