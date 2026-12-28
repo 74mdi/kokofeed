@@ -425,3 +425,23 @@ timeline, and the display panel's line height, text size and spacing drawn again
 What it does not prove: anything Bluesky, anything on the desktop, Android or iOS apps, paging,
 threads, search, notifications, posting an image, and how the client behaves against a large
 instance. The account is a throwaway on a machine that will be wiped, not a person's account.
+
+## 043: The desktop signed in over a tunnel, with a keyring
+
+The desktop client checks certificates and has no ignore flag, so the self-signed local server from
+decision 042 could not serve it. The same container was put behind an ephemeral Cloudflare quick
+tunnel with a random name: a real https hostname, a real certificate, and nothing of the person's
+attached to it. The window then did what it does in the field: registered an app on the instance,
+opened the authorize page in the system browser, listened on a loopback port for the callback,
+exchanged the code with PKCE, and stored the token.
+
+Two host-side facts that made the run possible, and that a person on a desktop will not have to
+think about: the system browser is chosen through `BROWSER`, so a logged shim can hand the URL to
+the harness, and the keyring needs a running Secret Service. Without one the window shows the
+keyring error in place of the timeline, which is the behaviour the off-thread keystore change gave
+us; it is honest but it does mean a bare headless Linux box cannot hold a session.
+
+Verified: the window drew the home timeline with four real posts from the test account
+(`docs/img/desktop-signed-in.png`). Not verified: Bluesky, posting from the desktop, threads,
+paging, notifications, and how the window behaves once the tunnel is gone (the account it points at
+no longer exists).
