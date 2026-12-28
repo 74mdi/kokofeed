@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { themeFileName, themeName, themeVars } from "../src/lib/theme-file.js";
+import { themeFileName, themeName, themeSettings, themeVars } from "../src/lib/theme-file.js";
 
 const theme = {
   version: 1,
@@ -54,4 +54,32 @@ test("the name falls back and the file name is made safe", () => {
   assert.equal(themeName(theme), "Night garden");
   assert.equal(themeFileName(theme), "night-garden.kokotheme.json");
   assert.equal(themeFileName({}), "imported-theme.kokotheme.json");
+});
+
+test("a theme file's font scale, shapes, counts, density and motion are read", () => {
+  const settings = themeSettings({
+    font_scale: 1.2,
+    avatar_shape: "square",
+    media_shape: "square",
+    density: "comfortable",
+    show_counts: false,
+    motion: "reduced",
+  });
+  const vars = new Map(settings.vars);
+  assert.equal(vars.get("--font-scale"), "1.2");
+  assert.equal(vars.get("--avatar-radius"), "0");
+  assert.equal(vars.get("--media-radius"), "0");
+  assert.deepEqual(settings.data, { density: "comfortable", counts: "off", motion: "reduced" });
+});
+
+test("values outside the schema's range are ignored", () => {
+  const settings = themeSettings({ font_scale: 4, density: "airy", motion: "slow" });
+  assert.equal(new Map(settings.vars).has("--font-scale"), false);
+  assert.deepEqual(settings.data, {});
+});
+
+test("a circle avatar and rounded media use the theme's own corner radius", () => {
+  const vars = new Map(themeSettings({ avatar_shape: "circle", media_shape: "rounded" }).vars);
+  assert.equal(vars.get("--avatar-radius"), "50%");
+  assert.equal(vars.get("--media-radius"), "var(--radius-md)");
 });

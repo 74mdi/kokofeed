@@ -47,7 +47,7 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
 .chip.add { color: var(--accent); }
 article { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
 article header { display: flex; align-items: center; gap: var(--space-2); }
-.avatar { width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--surface2); object-fit: cover; flex: none; }
+.avatar { width: 32px; height: 32px; border-radius: var(--avatar-radius, var(--radius-sm)); background: var(--surface2); object-fit: cover; flex: none; }
 .who { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
 .who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .net { font-size: var(--text-xs); white-space: nowrap; }
@@ -60,7 +60,7 @@ article header { display: flex; align-items: center; gap: var(--space-2); }
 .emoji { height: 1.2em; vertical-align: text-bottom; }
 .cw { margin-top: var(--space-2); background: var(--surface); width: 100%; text-align: left; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); color: var(--warn); }
 .media { display: grid; gap: var(--space-1); margin-top: var(--space-2); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
-.media img, .media video { width: 100%; max-height: 24rem; object-fit: cover; border-radius: var(--radius-md); background: var(--surface); }
+.media img, .media video { width: 100%; max-height: 24rem; object-fit: cover; border-radius: var(--media-radius, var(--radius-md)); background: var(--surface); }
 footer { display: flex; gap: var(--space-4); margin-top: var(--space-2); color: var(--ink2); font-size: var(--text-sm); }
 footer button { color: inherit; min-height: 28px; }
 footer button.on { color: var(--accent); }
@@ -96,7 +96,7 @@ h1, h2 { text-wrap: balance; }
 .tabs button:hover:not(.on), .chip.add:hover, .more:hover { background: var(--surface); color: var(--ink); }
 article { transition: background var(--t-hover) var(--ease-out); }
 article:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); }
-.avatar { border-radius: var(--radius-md); }
+.avatar { border-radius: var(--avatar-radius, var(--radius-md)); }
 .avatar.blank { display: grid; place-items: center; color: var(--ink2); font-size: var(--text-sm); font-weight: 500; }
 .net { color: var(--ink3); }
 footer { gap: var(--space-1); margin-inline: calc(var(--space-2) * -1); }
@@ -154,3 +154,14 @@ form.compose { max-width: none; }
 .profile .row button.primary { border-color: transparent; }
 .profile .row button[aria-pressed="true"] { border-color: var(--danger); color: var(--danger); }
 .profile .tight { padding-block: 0; margin: 0; }
+
+/* A theme file can turn counts off, ask for roomier rows, and ask for less motion. */
+:root[data-counts="off"] .n { display: none; }
+:root[data-density="comfortable"] article { padding-block: var(--space-4); }
+:root[data-density="comfortable"] .accounts { padding-block: var(--space-4); }
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  transition-duration: 0ms !important;
+  animation-duration: 0ms !important;
+}

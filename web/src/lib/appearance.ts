@@ -3,7 +3,7 @@
 // scripts/theme.mjs keeps owning every value it already sets.
 
 import { fitAccent, parseHex, readableOn, SHAPES, THEMES } from "./palette";
-import { themeVars } from "./theme-file";
+import { themeSettings } from "./theme-file";
 import { loadSetting, saveSetting } from "./vault";
 
 export type Appearance = {
@@ -59,8 +59,12 @@ export function serializeAppearance(a: Appearance): string {
 /** The variables this module sets inline, so a change clears what the last look set. */
 const MANAGED = ["--accent", "--on-accent"];
 
+/** The data switches a theme file can set, cleared before each look is applied. */
+const SWITCHES = ["density", "counts", "motion"];
+
 function clear(root: HTMLElement): void {
   for (const name of MANAGED.splice(0)) root.style.removeProperty(name);
+  for (const key of SWITCHES) delete root.dataset[key];
 }
 
 function put(root: HTMLElement, name: string, value: string): void {
@@ -84,7 +88,9 @@ export function applyAppearance(a: Appearance): void {
   }
   if (a.custom) {
     try {
-      for (const [name, value] of themeVars(JSON.parse(a.custom))) put(root, name, value);
+      const settings = themeSettings(JSON.parse(a.custom));
+      for (const [name, value] of settings.vars) put(root, name, value);
+      for (const [key, value] of Object.entries(settings.data)) root.dataset[key] = value;
     } catch {
       // A saved file that will not parse changes nothing; the three controls still apply.
     }

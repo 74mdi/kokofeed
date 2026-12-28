@@ -79,3 +79,41 @@ export function themeFileName(theme) {
     .replace(/^-|-$/g, "");
   return `${slug === "" ? "kokofeed" : slug}.kokotheme.json`;
 }
+
+/**
+ * Everything a theme file asks for that the page can draw: the CSS variables to set and the
+ * data attributes that switch a behaviour. Fields the page has no switch for are left out.
+ * @param {any} theme
+ * @returns {{ vars: [string, string][], data: Record<string, string> }}
+ */
+export function themeSettings(theme) {
+  const vars = themeVars(theme);
+  const data = {};
+
+  const scale = theme?.font_scale;
+  if (typeof scale === "number" && scale >= 0.8 && scale <= 1.6) {
+    vars.push(["--font-scale", String(scale)]);
+  }
+
+  const avatar = String(theme?.avatar_shape ?? "").toLowerCase();
+  if (avatar === "circle") vars.push(["--avatar-radius", "50%"]);
+  else if (avatar === "square") vars.push(["--avatar-radius", "0"]);
+  else if (avatar === "rounded") vars.push(["--avatar-radius", "var(--radius-md)"]);
+
+  const media = String(theme?.media_shape ?? "").toLowerCase();
+  if (media === "square") vars.push(["--media-radius", "0"]);
+  else if (media === "rounded") vars.push(["--media-radius", "var(--radius-md)"]);
+
+  const density = String(theme?.density ?? "").toLowerCase();
+  if (density === "compact" || density === "comfortable") {
+    data.density = density;
+  }
+  if (typeof theme?.show_counts === "boolean") {
+    data.counts = theme.show_counts ? "on" : "off";
+  }
+  const motion = String(theme?.motion ?? "").toLowerCase();
+  if (motion === "reduced" || motion === "full") {
+    data.motion = motion;
+  }
+  return { vars, data };
+}

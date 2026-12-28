@@ -14,9 +14,12 @@ export function themeCss(tokens) {
       .map(([k, v]) => `  --${prefix}-${kebab(k)}: ${v}px;`)
       .join("\n");
   const fallback = tokens.font.fallback.join(", ");
+  const type = Object.entries(tokens.type.scale)
+    .map(([k, v]) => `  --text-${kebab(k)}: calc(${v}px * var(--font-scale, 1));`)
+    .join("\n");
   const root = [
     `  --font: "${tokens.font.family}", ${fallback};`,
-    px(tokens.type.scale, "text"),
+    type,
     px(tokens.space, "space"),
     px(tokens.shapes.sharp, "radius"),
     `  --touch: ${tokens.size.touch}px;`,
