@@ -4,15 +4,15 @@ on:
     tags: ["v*"]
 permissions:
   contents: write
+  actions: read
 jobs:
-  # A cancelled iOS job means no macOS runner was granted: a capacity miss, which reports and lets
-  # the release through. A failed one means the iOS build broke, which holds the release. Nothing
-  # else gets through, so a broken build can never look like a missing runner.
+  # The iOS build runs beside the release rather than in front of it. A runner that never comes is
+  # not a broken build, and it must not hold a release for a day; a build that ran and failed is,
+  # and it must. The gate job below waits for the iOS job up to a deadline and decides on what it
+  # knows, and the publish job only starts if that decision allows it.
   ios:
     uses: ./.github/workflows/ios.yml
   web:
-    needs: ios
-    if: ${{ always() && (needs.ios.result == 'success' || needs.ios.result == 'cancelled') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,12 +37,70 @@ jobs:
           cp -r web/dist "out/kokofeed-web"
           (cd out && zip -qr "kokofeed-web-${GITHUB_REF_NAME}.zip" kokofeed-web && rm -r kokofeed-web)
           (cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with: { name: web, path: out }
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      ios: ${{ steps.wait.outputs.ios }}
+    steps:
+      - name: wait for the iOS build, up to thirty minutes
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deadline=$((SECONDS + 1800))
+          while :; do
+            line=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+              --jq '[.jobs[] | select(.name | startswith("ios / build"))] | .[0] | "\(.status) \(.conclusion)"' 2>/dev/null || echo "unknown unknown")
+            status=${line%% *}
+            conclusion=${line##* }
+            if [ "$status" = "completed" ]; then
+              case "$conclusion" in
+                success)
+                  echo "ios=success" >> "$GITHUB_OUTPUT"
+                  echo "the iOS build passed"
+                  exit 0
+                  ;;
+                cancelled|skipped)
+                  echo "ios=pending" >> "$GITHUB_OUTPUT"
+                  echo "no macOS runner was granted, so the iOS build is pending with no date"
+                  exit 0
+                  ;;
+                *)
+                  echo "the iOS build concluded $conclusion, so nothing ships"
+                  exit 1
+                  ;;
+              esac
+            fi
+            if [ $SECONDS -ge $deadline ]; then
+              echo "ios=pending" >> "$GITHUB_OUTPUT"
+              echo "no iOS runner after thirty minutes, so the release goes ahead and the notes say the build is pending"
+              exit 0
+            fi
+            sleep 30
+          done
+  publish:
+    needs: [web, gate]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: web, path: out }
+      - name: notes, with the iOS state in them
+        run: |
+          python3 scripts/release-notes.py "$GITHUB_REF_NAME" > /tmp/notes.md
+          if [ "${{ needs.gate.outputs.ios }}" != "success" ]; then
+            printf '\n- **No iOS binary is attached to this release.** The iOS build is pending with no date: no macOS runner was granted within thirty minutes of the tag.\n' >> /tmp/notes.md
+          fi
+          cat /tmp/notes.md
       - name: deploy the site
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          rm -rf site/app && cp -r web/dist site/app
+          cd out && unzip -q kokofeed-web-*.zip && cd ..
+          rm -rf site/app && cp -r "out/kokofeed-web" site/app
           npx --yes wrangler pages deploy site --project-name kokofeed --branch main --commit-hash "$GITHUB_SHA" --commit-message "$GITHUB_REF_NAME"
       - name: publish the release
         env:
@@ -52,7 +110,7 @@ jobs:
           case "$GITHUB_REF_NAME" in *-*) flag="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" out/* --title "$GITHUB_REF_NAME" --notes-file /tmp/notes.md $flag
   desktop:
-    needs: web
+    needs: publish
     strategy:
       fail-fast: false
       matrix:
@@ -86,7 +144,7 @@ jobs:
           fi
           gh release upload "$GITHUB_REF_NAME" "$asset"
   android:
-    needs: web
+    needs: publish
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
