@@ -296,3 +296,21 @@ Verified in headless Chromium against a local build: clicking System, Large and 
 computed body font to the system stack, the size to 14.95px (13px at 1.15) and the root density to
 compact, and a reload kept all three (screenshots `docs/img/web-panel.png` and
 `docs/img/web-panel-type.png`). `svelte-check` is clean and 29 web tests pass. The line height got the same row a step later (tight 1.3, normal 1.5, loose 1.8), so every field the panel can draw is now reachable without a file: the computed line box moved from 16.9px to 23.4px on a 13px size and the choice survived a reload.
+
+## 037: Android scales its text through the density's font scale
+
+Compose sizes text in scaled pixels, so the smallest honest way to offer a text size is to change
+the font scale the screen composes at rather than to rewrite fifteen type styles. `Root` reads the
+current density, keeps its dp density and multiplies the font scale by the pick: 0.9 for small, 1
+for normal, 1.15 for large. Everything sized in sp follows, and everything sized in dp stays where
+it was, which keeps the layout from shifting sideways when only the text was meant to change.
+
+The pick lives in the same shared preferences file as the theme, the accent and the shape, and an
+unknown saved value falls back to normal instead of leaving the screen at an odd scale. The row
+marks the current choice with a star, the way the other three rows do.
+
+Verified on the redroid emulator: tapping large grew the title, the row labels and the body text
+together (`docs/img/android-large.png`), tapping small shrank them (`docs/img/android-small.png`),
+and the star moved with the pick. The app has never been signed in, so nothing about a timeline at a
+larger text size is tested, and the font, line height and spacing controls the web client has are
+still missing here.
