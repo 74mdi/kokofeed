@@ -1,6 +1,6 @@
 @font-face {
   font-family: "Paper Mono";
-  src: url("/fonts/PaperMono-var.subset.woff2") format("woff2");
+  src: url("/app/fonts/PaperMono-var.subset.woff2") format("woff2");
   font-weight: 400 500;
   font-display: swap;
 }
