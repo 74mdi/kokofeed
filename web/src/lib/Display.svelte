@@ -1,0 +1,252 @@
+<script lang="ts">
+  // The display controls: theme, accent and corner shape. Each change applies at once and is
+  // saved by the parent, so there is no separate save step to forget.
+  import type { Appearance } from "./appearance";
+  import { accentNote } from "./appearance";
+  import { ACCENTS, parseHex, SHAPES, THEMES } from "./palette";
+
+  let {
+    appearance,
+    onchange,
+  }: { appearance: Appearance; onchange: (next: Appearance) => void } = $props();
+
+  let typed = $state("");
+  let invalid = $state(false);
+
+  $effect(() => {
+    typed = appearance.accent;
+    invalid = false;
+  });
+
+  const note = $derived(accentNote(appearance));
+  const custom = $derived(appearance.accent !== "" && !ACCENTS.some((a) => a.hex === appearance.accent));
+
+  function set(next: Partial<Appearance>) {
+    onchange({ ...appearance, ...next });
+  }
+
+  function commitTyped() {
+    if (typed.trim() === "") {
+      invalid = false;
+      set({ accent: "" });
+      return;
+    }
+    const hex = parseHex(typed);
+    if (!hex) {
+      invalid = true;
+      return;
+    }
+    invalid = false;
+    set({ accent: hex });
+  }
+</script>
+
+<section class="display" id="display-panel" aria-label="Display">
+  <div class="field">
+    <span class="name" id="display-theme">Theme</span>
+    <div class="seg" role="group" aria-labelledby="display-theme">
+      {#each THEMES as name (name)}
+        <button
+          type="button"
+          class:on={appearance.theme === name}
+          aria-pressed={appearance.theme === name}
+          onclick={() => set({ theme: name })}
+        >{name}</button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="field">
+    <span class="name" id="display-accent">Accent</span>
+    <div class="accents" role="group" aria-labelledby="display-accent">
+      <button
+        type="button"
+        class="own"
+        class:on={appearance.accent === ""}
+        aria-pressed={appearance.accent === ""}
+        onclick={() => set({ accent: "" })}
+      >Theme</button>
+      {#each ACCENTS as accent (accent.name)}
+        <button
+          type="button"
+          class="swatch"
+          style:--swatch={accent.hex}
+          class:on={appearance.accent === accent.hex}
+          aria-pressed={appearance.accent === accent.hex}
+          aria-label={accent.name}
+          title={accent.name}
+          onclick={() => set({ accent: accent.hex })}
+        ></button>
+      {/each}
+      <div class="custom" class:on={custom}>
+        <label class="pick" title="Pick any colour">
+          <span class="dot" style:--swatch={appearance.accent || "#6b6b69"}></span>
+          <input
+            type="color"
+            value={appearance.accent || ACCENTS[0].hex}
+            aria-label="Custom accent colour"
+            oninput={(e) => set({ accent: e.currentTarget.value })}
+          />
+        </label>
+        <input
+          class="hex"
+          class:bad={invalid}
+          aria-label="Accent as a hex value"
+          aria-invalid={invalid}
+          placeholder="hex"
+          spellcheck="false"
+          autocomplete="off"
+          bind:value={typed}
+          onchange={commitTyped}
+          onblur={commitTyped}
+        />
+      </div>
+    </div>
+  </div>
+
+  <div class="field">
+    <span class="name" id="display-corners">Corners</span>
+    <div class="seg" role="group" aria-labelledby="display-corners">
+      {#each SHAPES as shape (shape)}
+        <button
+          type="button"
+          class:on={appearance.shape === shape}
+          aria-pressed={appearance.shape === shape}
+          onclick={() => set({ shape })}
+        >{shape}</button>
+      {/each}
+    </div>
+  </div>
+
+  {#if invalid}
+    <p class="note bad" role="alert">A hex colour looks like #8fb4e8 or #abc.</p>
+  {:else if note}
+    <p class="note" role="status">{note}</p>
+  {/if}
+</section>
+
+<style>
+  .display {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    font-size: var(--text-sm);
+  }
+  .field {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
+  .name {
+    color: var(--ink2);
+    min-width: 4rem;
+  }
+  .seg {
+    display: flex;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .seg button {
+    min-height: 32px;
+    padding: 0 var(--space-3);
+    text-transform: capitalize;
+    border-right: 1px solid var(--line);
+  }
+  .seg button:last-child {
+    border-right: 0;
+  }
+  .seg button.on {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .accents {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .own {
+    min-height: 32px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--ink2);
+  }
+  .own.on {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .swatch {
+    width: 26px;
+    height: 26px;
+    border-radius: var(--radius-sm);
+    background: var(--swatch);
+    border: 1px solid var(--line);
+  }
+  .swatch.on {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+  }
+  .custom {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 32px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+  .custom.on {
+    border-color: var(--accent);
+  }
+  .pick {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+  .pick input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    opacity: 0;
+    min-height: 0;
+    cursor: pointer;
+  }
+  .dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--swatch);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .hex {
+    width: 5.5rem;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--font);
+    text-transform: lowercase;
+  }
+  .hex.bad {
+    color: var(--danger);
+  }
+  .note {
+    margin: 0;
+    color: var(--ink2);
+  }
+  .note.bad {
+    color: var(--danger);
+  }
+</style>

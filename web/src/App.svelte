@@ -2,7 +2,9 @@
   import { onMount } from "svelte";
   import type { Account, HomeItem } from "./types";
   import * as core from "./lib/core";
-  import { loadSetting, saveSetting } from "./lib/vault";
+  import { applyAppearance, DEFAULT_APPEARANCE, loadAppearance, saveAppearance } from "./lib/appearance";
+  import type { Appearance } from "./lib/appearance";
+  import Display from "./lib/Display.svelte";
   import PostCard from "./lib/PostCard.svelte";
   import SignIn from "./lib/SignIn.svelte";
   import Compose from "./lib/Compose.svelte";
@@ -43,17 +45,13 @@
   let loading = $state(false);
   let adding = $state(false);
   let error = $state("");
-  let theme = $state("dark");
-  const themes = ["dark", "light", "amoled", "contrast"];
+  let appearance = $state<Appearance>(DEFAULT_APPEARANCE);
+  let displayOpen = $state(false);
 
-  function applyTheme(name: string) {
-    theme = name;
-    document.documentElement.dataset.theme = name;
-  }
-
-  async function chooseTheme(name: string) {
-    applyTheme(name);
-    await saveSetting("theme", name);
+  async function chooseAppearance(next: Appearance) {
+    appearance = next;
+    applyAppearance(next);
+    await saveAppearance(next);
   }
 
   async function load(more: boolean) {
@@ -89,8 +87,8 @@
   }
 
   onMount(async () => {
-    const saved = await loadSetting("theme");
-    if (saved) applyTheme(saved);
+    appearance = await loadAppearance();
+    applyAppearance(appearance);
     try {
       await core.start();
       if (core.isReturning()) {
@@ -121,10 +119,24 @@
     <strong>Kokofeed</strong>
     <span class="grow"></span>
     <button class="primary new" onclick={() => (composing = "new")} disabled={accounts.length === 0}>Post</button>
-    <select value={theme} onchange={(e) => chooseTheme(e.currentTarget.value)} aria-label="Theme">
-      {#each themes as t}<option value={t}>{t}</option>{/each}
-    </select>
+    <button
+      class="icon"
+      aria-expanded={displayOpen}
+      aria-controls="display-panel"
+      aria-label="Display settings"
+      title="Display"
+      onclick={() => (displayOpen = !displayOpen)}
+    >
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M8 1.75a6.25 6.25 0 0 0 0 12.5z" fill="currentColor" />
+      </svg>
+    </button>
   </header>
+
+  {#if displayOpen}
+    <Display {appearance} onchange={chooseAppearance} />
+  {/if}
 
   {#if error}
     <div class="alert" role="alert">

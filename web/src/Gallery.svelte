@@ -6,9 +6,21 @@
   import SignIn from "./lib/SignIn.svelte";
   import ThreadView from "./lib/ThreadView.svelte";
   import Search from "./lib/Search.svelte";
+  import Display from "./lib/Display.svelte";
+  import type { Appearance } from "./lib/appearance";
   import type { Account, Block, Post, Thread } from "./types";
 
-  const view = new URLSearchParams(location.search).get("view") ?? "home";
+  const params = new URLSearchParams(location.search);
+  const view = params.get("view") ?? "home";
+  let appearance = $state<Appearance>({
+    theme: params.get("theme") ?? "dark",
+    accent: params.get("accent") ?? "",
+    shape: params.get("shape") ?? "sharp",
+  });
+  let displayOpen = $state(view === "display");
+  function change(next: Appearance) {
+    appearance = next;
+  }
 
   const para = (text: string): Block[] => [{ kind: "paragraph", inlines: [{ kind: "text", text, style: { bold: false, italic: false, code: false } }] }];
   const now = Date.now();
@@ -47,8 +59,23 @@
     <strong>Kokofeed</strong>
     <span class="grow"></span>
     <button class="primary new">Post</button>
-    <select aria-label="Theme"><option>dark</option></select>
+    <button
+      class="icon"
+      aria-expanded={displayOpen}
+      aria-controls="display-panel"
+      aria-label="Display settings"
+      title="Display"
+      onclick={() => (displayOpen = !displayOpen)}
+    >
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M8 1.75a6.25 6.25 0 0 0 0 12.5z" fill="currentColor" />
+      </svg>
+    </button>
   </header>
+  {#if displayOpen}
+    <Display {appearance} onchange={change} />
+  {/if}
   {#if view === "signin"}
     <main class="pad" id="main">
       <h1>Welcome to Kokofeed</h1>
