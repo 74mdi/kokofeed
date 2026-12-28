@@ -4,7 +4,7 @@ use std::sync::Arc;
 use iced::widget::{button, column, container, row, scrollable, text, text_input, Column};
 use iced::{Element, Length, Task};
 use kokofeed_core::{AccountBook, Entropy, Hub, Interaction, Outgoing};
-use kokofeed_design::{Preset, Theme};
+use kokofeed_design::{Density, Preset, Theme};
 use kokofeed_http::NativeTransport;
 use kokofeed_model::{Account, AccountId, Network, Post};
 
@@ -402,6 +402,15 @@ impl App {
         scaled.round().clamp(8.0, 48.0)
     }
 
+    /// A gap or a padding from the theme's density, so a compact theme fits more on screen.
+    fn spaced(&self, base: u16) -> f32 {
+        let factor = match self.theme.density {
+            Density::Compact => 0.7,
+            Density::Comfortable => 1.0,
+        };
+        f32::from(base) * factor
+    }
+
     /// Applies the saved look to the window, then writes it back for the next run.
     fn restyle(&mut self) -> Task<Message> {
         self.theme = theme_for(&self.prefs);
@@ -413,7 +422,10 @@ impl App {
 
     pub fn view(&self) -> Element<'_, Message> {
         let dim = color(self.theme.colors.ink2);
-        let mut page = Column::new().spacing(8).padding(16).max_width(640);
+        let mut page = Column::new()
+            .spacing(self.spaced(8))
+            .padding(self.spaced(16))
+            .max_width(640);
         page = page.push(
             row![
                 text("Kokofeed").size(self.scaled(18)),
@@ -421,7 +433,7 @@ impl App {
                 button("Refresh").on_press(Message::Refresh),
                 button("+ account").on_press(Message::AddAccount),
             ]
-            .spacing(8),
+            .spacing(self.spaced(8)),
         );
         page = page.push(self.display_view(dim));
         page = page.push(self.theme_file_view());
@@ -445,13 +457,13 @@ impl App {
             button(text("Export").size(self.scaled(11))).on_press(Message::ExportTheme),
             button(text("Import").size(self.scaled(11))).on_press(Message::ImportTheme),
         ]
-        .spacing(6);
+        .spacing(self.spaced(6));
         if !self.prefs.custom.is_empty() {
             line = line
                 .push(button(text("Clear").size(self.scaled(11))).on_press(Message::ClearTheme));
         }
         let mut block = Column::new()
-            .spacing(2)
+            .spacing(self.spaced(2))
             .push(text("Theme file").size(self.scaled(11)).color(dim))
             .push(line);
         if let Some(note) = &self.notice {
@@ -465,7 +477,7 @@ impl App {
     }
 
     fn display_view(&self, dim: iced::Color) -> Element<'_, Message> {
-        let mut presets = row![].spacing(2);
+        let mut presets = row![].spacing(self.spaced(2));
         for preset in Preset::ALL {
             let chosen = self.prefs.theme == preset.key();
             let style = if chosen {
@@ -479,7 +491,7 @@ impl App {
                     .on_press(Message::Theme(preset.key().to_owned())),
             );
         }
-        let mut shapes = row![].spacing(2);
+        let mut shapes = row![].spacing(self.spaced(2));
         for shape in ["sharp", "rounded", "pill"] {
             let chosen = self.prefs.shape == shape;
             let style = if chosen {
@@ -493,7 +505,7 @@ impl App {
                     .on_press(Message::Shape(shape.to_owned())),
             );
         }
-        let mut accents = row![].spacing(2);
+        let mut accents = row![].spacing(self.spaced(2));
         let plain = self.prefs.accent.is_none();
         let style = if plain { button::primary } else { button::text };
         accents = accents.push(
@@ -522,10 +534,10 @@ impl App {
                 container(text("")).width(Length::Fill),
                 shapes,
             ]
-            .spacing(6),
-            row![text("Accent").size(self.scaled(11)).color(dim), accents].spacing(6),
+            .spacing(self.spaced(6)),
+            row![text("Accent").size(self.scaled(11)).color(dim), accents].spacing(self.spaced(6)),
         ]
-        .spacing(2)
+        .spacing(self.spaced(2))
         .into()
     }
 
@@ -557,7 +569,7 @@ impl App {
                 tab("Bluesky", Network::Bluesky),
                 tab("Mastodon", Network::Mastodon)
             ]
-            .spacing(8),
+            .spacing(self.spaced(8)),
             text_input(hint, &self.input)
                 .on_input(Message::Input)
                 .on_submit(Message::SignIn),
@@ -566,13 +578,13 @@ impl App {
                 .size(self.scaled(12))
                 .color(dim),
         ]
-        .spacing(10)
+        .spacing(self.spaced(10))
         .into()
     }
 
     fn timeline_view(&self, dim: iced::Color) -> Element<'_, Message> {
-        let mut list = Column::new().spacing(0);
-        let mut chips = row![].spacing(8);
+        let mut list = Column::new().spacing(self.spaced(0));
+        let mut chips = row![].spacing(self.spaced(8));
         for a in &self.accounts {
             chips = chips.push(
                 button(text(format!("@{} x", a.handle)).size(self.scaled(12)))
@@ -600,7 +612,7 @@ impl App {
                     send
                 ],
             ]
-            .spacing(6),
+            .spacing(self.spaced(6)),
         );
         for p in &self.problems {
             list = list.push(
@@ -643,8 +655,8 @@ impl App {
                 .size(self.scaled(12))
                 .color(dim),
         ]
-        .spacing(8),]
-        .spacing(4);
+        .spacing(self.spaced(8)),]
+        .spacing(self.spaced(4));
         if let Some(by) = &post.boosted_by {
             body = body.push(
                 text(format!(
@@ -697,9 +709,12 @@ impl App {
                     })
                     .on_press(Message::Act(index, like)),
             ]
-            .spacing(8),
+            .spacing(self.spaced(8)),
         );
-        container(body).padding([10, 0]).width(Length::Fill).into()
+        container(body)
+            .padding([self.spaced(10), 0.0])
+            .width(Length::Fill)
+            .into()
     }
 }
 
