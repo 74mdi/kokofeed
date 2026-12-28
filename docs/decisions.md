@@ -217,6 +217,8 @@ fall back to the preset and an edited one would change the look without the pers
 app. Keeping the text makes the look the person imported the look they get, and the field is empty
 until they import something.
 
+Once a theme is imported the row grows a Clear button, and it is not drawn while nothing is imported, so there is no button that does nothing. Clear empties `custom`, restyles the window back to the preset and says so. Without it the only way back to the preset was to edit `appearance.json` by hand, which is not something a client should ask of anyone.
+
 The path box defaults to `kokofeed.kokotheme.json` beside `appearance.json`, the same directory
 the prefs live in, and a typed path overrides it for that session. Export writes the theme in use,
 so an exported file carries an imported theme's colours rather than the preset's.
