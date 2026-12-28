@@ -6,6 +6,7 @@
   import { ACCENTS, parseHex, SHAPES, THEMES } from "./palette";
   import { themeFileName, themeName } from "./theme-file";
   import * as core from "./core";
+  import { plainProblem } from "./problem";
 
   let {
     appearance,
@@ -68,7 +69,7 @@
       URL.revokeObjectURL(url);
       fileError = "";
     } catch (e) {
-      fileError = String(e);
+      fileError = plainProblem(e);
     }
   }
 
@@ -81,7 +82,7 @@
       fileError = "";
       set({ custom: checked });
     } catch (e) {
-      fileError = String(e);
+      fileError = plainProblem(e);
     }
     input.value = "";
   }

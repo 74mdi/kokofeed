@@ -9,6 +9,7 @@ import init, {
 } from "../wasm/kokofeed_wasm.js";
 import type { Account, Block, Home, Notification, Post, Profile, Thread } from "../types";
 import { loadSecrets, saveSecrets } from "./vault";
+import { plainProblem } from "./problem";
 
 const SITE = "https://kokofeed.pages.dev";
 const BLUESKY_CLIENT_ID = `${SITE}/oauth/client-metadata-web.json`;
@@ -137,7 +138,7 @@ export async function notifications(): Promise<{ items: Notification[]; failures
       const page = JSON.parse(await need().notifications(a.id, undefined));
       items.push(...page.items);
     } catch (e) {
-      failures.push(`@${a.handle}: ${String(e)}`);
+      failures.push(`@${a.handle}: ${plainProblem(e)}`);
     }
   }
   await persist();

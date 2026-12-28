@@ -68,7 +68,7 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
                 _ = mastodon ? try await app.finishMastodon(callbackUrl: callback) : try await app.finishBluesky(callbackUrl: callback)
                 signedIn()
             } catch {
-                message.text = "\(error)"
+                message.text = plainProblem(error)
                 go.isEnabled = true
             }
         }

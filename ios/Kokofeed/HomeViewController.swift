@@ -47,7 +47,7 @@ final class HomeViewController: UITableViewController {
             if let failure = (home["failures"] as? [[String: Any]])?.first?["message"] as? String { show(failure) }
             tableView.reloadData()
         } catch {
-            show("\(error)")
+            show(plainProblem(error))
         }
         refreshControl?.endRefreshing()
     }
@@ -77,7 +77,7 @@ final class HomeViewController: UITableViewController {
                     _ = try await self.app.publish(account: id, text: text, replyTo: "", contentWarning: "")
                     await self.load(more: false)
                 } catch {
-                    self.show("\(error)")
+                    self.show(plainProblem(error))
                 }
             }
         })
@@ -92,7 +92,7 @@ final class HomeViewController: UITableViewController {
                 items[index].post = try jsonObject(updated)
                 tableView.reloadRows(at: [IndexPath(row: index, section: 0)], with: .none)
             } catch {
-                show("\(error)")
+                show(plainProblem(error))
             }
         }
     }

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import type { Account, HomeItem } from "./types";
   import * as core from "./lib/core";
+  import { plainProblem } from "./lib/problem";
   import { applyAppearance, DEFAULT_APPEARANCE, loadAppearance, saveAppearance } from "./lib/appearance";
   import type { Appearance } from "./lib/appearance";
   import Display from "./lib/Display.svelte";
@@ -21,7 +22,7 @@
       open = { account: item.account, thread: await core.thread(item.account, item.post) };
       view = "thread";
     } catch (e) {
-      error = String(e);
+      error = plainProblem(e);
     }
   }
 
@@ -30,7 +31,7 @@
       await core.interact(account, post, action);
       if (open) open = { account, thread: await core.thread(account, open.thread.focus.state === "post" ? open.thread.focus.post : post) };
     } catch (e) {
-      error = String(e);
+      error = plainProblem(e);
     }
   }
   import type { Post } from "./types";
@@ -66,7 +67,7 @@
       });
       accounts = core.accounts();
     } catch (e) {
-      error = String(e);
+      error = plainProblem(e);
     }
     loading = false;
   }
@@ -76,7 +77,7 @@
       const updated = await core.interact(item.account, item.post, action);
       items = items.map((i) => (i === item ? { ...i, post: updated } : i));
     } catch (e) {
-      error = String(e);
+      error = plainProblem(e);
     }
   }
 
@@ -99,7 +100,7 @@
       ready = true;
       if (accounts.length > 0) await load(false);
     } catch (e) {
-      error = String(e);
+      error = plainProblem(e);
       history.replaceState(null, "", "/app/");
       try {
         accounts = core.accounts();
@@ -176,7 +177,7 @@
         <Search
           {accounts}
           onerror={(m) => (error = m)}
-          onopen={async (a, p) => { try { open = { account: a, thread: await core.thread(a, p) }; view = "thread"; } catch (e) { error = String(e); } }}
+          onopen={async (a, p) => { try { open = { account: a, thread: await core.thread(a, p) }; view = "thread"; } catch (e) { error = plainProblem(e); } }}
           onreply={(a, p) => (composing = { account: a, post: p })}
         />
       {:else if view === "notifications"}

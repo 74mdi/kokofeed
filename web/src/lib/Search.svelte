@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Account, Post } from "../types";
   import * as core from "./core";
+  import { plainProblem } from "./problem";
   import PostCard from "./PostCard.svelte";
   import Rich from "./Rich.svelte";
 
@@ -29,7 +30,7 @@
     try {
       result = await core.search(account, query.trim());
     } catch (e) {
-      onerror(String(e));
+      onerror(plainProblem(e));
     }
     busy = false;
   }
@@ -38,7 +39,7 @@
     try {
       shown = await core.profile(account, p.network, p.remote_id);
     } catch (e) {
-      onerror(String(e));
+      onerror(plainProblem(e));
     }
   }
 
@@ -48,7 +49,7 @@
       const viewer = await core.relate(account, shown, action);
       shown = { ...shown, viewer };
     } catch (e) {
-      onerror(String(e));
+      onerror(plainProblem(e));
     }
   }
 </script>

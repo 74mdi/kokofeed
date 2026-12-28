@@ -6,7 +6,8 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 
 - [x] Public repo, fresh history, MIT licence.
 - [x] `kokofeed-model` with the brand constants. Tested (`cargo test`).
-- [x] CI: fmt, clippy with unwrap/expect/panic denied, tests, gitleaks, metadata check. The iOS build moved to its own workflow on 2026-12-28 because macOS runners are often cancelled before they start; `ci.yml` is the gate for merging and the release workflow requires the iOS build before it publishes (decision 047).
+- [x] CI: fmt, clippy with unwrap/expect/panic denied, tests, gitleaks, metadata check.
+- Build note (2026-12-28): on the build host a gradle or cargo run started in the background dies with the ssh session, which reads afterwards like a build that failed on its own. Start long builds as a transient user unit (`systemd-run --user --collect --unit=<name> --working-directory="$PWD" gradle --no-daemon assembleRelease`) and read them with `journalctl --user -u <name>`. The Android release build took 1m35s that way after several runs had died silently. The iOS build moved to its own workflow on 2026-12-28 because macOS runners are often cancelled before they start; `ci.yml` is the gate for merging and the release workflow requires the iOS build before it publishes (decision 047).
 - [x] Cloudflare Pages site live at https://kokofeed.pages.dev, deployed by hand with wrangler. Checked with `scripts/check-metadata.py https://kokofeed.pages.dev`: `/oauth/client-metadata-web.json` returns 200, `application/json`, no redirects, and passes the atproto field rules. Tested against the live site on 2026-12-01.
 - [ ] Deploy from CI on tag (needs the release workflow, phase 7).
 - Not yet verified: that a real Bluesky server accepts this client_id. That needs the OAuth code from phase 3.
