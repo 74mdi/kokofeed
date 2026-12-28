@@ -439,7 +439,6 @@ impl App {
     fn theme_file_view(&self) -> Element<'_, Message> {
         let dim = color(self.theme.colors.ink2);
         let mut line = row![
-            text("Theme file").size(self.scaled(11)).color(dim),
             text_input("path to a .kokotheme.json", &self.theme_path)
                 .on_input(Message::ThemePath)
                 .width(Length::Fill),
@@ -451,7 +450,10 @@ impl App {
             line = line
                 .push(button(text("Clear").size(self.scaled(11))).on_press(Message::ClearTheme));
         }
-        let mut block = Column::new().spacing(2).push(line);
+        let mut block = Column::new()
+            .spacing(2)
+            .push(text("Theme file").size(self.scaled(11)).color(dim))
+            .push(line);
         if let Some(note) = &self.notice {
             block = block.push(
                 text(note.clone())
