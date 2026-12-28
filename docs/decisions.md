@@ -160,10 +160,8 @@ The corner shape uses the `data-shape` switch the tokens file already defines, s
 
 Not in this yet: importing and exporting theme files and share strings in the browser, and the same controls in the desktop, Android and iOS apps.
 
-## 028: A D-Bus advisory is ignored until zbus 6.9 reaches our dependencies
+## 029: The desktop keeps its appearance in a plain file next to its config
 
-cargo-deny reported RUSTSEC-2026-0724 on 2026-12-28. A peer that can send messages on the session bus may include a header field zbus does not know; zbus stops reading the connection and the program loses the bus. The fix is in zbus 6.9. We reach zbus two ways: `keyring` 3.6 through `secret-service` 4 (the Linux keystore) pins zbus 4.4, and iced's accessibility bridge `mundy` 0.2 pins zbus 5.19. Neither takes zbus 6.9 yet, and zbus 5.19.1 is the newest patch that exists.
+The desktop client saves the theme preset, the accent and the corner shape to `appearance.json` in the platform config directory: `%APPDATA%\kokofeed` on Windows, `~/Library/Application Support/kokofeed` on macOS, and `$XDG_CONFIG_HOME/kokofeed` or `~/.config/kokofeed` on Linux. `KOKOFEED_CONFIG_DIR` overrides all of them, which is how the headless screenshot run picks a look without touching a real profile.
 
-The advisory rates it a local denial of service with no effect on confidentiality or integrity (CVSS 5.5). Kokofeed is a client of the bus, so what a local attacker gains is a lost connection to the keystore or the accessibility bridge until the app restarts, which is less than they could do with the same access anyway. We ignore it in `deny.toml` with this reasoning and will drop the ignore once either dependency moves to zbus 6.9.
-
-The same check on the same day found three serde_json advisories (RUSTSEC-2026-0649, 0650, 0659). Those are fixed by moving serde_json from 1.0.154 to 1.0.157, which is in this change.
+The file holds no secrets, so it is not encrypted and does not go through the keystore. A missing file, a broken file and a key this build does not know all fall back to the default look instead of refusing to start. The accent is stored as hex and applied through the design crate's `with_accent`, which also flips the text colour on top of it; an accent that will not parse leaves the preset's own.
