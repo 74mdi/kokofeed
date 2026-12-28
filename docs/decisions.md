@@ -252,3 +252,26 @@ staying loose. Verified by launching the same build twice with the same colours 
 with a compact theme and once with a comfortable one: the compact window starts its content closer
 to the edge and stacks the rows tighter (screenshots `docs/img/desk-density-compact.png` against
 `docs/img/desk-theme-import.png`). Nothing here is signed in, so the timeline's density is untested.
+
+## 035: The web page draws a theme file's font and line height, and says what it cannot draw
+
+Decision 032 listed the font and the line height among the fields a browser theme file could not
+change. Both now do. The font is a stack chosen by `fontStack()` from the schema's `FontChoice`:
+Paper Mono with its fallbacks, the system UI font, or the system monospace. A `custom` font names a
+file the person added, and the browser has no way to add one yet, so that case draws the stack the
+page already had rather than a made up family that would silently fall back to something random.
+
+The line height goes through a `--line-height` variable that `body` reads. The body rule used to
+carry `font: var(--text-base) / 1.5 var(--font)`, which bakes the line height into a shorthand, so
+it is now three longhands: family, size and line height. A value outside 1.0 to 2.0 is dropped the
+way the schema's own range says it should be.
+
+Verified in headless Chromium against a local build of the app, with a theme file written into the
+same storage the panel writes to and the page reloaded: the computed body font became the system
+stack, the computed line height became 23.4px from a 13px size at 1.8, and the page shows it
+(screenshot `docs/img/web-font-system.png` against `docs/img/web-font-base.png`). The unit tests
+cover the stack mapping and the range check; 29 web tests pass and `svelte-check` is clean.
+
+The panel still has no switch for the font or the line height, so today they arrive only in a theme
+file. The remaining fields neither client draws are the timeline layout, the action bar style and
+autoplay.
