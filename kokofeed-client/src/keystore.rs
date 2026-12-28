@@ -5,6 +5,8 @@ use kokofeed_core::{SecretError, SecretStore};
 
 const SERVICE: &str = "dev.pages.kokofeed";
 const CHUNK: usize = 1000;
+/// What a keystore call reports when its thread stops without answering.
+const STOPPED: &str = "the keystore call stopped unexpectedly";
 
 pub struct Keystore;
 
@@ -83,7 +85,7 @@ fn off_thread<T: Send>(
 ) -> Result<T, SecretError> {
     std::thread::scope(|scope| match scope.spawn(work).join() {
         Ok(result) => result,
-        Err(_) => Err(SecretError("the keystore call stopped unexpectedly".to_owned())),
+        Err(_) => Err(SecretError(STOPPED.to_owned())),
     })
 }
 
