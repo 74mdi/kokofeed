@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSp
 
 /**
  * The four built-in palettes, the accent presets and the corner shapes. They mirror
@@ -95,16 +96,26 @@ val FONTS: List<String> = listOf("mono", "system")
 /** The spacing choices, as a multiplier on every dp the screen is laid out in. */
 val DENSITIES: Map<String, Float> = linkedMapOf("comfortable" to 1f, "compact" to 0.9f)
 
+/** The line heights the row offers, as the multiple of the type size the design uses. */
+val LINES: Map<String, Float> = linkedMapOf("tight" to 1.3f, "normal" to 1.5f, "loose" to 1.8f)
+
 /** The bundled Paper Mono, in the two weights the design uses. */
 val PAPER_MONO: FontFamily = FontFamily(
     Font(R.font.paper_mono_regular, FontWeight.Normal),
     Font(R.font.paper_mono_medium, FontWeight.Medium),
 )
 
-/** Every type style in one family, so a font pick moves the whole screen at once. */
-fun typography(family: FontFamily): Typography {
+/**
+ * Every type style in one family and at one line height, so a pick moves the whole screen at once.
+ * The line height arrives as the multiple the design names, and the styles keep their proportions.
+ */
+fun typography(family: FontFamily?, lines: Float): Typography {
     val base = Typography()
-    fun of(style: TextStyle) = style.copy(fontFamily = family)
+    val ratio = lines / 1.5f
+    fun of(style: TextStyle) = style.copy(
+        fontFamily = family ?: style.fontFamily,
+        lineHeight = if (style.lineHeight.isSp) style.lineHeight * ratio else style.lineHeight,
+    )
     return Typography(
         displayLarge = of(base.displayLarge),
         displayMedium = of(base.displayMedium),
@@ -135,6 +146,7 @@ data class Appearance(
     val scale: Float = 1f,
     val font: String = "mono",
     val density: String = "comfortable",
+    val lines: String = "normal",
 )
 
 private const val PREFS = "kokofeed"
@@ -144,6 +156,7 @@ private const val KEY_SHAPE = "shape"
 private const val KEY_SCALE = "scale"
 private const val KEY_FONT = "font"
 private const val KEY_DENSITY = "density"
+private const val KEY_LINES = "lines"
 
 fun loadAppearance(context: Context): Appearance {
     val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -153,7 +166,8 @@ fun loadAppearance(context: Context): Appearance {
     val scale = saved.getFloat(KEY_SCALE, 1f).takeIf { it in SCALES.values } ?: 1f
     val font = saved.getString(KEY_FONT, null)?.takeIf { it in FONTS } ?: "mono"
     val density = saved.getString(KEY_DENSITY, null)?.takeIf { DENSITIES.containsKey(it) } ?: "comfortable"
-    return Appearance(theme, accent, shape, scale, font, density)
+    val lines = saved.getString(KEY_LINES, null)?.takeIf { LINES.containsKey(it) } ?: "normal"
+    return Appearance(theme, accent, shape, scale, font, density, lines)
 }
 
 fun saveAppearance(context: Context, appearance: Appearance) {
@@ -164,6 +178,7 @@ fun saveAppearance(context: Context, appearance: Appearance) {
         .putFloat(KEY_SCALE, appearance.scale)
         .putString(KEY_FONT, appearance.font)
         .putString(KEY_DENSITY, appearance.density)
+        .putString(KEY_LINES, appearance.lines)
         .putString(KEY_ACCENT, appearance.accent)
         .apply()
 }

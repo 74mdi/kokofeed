@@ -27,7 +27,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -143,7 +142,10 @@ class MainActivity : ComponentActivity() {
         MaterialTheme(
             colorScheme = scheme(appearance),
             shapes = shapes(appearance),
-            typography = if (appearance.font == "mono") typography(PAPER_MONO) else Typography(),
+            typography = typography(
+                if (appearance.font == "mono") PAPER_MONO else null,
+                LINES[appearance.lines] ?: 1.5f,
+            ),
         ) {
         val base = LocalDensity.current
         val picked = if (appearance.scale > 0f) appearance.scale else 1f
@@ -300,6 +302,13 @@ class MainActivity : ComponentActivity() {
                 for (key in FONTS) {
                     TextButton(onClick = { onPick(appearance.copy(font = key)) }) {
                         Text(if (appearance.font == key) "$key *" else key, style = small)
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (key in LINES.keys) {
+                    TextButton(onClick = { onPick(appearance.copy(lines = key)) }) {
+                        Text(if (appearance.lines == key) "$key *" else key, style = small)
                     }
                 }
             }
