@@ -420,7 +420,11 @@ impl App {
 
     /// A run of text in the theme's typeface.
     fn words<'a>(&self, body: impl iced::widget::text::IntoFragment<'a>) -> iced::widget::Text<'a> {
-        text(body).font(self.typeface())
+        text(body)
+            .font(self.typeface())
+            .line_height(iced::widget::text::LineHeight::Relative(
+                self.theme.line_height,
+            ))
     }
 
     /// A text size from the theme's scale, so an imported file can make the whole app larger.
