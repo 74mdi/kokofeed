@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.5
+
+0.1.4 could not sign in on the deployed site, and this is the fix.
+
+- Web: the service worker was fetching the OAuth callback navigation itself, and a service worker cannot follow a redirect for a navigation, so the browser reported ERR_FAILED and showed no page at all. Every navigation except the app's own address now goes straight to the network; the app's own address stays cache-first so it still opens with no network, and a navigation both the cache and the network fail lands on a short page that says so.
+- Local checks: the built client is served the way the site serves it, including the 308 the site gives a path that names a folder, which is the redirect that made the callback fail. The defect reproduces locally now; before this it could not.
+
 - Web: signing in on the deployed site works again. The service worker was fetching the OAuth callback navigation itself, and a worker cannot follow a redirect for a navigation, so the browser reported ERR_FAILED with no page at all; every navigation except the app's own address now goes to the network, and a navigation both the cache and the network fail lands on a short page that says so.
 - Release: a check refuses to publish if the release folder holds anything but release files, which is the shape of the defect that stopped 0.1.3.
 - Local checks: the built client is served the way the deployed site serves it (only files that exist, the shell only on the app's routes, a 308 where a folder is named), so a path production would refuse cannot pass locally.
