@@ -28,14 +28,29 @@ pub enum Block {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Inline {
-    Text { text: String, style: TextStyle },
+    Text {
+        text: String,
+        style: TextStyle,
+    },
     LineBreak,
-    Mention { label: String, target: String },
+    Mention {
+        label: String,
+        target: String,
+    },
     /// A hashtag carries the page that lists it, so a client can make it a link rather than a
     /// coloured word that does nothing.
-    Hashtag { tag: String, target: String },
-    Link { text: String, url: String },
-    Emoji { shortcode: String, url: String },
+    Hashtag {
+        tag: String,
+        target: String,
+    },
+    Link {
+        text: String,
+        url: String,
+    },
+    Emoji {
+        shortcode: String,
+        url: String,
+    },
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
