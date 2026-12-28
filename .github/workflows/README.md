@@ -12,3 +12,16 @@ every code job had passed.
 It still has to pass before anything ships. `ios.yml` runs on its own for pushes
 and pull requests so its result stays visible, and `release.yml` calls it and
 waits for it before the job that publishes.
+
+## The second ask for a runner
+
+`ios.yml` asks for a macOS runner, and if that job does not succeed it asks once more, in a
+second job that only exists for that case. A job that never gets a runner is cancelled, which
+marks a run failed without saying anything about the code; asking twice costs a minute and fixes
+that. The first job is allowed to fail, the second decides, and when the first one builds there is
+no second job at all, so one good build is the whole run.
+
+A first attempt at this used a matrix of two attempts with the first allowed to fail. It read a
+successful build as a failure, because the second attempt was cancelled after the first succeeded
+and a cancelled job fails the run. Checked on 4c90bc5: build succeeded, second attempt skipped,
+run green.
