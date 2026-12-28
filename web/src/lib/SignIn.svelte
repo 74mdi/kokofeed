@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainProblem } from "./problem";
   import { signInBluesky, signInMastodon } from "./core";
 
   let { onerror }: { onerror: (message: string) => void } = $props();
@@ -13,7 +14,7 @@
       if (network === "bluesky") await signInBluesky(value.trim());
       else await signInMastodon(value.trim());
     } catch (err) {
-      onerror(String(err));
+      onerror(plainProblem(err));
       busy = false;
     }
   }
