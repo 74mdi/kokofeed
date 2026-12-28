@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -39,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -137,6 +140,11 @@ class MainActivity : ComponentActivity() {
         }
 
         MaterialTheme(colorScheme = scheme(appearance), shapes = shapes(appearance)) {
+        val base = LocalDensity.current
+        val picked = if (appearance.scale > 0f) appearance.scale else 1f
+        CompositionLocalProvider(
+            LocalDensity provides Density(density = base.density, fontScale = base.fontScale * picked),
+        ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
@@ -227,6 +235,7 @@ class MainActivity : ComponentActivity() {
         }
         }
         }
+        }
     }
 
     @Composable
@@ -268,6 +277,13 @@ class MainActivity : ComponentActivity() {
                 for (key in SHAPES.keys) {
                     TextButton(onClick = { onPick(appearance.copy(shape = key)) }) {
                         Text(if (appearance.shape == key) "$key *" else key, style = small)
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for ((name, value) in SCALES) {
+                    TextButton(onClick = { onPick(appearance.copy(scale = value)) }) {
+                        Text(if (appearance.scale == value) "$name *" else name, style = small)
                     }
                 }
             }

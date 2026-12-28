@@ -84,24 +84,30 @@ val SHAPES: Map<String, List<Int>> = linkedMapOf(
     "pill" to listOf(16, 22, 30, 18),
 )
 
-/** What the person picked: a preset, an accent as #rrggbb or none, and a corner shape. */
+/** The text sizes the row offers, as a multiplier on every type style. */
+val SCALES: Map<String, Float> = linkedMapOf("small" to 0.9f, "normal" to 1f, "large" to 1.15f)
+
+/** What the person picked: a preset, an accent as #rrggbb or none, a corner shape and a text size. */
 data class Appearance(
     val theme: String = "dark",
     val accent: String? = null,
     val shape: String = "sharp",
+    val scale: Float = 1f,
 )
 
 private const val PREFS = "kokofeed"
 private const val KEY_THEME = "theme"
 private const val KEY_ACCENT = "accent"
 private const val KEY_SHAPE = "shape"
+private const val KEY_SCALE = "scale"
 
 fun loadAppearance(context: Context): Appearance {
     val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val theme = saved.getString(KEY_THEME, null)?.takeIf { PRESETS.containsKey(it) } ?: "dark"
     val shape = saved.getString(KEY_SHAPE, null)?.takeIf { SHAPES.containsKey(it) } ?: "sharp"
     val accent = saved.getString(KEY_ACCENT, null)?.takeIf { parseHex(it) != null }
-    return Appearance(theme, accent, shape)
+    val scale = saved.getFloat(KEY_SCALE, 1f).takeIf { it in SCALES.values } ?: 1f
+    return Appearance(theme, accent, shape, scale)
 }
 
 fun saveAppearance(context: Context, appearance: Appearance) {
@@ -109,6 +115,7 @@ fun saveAppearance(context: Context, appearance: Appearance) {
         .edit()
         .putString(KEY_THEME, appearance.theme)
         .putString(KEY_SHAPE, appearance.shape)
+        .putFloat(KEY_SCALE, appearance.scale)
         .putString(KEY_ACCENT, appearance.accent)
         .apply()
 }
