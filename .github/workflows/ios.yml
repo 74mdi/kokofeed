@@ -15,8 +15,20 @@ permissions:
   contents: read
 jobs:
   build:
+    # macOS runners are often refused before a step runs. Two requests, a minute apart, give the
+    # workflow a second chance without pretending a cancelled first attempt passed: the first is
+    # allowed to fail, the second decides.
+    name: build (attempt ${{ matrix.attempt }})
+    strategy:
+      fail-fast: false
+      matrix:
+        attempt: [1, 2]
+    continue-on-error: ${{ matrix.attempt == 1 }}
     runs-on: macos-latest
     steps:
+      - name: wait before the second request
+        if: matrix.attempt == 2
+        run: sleep 60
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: "aarch64-apple-ios,aarch64-apple-ios-sim" }
