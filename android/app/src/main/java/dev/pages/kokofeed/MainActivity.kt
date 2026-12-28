@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +35,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,6 +87,28 @@ private class Item(val account: String, var post: JSONObject) {
     val warning: String? get() = post.optJSONObject("content_warning")?.getString("text")
 }
 
+/**
+ * Which network the person started signing in to. It lives outside the activity because the
+ * browser opens in this task and the callback comes back as a new activity, so anything held
+ * inside one instance is gone by the time the code arrives.
+ */
+private object PendingSignIn {
+    var which: String? = null
+}
+
+/**
+ * One core for the whole process. The pending sign-in lives inside it, so a second activity
+ * (the one the browser callback creates) has to reach the same instance or the code arrives at a
+ * core that never started a sign-in.
+ */
+private object Core {
+    private var app: Kokofeed? = null
+
+    fun get(context: android.content.Context): Kokofeed =
+        app ?: Kokofeed(AndroidSecrets(context.applicationContext), BLUESKY_CLIENT_ID, REDIRECT)
+            .also { app = it }
+}
+
 class MainActivity : ComponentActivity() {
     private var callback by mutableStateOf<String?>(null)
 
@@ -95,7 +116,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         callback = intent?.dataString
         val tlsProblem = Tls.start(applicationContext)
-        val app = Kokofeed(AndroidSecrets(applicationContext), BLUESKY_CLIENT_ID, REDIRECT)
+        val app = Core.get(applicationContext)
         setContent {
             Root(app, callback, tlsProblem) { callback = null }
         }
@@ -118,7 +139,7 @@ class MainActivity : ComponentActivity() {
         val items = remember { mutableStateListOf<Item>() }
         var cursors by remember { mutableStateOf("") }
         var accounts by remember { mutableStateOf(JSONArray(app.accounts())) }
-        var waiting by remember { mutableStateOf<String?>(null) }
+        var waiting by remember { mutableStateOf(PendingSignIn.which) }
         var error by remember { mutableStateOf(tlsProblem) }
         var input by remember { mutableStateOf("") }
         var draft by remember { mutableStateOf("") }
@@ -155,12 +176,20 @@ class MainActivity : ComponentActivity() {
 
         LaunchedEffect(returned) {
             val url = returned ?: return@LaunchedEffect
-            val which = waiting ?: return@LaunchedEffect
+            val which = waiting
             consumed()
+            if (which == null) {
+                // The link arrived after the app lost track of the sign-in it belongs to. Say so,
+                // because a browser that comes back to an unchanged screen looks like nothing
+                // happened at all.
+                error = "That sign-in link arrived after the app had forgotten it. Start again."
+                return@LaunchedEffect
+            }
             guarded {
                 if (which == "bluesky") app.finishBluesky(url) else app.finishMastodon(url)
                 accounts = JSONArray(app.accounts())
                 waiting = null
+                PendingSignIn.which = null
                 input = ""
             }
         }
@@ -219,6 +248,7 @@ class MainActivity : ComponentActivity() {
                         guarded {
                             val url = if (mastodon) app.beginMastodon(input.trim()) else app.beginBluesky(input.trim())
                             waiting = if (mastodon) "mastodon" else "bluesky"
+                            PendingSignIn.which = waiting
                             openBrowser(url)
                         }
                     },
@@ -253,8 +283,10 @@ class MainActivity : ComponentActivity() {
                         items.clear()
                     }) { Text("Sign out") }
                 }
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    itemsIndexed(items) { index, item ->
+                // A plain column, not a LazyColumn: this whole screen is inside a vertically
+                // scrolling column, and a lazy list there has no height to measure against.
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items.forEachIndexed { index, item ->
                         Column {
                             Text("${item.author}  @${item.handle}", style = MaterialTheme.typography.labelMedium)
                             Text(item.warning?.let { "CW: $it" } ?: item.text)
@@ -268,10 +300,8 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    item {
-                        if (cursors != "{}" && cursors.isNotEmpty()) {
-                            TextButton(onClick = { guarded { load(true) } }) { Text("Older posts") }
-                        }
+                    if (cursors != "{}" && cursors.isNotEmpty()) {
+                        TextButton(onClick = { guarded { load(true) } }) { Text("Older posts") }
                     }
                 }
             }

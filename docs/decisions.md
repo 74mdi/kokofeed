@@ -542,3 +542,58 @@ emulator.
 
 The debug variant never had this, which is exactly why a release build has to be the one that is
 checked. Minification is only on in the configuration people install.
+
+
+## 050: The sign-in came back to an app that had forgotten it
+
+The first callback that reached the Android app was answered with `no sign-in is waiting`. The
+callback path was fine: the intent arrived, the app handled it, and the core reported nothing
+pending. The pending sign-in had been lost twice over.
+
+The browser opens in the app's task, so the callback creates a new MainActivity. A plain `remember`
+in the old instance is gone by then, so the screen no longer knew which network was being signed in
+to. That is the first layer, and this change carries the pending network in a process-scoped holder
+instead.
+
+Under it sat the second, and it is the one that matters. `onCreate` built a fresh `Kokofeed` core
+for every activity, so even with the state carried across, the new activity would have held a core
+that had never started a sign-in. The login lives inside the core, so the code would have arrived
+at the wrong instance and been refused. This change makes the core a process-wide singleton, which
+is what a client whose sign-in spans two activities needs.
+
+The first layer would have hidden the second. Carrying the state across activities makes the app
+look fixed until the callback reaches a core with nothing pending, and then the failure reads like
+the first fix not working rather than like a second cause.
+
+This change also makes a callback with no pending sign-in say one sentence on screen instead of
+doing nothing. A browser that returns to an unchanged screen is the worst way for a sign-in to
+fail, because it looks like the person never pressed anything. Checked on the emulator by firing a
+callback with nothing pending: one sentence, and nothing else on screen
+(`docs/img/android-forgotten-signin.png`).
+
+What would have caught it: a test that drives the callback across an activity boundary. Every test
+that stays inside one activity passes for both bugs and would have kept passing, which is why
+neither showed up until the code arrived from outside the app. Any sign-in, deep link or share
+intent that leaves the app and comes back belongs in that shape of test.
+
+Note on the checks in this session: the foreground checks took the first `mCurrentFocus` from
+`dumpsys window`, which repeats the value from the last ANR before the live one. The check was
+weaker than reported. The evidence was not: every conclusion was paired with a frame of the app's
+own screen.
+
+## 051: The timeline crashed the app the moment it had something to draw
+
+With the sign-in finally completing, the app died composing the signed-in screen:
+`IllegalStateException: Vertically scrollable component was measured with an infinity maximum
+height constraints`. The timeline was a LazyColumn inside the `Column(Modifier.verticalScroll)`
+the sign-in screen uses, so as soon as there were posts to lay out, the list had no bounded height
+to measure against and the process died. An empty timeline is why no earlier run saw it: the
+screen had nothing to draw.
+
+The timeline is a plain Column over the items now. A page of posts is small enough that laziness
+buys nothing, and the screen already scrolls as a whole. Checked on the emulator against the test
+server: the timeline draws its posts and a post made from the app appears at the top
+(`docs/img/android-timeline.png`).
+
+What would have caught it: running the client signed in. Every layout test that renders the
+signed-out screen passes with the bug in place.
