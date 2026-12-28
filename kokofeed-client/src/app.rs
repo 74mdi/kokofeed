@@ -58,6 +58,7 @@ pub enum Message {
     ThemePath(String),
     ExportTheme,
     ImportTheme,
+    ClearTheme,
 }
 
 pub struct App {
@@ -333,6 +334,11 @@ impl App {
                 self.prefs.shape = key;
                 self.restyle()
             }
+            Message::ClearTheme => {
+                self.notice = Some("Back to the preset".to_owned());
+                self.prefs.custom.clear();
+                self.restyle()
+            }
             Message::ThemePath(path) => {
                 self.theme_path = path;
                 Task::none()
@@ -432,17 +438,20 @@ impl App {
 
     fn theme_file_view(&self) -> Element<'_, Message> {
         let dim = color(self.theme.colors.ink2);
-        let mut block = Column::new().spacing(2).push(
-            row![
-                text("Theme file").size(self.scaled(11)).color(dim),
-                text_input("path to a .kokotheme.json", &self.theme_path)
-                    .on_input(Message::ThemePath)
-                    .width(Length::Fill),
-                button(text("Export").size(self.scaled(11))).on_press(Message::ExportTheme),
-                button(text("Import").size(self.scaled(11))).on_press(Message::ImportTheme),
-            ]
-            .spacing(6),
-        );
+        let mut line = row![
+            text("Theme file").size(self.scaled(11)).color(dim),
+            text_input("path to a .kokotheme.json", &self.theme_path)
+                .on_input(Message::ThemePath)
+                .width(Length::Fill),
+            button(text("Export").size(self.scaled(11))).on_press(Message::ExportTheme),
+            button(text("Import").size(self.scaled(11))).on_press(Message::ImportTheme),
+        ]
+        .spacing(6);
+        if !self.prefs.custom.is_empty() {
+            line = line
+                .push(button(text("Clear").size(self.scaled(11))).on_press(Message::ClearTheme));
+        }
+        let mut block = Column::new().spacing(2).push(line);
         if let Some(note) = &self.notice {
             block = block.push(
                 text(note.clone())
