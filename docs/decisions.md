@@ -335,3 +335,23 @@ system font with system picked (`docs/img/android-system-font.png`), and tighten
 compact picked so the whole sign-in screen fits without scrolling (`docs/img/android-compact.png`).
 The app has never been signed in, so a timeline at these settings is untested, and the line height
 is the one web control Android still lacks.
+
+## 039: The desktop draws in Paper Mono or the platform's own font
+
+The window already loaded Paper Mono at startup and made it the default font, so there was no font
+choice to offer, only a switch. `words()` builds every run of text in the window and gives it the
+typeface the look asks for: mono keeps `Font::with_name("Paper Mono")`, system uses
+`Family::SansSerif`, which is the platform's own. Every `text()` call in the view goes through it,
+so one pick moves the whole window instead of the labels someone remembered to change.
+
+Precedence follows the rest of the look: the saved pick applies, and an imported theme file's font
+choice wins while the file is in use. `FontChoice::Custom` is a font file the person added, which
+the desktop cannot load yet, so it draws the bundled mono rather than a family that would silently
+fall back to something random.
+
+The pick lives in `appearance.json` beside the theme, accent, shape and imported file.
+
+Verified under Xvfb on the build host with software rendering: the same build launched twice with
+only the font differing draws in Paper Mono (`docs/img/desk-font-mono.png`) and in the platform's
+sans (`docs/img/desk-font-system.png`). `cargo clippy -D warnings` is clean and the 9 client tests
+pass. The window has never run signed in, so the timeline in either face is untested.
