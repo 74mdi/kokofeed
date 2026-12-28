@@ -63,7 +63,10 @@
       cursors = page.cursors;
       problems = page.failures.map((f) => {
         const who = accounts.find((a) => a.id === f.account);
-        return `${who ? `@${who.handle}` : "An account"}: ${f.message}`;
+        // The core writes the sentence in the middle-of-a-sentence form; a line of its own starts
+        // with a capital.
+        const sentence = f.message.charAt(0).toUpperCase() + f.message.slice(1);
+        return `${who ? `@${who.handle}` : "An account"}: ${sentence}`;
       });
       accounts = core.accounts();
     } catch (e) {
