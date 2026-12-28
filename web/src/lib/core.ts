@@ -1,6 +1,8 @@
 import init, {
   Kokofeed,
   beginBlueskyLogin,
+  themeFile,
+  themeFromFile,
   beginMastodonLogin,
   finishBlueskyLogin,
   finishMastodonLogin,
@@ -172,4 +174,15 @@ export async function profile(account: string, network: string, who: string): Pr
 
 export async function relate(account: string, person: FullProfile, action: Relation): Promise<FullProfile["viewer"]> {
   return JSON.parse(await need().relate(account, JSON.stringify(person), action));
+}
+
+/** The theme file for the look the person is showing, as JSON. */
+export function themeFileJson(appearance: { theme: string; accent: string; shape: string }): string {
+  const accent = appearance.accent === "" ? undefined : appearance.accent;
+  return themeFile(appearance.theme, accent, appearance.shape);
+}
+
+/** Checks a theme file and answers it as JSON, or throws with the reason it was refused. */
+export function readThemeFile(text: string): string {
+  return themeFromFile(text);
 }

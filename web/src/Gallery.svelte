@@ -16,6 +16,7 @@
     theme: params.get("theme") ?? "dark",
     accent: params.get("accent") ?? "",
     shape: params.get("shape") ?? "sharp",
+    custom: "",
   });
   let displayOpen = $state(view === "display");
   function change(next: Appearance) {

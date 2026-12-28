@@ -3,12 +3,24 @@
 // scripts/theme.mjs keeps owning every value it already sets.
 
 import { fitAccent, parseHex, readableOn, SHAPES, THEMES } from "./palette";
+import { themeVars } from "./theme-file";
 import { loadSetting, saveSetting } from "./vault";
 
-export type Appearance = { theme: string; accent: string; shape: string };
+export type Appearance = {
+  theme: string;
+  accent: string;
+  shape: string;
+  /** An imported theme file, as the core answered it, or an empty string for none. */
+  custom: string;
+};
 
 /** Dark theme, the theme's own accent, sharp corners: what the tokens file sets. */
-export const DEFAULT_APPEARANCE: Appearance = { theme: "dark", accent: "", shape: "sharp" };
+export const DEFAULT_APPEARANCE: Appearance = {
+  theme: "dark",
+  accent: "",
+  shape: "sharp",
+  custom: "",
+};
 
 function known(value: unknown, list: string[]): boolean {
   return typeof value === "string" && list.includes(value);
@@ -31,25 +43,51 @@ export function parseAppearance(raw: string | undefined): Appearance {
     theme: known(saved.theme, THEMES) ? (saved.theme as string) : DEFAULT_APPEARANCE.theme,
     accent: accent ?? "",
     shape: known(saved.shape, SHAPES) ? (saved.shape as string) : DEFAULT_APPEARANCE.shape,
+    custom: typeof saved.custom === "string" ? saved.custom : "",
   };
 }
 
 export function serializeAppearance(a: Appearance): string {
-  return JSON.stringify({ theme: a.theme, accent: a.accent, shape: a.shape });
+  return JSON.stringify({
+    theme: a.theme,
+    accent: a.accent,
+    shape: a.shape,
+    custom: a.custom,
+  });
 }
 
-/** Sets the theme, shape and accent on the document. An empty accent means the theme's own. */
+/** The variables this module sets inline, so a change clears what the last look set. */
+const MANAGED = ["--accent", "--on-accent"];
+
+function clear(root: HTMLElement): void {
+  for (const name of MANAGED.splice(0)) root.style.removeProperty(name);
+}
+
+function put(root: HTMLElement, name: string, value: string): void {
+  root.style.setProperty(name, value);
+  if (!MANAGED.includes(name)) MANAGED.push(name);
+}
+
+/**
+ * Sets the theme, shape and accent on the document. An empty accent means the theme's own, and
+ * an imported theme file overrides whatever the three controls picked.
+ */
 export function applyAppearance(a: Appearance): void {
   const root = document.documentElement;
+  clear(root);
   root.dataset.theme = a.theme;
   root.dataset.shape = a.shape;
   if (a.accent) {
     const drawn = fitAccent(a.accent, background()).hex;
-    root.style.setProperty("--accent", drawn);
-    root.style.setProperty("--on-accent", readableOn(drawn));
-  } else {
-    root.style.removeProperty("--accent");
-    root.style.removeProperty("--on-accent");
+    put(root, "--accent", drawn);
+    put(root, "--on-accent", readableOn(drawn));
+  }
+  if (a.custom) {
+    try {
+      for (const [name, value] of themeVars(JSON.parse(a.custom))) put(root, name, value);
+    } catch {
+      // A saved file that will not parse changes nothing; the three controls still apply.
+    }
   }
   const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
   const meta = document.querySelector('meta[name="theme-color"]');

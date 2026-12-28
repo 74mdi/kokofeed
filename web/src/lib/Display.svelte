@@ -4,6 +4,8 @@
   import type { Appearance } from "./appearance";
   import { accentNote } from "./appearance";
   import { ACCENTS, parseHex, SHAPES, THEMES } from "./palette";
+  import { themeFileName, themeName } from "./theme-file";
+  import * as core from "./core";
 
   let {
     appearance,
@@ -12,6 +14,7 @@
 
   let typed = $state("");
   let invalid = $state(false);
+  let fileError = $state("");
 
   $effect(() => {
     typed = appearance.accent;
@@ -23,6 +26,44 @@
 
   function set(next: Partial<Appearance>) {
     onchange({ ...appearance, ...next });
+  }
+
+  const customName = $derived.by(() => {
+    if (!appearance.custom) return "";
+    try {
+      return themeName(JSON.parse(appearance.custom));
+    } catch {
+      return "Imported theme";
+    }
+  });
+
+  function exportTheme() {
+    try {
+      const json = appearance.custom || core.themeFileJson(appearance);
+      const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = themeFileName(JSON.parse(json));
+      link.click();
+      URL.revokeObjectURL(url);
+      fileError = "";
+    } catch (e) {
+      fileError = String(e);
+    }
+  }
+
+  async function importTheme(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const checked = core.readThemeFile(await file.text());
+      fileError = "";
+      set({ custom: checked });
+    } catch (e) {
+      fileError = String(e);
+    }
+    input.value = "";
   }
 
   function commitTyped() {
@@ -118,7 +159,25 @@
     </div>
   </div>
 
-  {#if invalid}
+  <div class="field">
+    <span class="name" id="display-file">File</span>
+    <div class="files" role="group" aria-labelledby="display-file">
+      <button type="button" class="file" onclick={exportTheme}>Export</button>
+      <label class="file">
+        Import
+        <input type="file" accept=".json,application/json" onchange={importTheme} />
+      </label>
+      {#if appearance.custom}
+        <button type="button" class="file" onclick={() => set({ custom: "" })}>
+          Remove {customName}
+        </button>
+      {/if}
+    </div>
+  </div>
+
+  {#if fileError}
+    <p class="note bad" role="alert">{fileError}</p>
+  {:else if invalid}
     <p class="note bad" role="alert">A hex colour looks like #8fb4e8 or #abc.</p>
   {:else if note}
     <p class="note" role="status">{note}</p>
@@ -241,6 +300,38 @@
   }
   .hex.bad {
     color: var(--danger);
+  }
+  .files {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .file {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--ink2);
+    cursor: pointer;
+    font-size: var(--text-sm);
+  }
+  .file:hover {
+    color: var(--ink);
+  }
+  .file input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
   }
   .note {
     margin: 0;

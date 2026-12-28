@@ -9,7 +9,7 @@
     "dev": "npm run theme && vite",
     "build": "npm run theme && vite build && node scripts/finish.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --test scripts/theme.test.mjs scripts/palette.test.mjs scripts/service-worker.test.mjs"
+    "test": "node --test scripts/theme.test.mjs scripts/palette.test.mjs scripts/service-worker.test.mjs scripts/theme-file.test.mjs"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^5.0.0",

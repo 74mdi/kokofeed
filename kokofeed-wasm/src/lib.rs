@@ -6,6 +6,7 @@
 mod transport;
 
 use kokofeed_atproto::{DpopKey, LoginRandom, OAuthClient, PendingLogin};
+use kokofeed_design::{Preset, Shape, Theme};
 use kokofeed_http::Client;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
@@ -57,6 +58,29 @@ pub async fn inspect_instance(input: String) -> Result<String, JsValue> {
 
 mod app;
 pub use app::Kokofeed;
+
+/// A theme file for the look the app shows: a preset, an accent or none, and a corner shape.
+#[wasm_bindgen(js_name = themeFile)]
+pub fn theme_file(
+    preset: String,
+    accent: Option<String>,
+    shape: String,
+) -> Result<String, JsValue> {
+    let chosen = Preset::ALL
+        .into_iter()
+        .find(|p| p.key() == preset)
+        .unwrap_or(Preset::Dark);
+    let theme = kokofeed_design::compose(chosen, accent.as_deref(), Shape::from_key(&shape))
+        .map_err(|e| fail(&e))?;
+    theme.to_json().map_err(|e| fail(&e))
+}
+
+/// Checks a theme file and answers it as JSON. The message on failure says what was wrong.
+#[wasm_bindgen(js_name = themeFromFile)]
+pub fn theme_from_file(text: &str) -> Result<String, JsValue> {
+    let theme = Theme::from_json(text).map_err(|e| fail(&e))?;
+    serde_json::to_string(&theme).map_err(|e| fail(&e))
+}
 
 fn fail(e: &dyn std::fmt::Display) -> JsValue {
     JsValue::from_str(&e.to_string())

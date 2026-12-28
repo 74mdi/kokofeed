@@ -18,6 +18,7 @@ kokofeed-atproto = { path = "../kokofeed-atproto" }
 kokofeed-mastodon = { path = "../kokofeed-mastodon" }
 kokofeed-core = { path = "../kokofeed-core" }
 kokofeed-model = { path = "../kokofeed-model" }
+kokofeed-design = { path = "../kokofeed-design" }
 serde = "1"
 serde_json = "1"
 js-sys = "0.3"
