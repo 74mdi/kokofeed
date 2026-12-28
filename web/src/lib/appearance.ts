@@ -16,6 +16,8 @@ export type Appearance = {
   font: string;
   /** The text scale the panel picked, or 0 to leave the theme's. */
   scale: number;
+  /** The line height the panel picked, or 0 to leave the theme's. */
+  lineHeight: number;
   /** The spacing the panel picked, or empty to leave the theme's. */
   density: string;
 };
@@ -34,6 +36,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   custom: "",
   font: "paper_mono",
   scale: 1,
+  lineHeight: 1.5,
   density: "comfortable",
 };
 
@@ -63,6 +66,9 @@ export function parseAppearance(raw: string | undefined): Appearance {
     scale: typeof saved.scale === "number" && saved.scale >= 0.8 && saved.scale <= 1.6
       ? saved.scale
       : DEFAULT_APPEARANCE.scale,
+    lineHeight: typeof saved.lineHeight === "number" && saved.lineHeight >= 1 && saved.lineHeight <= 2
+      ? saved.lineHeight
+      : DEFAULT_APPEARANCE.lineHeight,
     density: known(saved.density, DENSITIES) ? (saved.density as string) : DEFAULT_APPEARANCE.density,
   };
 }
@@ -75,6 +81,7 @@ export function serializeAppearance(a: Appearance): string {
     custom: a.custom,
     font: a.font,
     scale: a.scale,
+    lineHeight: a.lineHeight,
     density: a.density,
   });
 }
@@ -112,6 +119,7 @@ export function applyAppearance(a: Appearance): void {
   const stack = a.font ? fontStack({ kind: a.font }) : null;
   if (stack) put(root, "--font", stack);
   if (a.scale > 0) put(root, "--font-scale", String(a.scale));
+  if (a.lineHeight > 0) put(root, "--line-height", String(a.lineHeight));
   if (a.density) root.dataset.density = a.density;
   if (a.custom) {
     try {

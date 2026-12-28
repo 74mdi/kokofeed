@@ -31,6 +31,11 @@
     { scale: 1, name: "Normal" },
     { scale: 1.15, name: "Large" },
   ];
+  const LINES = [
+    { height: 1.3, name: "Tight" },
+    { height: 1.5, name: "Normal" },
+    { height: 1.8, name: "Loose" },
+  ];
   const DENSITIES = [
     { value: "comfortable", name: "Comfortable" },
     { value: "compact", name: "Compact" },
@@ -198,6 +203,20 @@
           aria-pressed={appearance.scale === size.scale}
           onclick={() => set({ scale: size.scale })}
         >{size.name}</button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="field">
+    <span class="name" id="display-lines">Lines</span>
+    <div class="seg" role="group" aria-labelledby="display-lines">
+      {#each LINES as line (line.height)}
+        <button
+          type="button"
+          class:on={appearance.lineHeight === line.height}
+          aria-pressed={appearance.lineHeight === line.height}
+          onclick={() => set({ lineHeight: line.height })}
+        >{line.name}</button>
       {/each}
     </div>
   </div>

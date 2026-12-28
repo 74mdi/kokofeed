@@ -19,6 +19,7 @@
     custom: "",
     font: params.get("font") ?? "",
     scale: Number(params.get("scale") ?? 0),
+    lineHeight: Number(params.get("lineHeight") ?? 0),
     density: params.get("density") ?? "",
   });
   let displayOpen = $state(view === "display");
