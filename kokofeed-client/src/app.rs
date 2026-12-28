@@ -804,10 +804,8 @@ fn theme_for(prefs: &Prefs) -> Theme {
 fn plain_problem(e: &kokofeed_core::CoreError) -> String {
     use kokofeed_core::CoreError as E;
     match e {
-        E::Mastodon(_) | E::Bluesky(_) => {
-            "Couldn't reach that server. It may be offline, or the address may have changed."
-                .to_owned()
-        }
+        E::Mastodon(m) => mastodon_problem(m),
+        E::Bluesky(a) => bluesky_problem(a),
         E::Secrets(_) => {
             "The system keystore didn't answer, so this account can't be used right now.".to_owned()
         }
@@ -815,11 +813,162 @@ fn plain_problem(e: &kokofeed_core::CoreError) -> String {
         E::Corrupt(_) => {
             "The saved sign-in for this account is damaged, so it has to be added again.".to_owned()
         }
-        _ => "That didn't work just now. It usually works on the next refresh.".to_owned(),
+        E::Duplicate => "That account is already added.".to_owned(),
+        E::Unsupported(what) => format!("That is not available here: {what}."),
+        E::MissingRecord => {
+            "That post has no record to undo, so refresh the timeline first.".to_owned()
+        }
+    }
+}
+
+/// What a refused request means, by class. The status code stays in the log.
+fn refused(status: u16) -> String {
+    match status {
+        401 | 403 => {
+            "That server would not let this app in. Check the sign-in details and try again."
+                .to_owned()
+        }
+        404 => "That server has nothing at that address. Check the address.".to_owned(),
+        422 => "That server would not accept this. Check what was sent.".to_owned(),
+        429 => "That server is asking this app to slow down. Try again in a moment.".to_owned(),
+        500..=599 => "That server is having trouble. Try again in a moment.".to_owned(),
+        _ => "That server refused this request.".to_owned(),
+    }
+}
+
+fn net_problem(e: &kokofeed_http::NetError) -> String {
+    use kokofeed_http::NetError as N;
+    match e {
+        N::Unreachable(_) => {
+            "Couldn't reach that server. It may be offline, or the address may have changed."
+                .to_owned()
+        }
+        N::Timeout => "That server took too long to answer. Try again.".to_owned(),
+        N::BlockedAddress => {
+            "That address points at a private network, so the app will not connect to it."
+                .to_owned()
+        }
+        N::InvalidUrl => "That does not look like a web address.".to_owned(),
+        N::RateLimited { retry_after_secs } => format!(
+            "That server is asking this app to slow down. Try again in {retry_after_secs} seconds."
+        ),
+        N::Redirected => "That server redirected somewhere this app will not follow.".to_owned(),
+        N::TooLarge { .. } => "That server's answer was too large for this app to read.".to_owned(),
+    }
+}
+
+fn mastodon_problem(e: &kokofeed_mastodon::MastodonError) -> String {
+    use kokofeed_mastodon::MastodonError as M;
+    match e {
+        M::Net(net) => net_problem(net),
+        M::Http { status, .. } => refused(*status),
+        M::SessionEnded => {
+            "That server no longer accepts this sign-in, so sign in again.".to_owned()
+        }
+        M::NotMastodon => "That address does not look like a Mastodon server.".to_owned(),
+        M::StateMismatch => {
+            "That sign-in answer did not belong to this request, so it was ignored. Start again."
+                .to_owned()
+        }
+        M::Denied(reason) => format!("The server declined the sign-in: {reason}."),
+        M::Unsupported(what) => format!("That is not available on Mastodon: {what}."),
+        M::BadPush(_) => {
+            "A push message could not be read, so notifications may be behind.".to_owned()
+        }
+        M::BadResponse(_) => {
+            "The server sent something this app could not read. Try again.".to_owned()
+        }
+    }
+}
+
+fn bluesky_problem(e: &kokofeed_atproto::AtprotoError) -> String {
+    use kokofeed_atproto::AtprotoError as A;
+    match e {
+        A::Net(net) => net_problem(net),
+        A::Http { status, .. } => refused(*status),
+        A::SessionEnded => "That server no longer accepts this sign-in, so sign in again.".to_owned(),
+        A::InvalidHandle => "That does not look like a Bluesky handle.".to_owned(),
+        A::InvalidDid => "That is not a valid Bluesky account identifier.".to_owned(),
+        A::HandleNotFound => "No Bluesky account was found for that handle.".to_owned(),
+        A::IdentityMismatch(_) => {
+            "That handle points at a different account than the server returned, so it was not used."
+                .to_owned()
+        }
+        A::NoPds => "That account does not name the server that hosts it.".to_owned(),
+        A::BadResponse(_) => {
+            "The server sent something this app could not read. Try again.".to_owned()
+        }
+        A::UnsupportedServer(_) => {
+            "That server cannot be used safely with this app.".to_owned()
+        }
+        A::StateMismatch => {
+            "That sign-in answer did not belong to this request, so it was ignored. Start again."
+                .to_owned()
+        }
+        A::IssuerMismatch => {
+            "That sign-in answer came from a different server than expected, so it was ignored."
+                .to_owned()
+        }
+        A::Denied(reason) => format!("The server declined the sign-in: {reason}."),
+        A::Persist(_) => "The new sign-in could not be saved, so it was not used.".to_owned(),
+        A::InvalidPost(_) => "That post cannot be sent as written.".to_owned(),
     }
 }
 
 /// The built-in theme is checked by a test, so a failure here means the build is broken.
 fn unreachable_theme() -> Theme {
     std::process::abort()
+}
+
+#[cfg(test)]
+mod plain_problem_tests {
+    use super::plain_problem;
+    use kokofeed_core::CoreError;
+
+    #[test]
+    fn a_refused_sign_in_is_not_reported_as_an_unreachable_server() {
+        let e = CoreError::Mastodon(kokofeed_mastodon::MastodonError::Http {
+            status: 401,
+            message: "Invalid credentials".to_owned(),
+        });
+        let text = plain_problem(&e);
+        assert!(text.contains("would not let this app in"), "{text}");
+        assert!(!text.contains("reach"), "{text}");
+    }
+
+    #[test]
+    fn a_server_that_could_not_be_reached_says_so() {
+        let e = CoreError::Mastodon(kokofeed_mastodon::MastodonError::Net(
+            kokofeed_http::NetError::Unreachable("connection refused".to_owned()),
+        ));
+        assert!(plain_problem(&e).contains("Couldn't reach that server"));
+    }
+
+    #[test]
+    fn an_ended_session_asks_for_a_new_sign_in() {
+        let e = CoreError::Bluesky(kokofeed_atproto::AtprotoError::SessionEnded);
+        assert!(plain_problem(&e).contains("sign in again"));
+    }
+
+    #[test]
+    fn a_broken_server_says_to_try_again_later() {
+        let e = CoreError::Bluesky(kokofeed_atproto::AtprotoError::Http {
+            status: 503,
+            error: "ServiceUnavailable".to_owned(),
+            message: String::new(),
+        });
+        assert!(plain_problem(&e).contains("having trouble"));
+    }
+
+    #[test]
+    fn no_sentence_carries_a_status_code() {
+        for status in [401u16, 403, 404, 422, 429, 500, 418] {
+            let e = CoreError::Mastodon(kokofeed_mastodon::MastodonError::Http {
+                status,
+                message: "Invalid credentials".to_owned(),
+            });
+            let text = plain_problem(&e);
+            assert!(!text.contains(&status.to_string()), "{status}: {text}");
+        }
+    }
 }

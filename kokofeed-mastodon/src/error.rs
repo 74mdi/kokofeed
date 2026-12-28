@@ -7,7 +7,7 @@ pub enum MastodonError {
     Net(#[from] NetError),
     #[error("that server does not look like a Mastodon-compatible instance")]
     NotMastodon,
-    #[error("the server said no ({status}): {message}")]
+    #[error("{}", MastodonError::http_line(*status, message))]
     Http { status: u16, message: String },
     #[error("the server no longer accepts this sign-in, so sign in again")]
     SessionEnded,
@@ -21,6 +21,26 @@ pub enum MastodonError {
     Denied(String),
     #[error("the server sent something this app could not read: {0}")]
     BadResponse(String),
+}
+
+impl MastodonError {
+    /// What a person reads first, then the status and the server's own words for the log.
+    ///
+    /// The sentence is the part before the first colon, which is what every client shows on
+    /// screen; everything after it stays in the log.
+    fn http_line(status: u16, message: &str) -> String {
+        let sentence = match status {
+            401 | 403 => {
+                "that server would not let this app in, so check the sign-in details and try again"
+            }
+            404 => "that server has nothing at that address, so check the address",
+            422 => "that server would not accept this, so check what was sent",
+            429 => "that server is asking this app to slow down, so try again in a moment",
+            500..=599 => "that server is having trouble, so try again in a moment",
+            _ => "that server refused this request",
+        };
+        format!("{sentence}: {status} {message}")
+    }
 }
 
 /// Mastodon explains most failures as `{"error": "..."}`. Use that text when it is there.

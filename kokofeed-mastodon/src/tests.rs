@@ -1688,3 +1688,28 @@ fn pkce_rebuilds_from_a_saved_verifier() {
     let again = crate::Pkce::from_verifier(first.verifier.clone());
     assert_eq!(first.challenge, again.challenge);
 }
+
+#[test]
+fn a_refused_request_says_what_to_do_before_the_code() {
+    for (status, opening) in [
+        (401u16, "that server would not let this app in"),
+        (403, "that server would not let this app in"),
+        (404, "that server has nothing at that address"),
+        (422, "that server would not accept this"),
+        (429, "that server is asking this app to slow down"),
+        (503, "that server is having trouble"),
+        (418, "that server refused this request"),
+    ] {
+        let e = MastodonError::Http {
+            status,
+            message: "Invalid credentials".to_owned(),
+        };
+        let text = e.to_string();
+        let head = text.split(": ").next().unwrap_or_default();
+        assert!(head.starts_with(opening), "{status}: {text}");
+        assert!(
+            text.ends_with(&format!("{status} Invalid credentials")),
+            "{status}: {text}"
+        );
+    }
+}

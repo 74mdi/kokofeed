@@ -597,3 +597,25 @@ server: the timeline draws its posts and a post made from the app appears at the
 
 What would have caught it: running the client signed in. Every layout test that renders the
 signed-out screen passes with the bug in place.
+
+
+## 052: A refused request is not an unreachable server
+
+The desktop client answered every protocol error with "Couldn't reach that server. It may be
+offline, or the address may have changed." That sentence was written for a connection that never
+opened, and it was being used for servers that had answered and refused: a wrong password, a
+revoked token, a 404. The person reading it goes to check their network, not their sign-in.
+
+The protocol errors now say what happened, by class. A server that will not let the app in asks for
+the sign-in details to be checked, a 404 asks for the address, a 5xx asks to try again later, an
+ended session asks to sign in again, and a rate limit says how long to wait. The status code and
+the server's own words stay in the log.
+
+The core carries the same shape, so the web, iOS and Android clients inherit it: the sentence is
+the part before the first colon, and everything after it is detail for the log. That is the split
+the clients already use for every other failure.
+
+Checked: a unit test in kokofeed-mastodon over every class (401, 403, 404, 422, 429, 503 and one
+that falls through), five tests on the desktop mapping including one that asserts no sentence
+carries a status code, the client's own 14 tests, and cargo clippy over the workspace with all
+targets and all features, clean.

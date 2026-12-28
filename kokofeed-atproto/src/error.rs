@@ -31,12 +31,29 @@ pub enum AtprotoError {
     Persist(String),
     #[error("this post cannot be sent: {0}")]
     InvalidPost(String),
-    #[error("the server said no ({status} {error}): {message}")]
+    #[error("{}", AtprotoError::http_line(*status, error, message))]
     Http {
         status: u16,
         error: String,
         message: String,
     },
+}
+
+impl AtprotoError {
+    /// What a person reads first, then the status and the server's own words for the log.
+    fn http_line(status: u16, error: &str, message: &str) -> String {
+        let sentence = match status {
+            401 | 403 => {
+                "that server would not let this app in, so check the sign-in details and try again"
+            }
+            404 => "that server has nothing at that address, so check the address",
+            422 => "that server would not accept this, so check what was sent",
+            429 => "that server is asking this app to slow down, so try again in a moment",
+            500..=599 => "that server is having trouble, so try again in a moment",
+            _ => "that server refused this request",
+        };
+        format!("{sentence}: {status} {error} {message}")
+    }
 }
 
 /// The XRPC error shape: `{"error": "Name", "message": "text"}`.
