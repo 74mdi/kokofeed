@@ -173,12 +173,17 @@ jobs:
           gh release upload "$GITHUB_REF_NAME" "kokofeed-${GITHUB_REF_NAME}-android-debug.apk"
   checksums:
     needs: [desktop, android]
+    # A desktop job that never got a runner used to skip this, which left the published release with
+    # a sums file covering only the web zip while four other assets sat next to it.
+    if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: checksum every asset
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          count=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
+          if [ "$count" -eq 0 ]; then echo "the release has no assets to sum"; exit 0; fi
           mkdir assets && cd assets
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern 'kokofeed-*'
           sha256sum kokofeed-* > SHA256SUMS
