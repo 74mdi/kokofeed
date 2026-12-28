@@ -445,3 +445,17 @@ Verified: the window drew the home timeline with four real posts from the test a
 (`docs/img/desktop-signed-in.png`). Not verified: Bluesky, posting from the desktop, threads,
 paging, notifications, and how the window behaves once the tunnel is gone (the account it points at
 no longer exists).
+
+## 044: The desktop's appearance controls are a grid, not a flow
+
+The row was built as two horizontal runs with a filler between them, so iced put each group wherever
+it fit: the corner shapes landed on the theme row, the typeface sat at the far right of the accent
+row, and the theme file path was squeezed until the name was cut mid-word. It read as a panel that
+had not been laid out at all.
+
+It is now a label column at a fixed width and a control column beside it, one group per row: theme,
+accent, corners, type, and the theme file with its path taking the remaining width and its buttons
+after it. The label does not wrap, and the column is wide enough for the longest of them.
+
+Checked in the running window under Xvfb: five rows, labels in one column, controls starting at one
+x, the path showing the whole name before the buttons (`docs/img/desktop-panel-grid.png`).

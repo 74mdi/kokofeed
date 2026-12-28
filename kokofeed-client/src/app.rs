@@ -482,13 +482,24 @@ impl App {
     fn theme_file_view(&self) -> Element<'_, Message> {
         let dim = color(self.theme.colors.ink2);
         let mut line = row![
-            text_input("path to a .kokotheme.json", &self.theme_path)
-                .on_input(Message::ThemePath)
-                .width(Length::Fill),
+            container(
+                self.words("Theme file")
+                    .size(self.scaled(11))
+                    .color(dim)
+                    .wrapping(iced::widget::text::Wrapping::None),
+            )
+            .width(Length::Fixed(self.spaced(104))),
+            container(
+                text_input("path to a .kokotheme.json", &self.theme_path)
+                    .on_input(Message::ThemePath)
+                    .size(self.scaled(12))
+            )
+            .width(Length::Fill),
             button(self.words("Export").size(self.scaled(11))).on_press(Message::ExportTheme),
             button(self.words("Import").size(self.scaled(11))).on_press(Message::ImportTheme),
         ]
-        .spacing(self.spaced(6));
+        .spacing(self.spaced(6))
+        .align_y(iced::Alignment::Center);
         if !self.prefs.custom.is_empty() {
             line = line.push(
                 button(self.words("Clear").size(self.scaled(11))).on_press(Message::ClearTheme),
@@ -577,24 +588,17 @@ impl App {
                 .on_press(Message::Accent(Some(hex))),
             );
         }
+        let label = |body: &'static str| {
+            container(self.words(body).size(self.scaled(11)).color(dim))
+                .width(Length::Fixed(self.spaced(72)))
+        };
         column![
-            row![
-                self.words("Theme").size(self.scaled(11)).color(dim),
-                presets,
-                container(self.words("")).width(Length::Fill),
-                shapes,
-            ]
-            .spacing(self.spaced(6)),
-            row![
-                self.words("Accent").size(self.scaled(11)).color(dim),
-                accents,
-                container(self.words("")).width(Length::Fill),
-                self.words("Type").size(self.scaled(11)).color(dim),
-                fonts,
-            ]
-            .spacing(self.spaced(6)),
+            row![label("Theme"), presets].spacing(self.spaced(6)),
+            row![label("Accent"), accents].spacing(self.spaced(6)),
+            row![label("Corners"), shapes].spacing(self.spaced(6)),
+            row![label("Type"), fonts].spacing(self.spaced(6)),
         ]
-        .spacing(self.spaced(2))
+        .spacing(self.spaced(4))
         .into()
     }
 

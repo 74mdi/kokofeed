@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Desktop: the appearance controls line up in one grid, a label column beside a control column, so the corner shapes no longer sit on the accent row and the typeface no longer floats at the far right. The theme file path keeps the room it needs.
 - Desktop: the first signed-in run. Against a GoToSocial server reached over a Cloudflare tunnel with a real certificate, the iced window completed the Mastodon authorization-code flow in the system browser, kept the token in the system keyring, and drew the timeline with the posts in it.
 - Web: the first signed-in run. Against a GoToSocial server on the build host, the client went through the real OAuth flow, posted four statuses through the Mastodon API and drew them in the timeline, and the display panel's line height, text size and spacing were checked against those posts rather than a sign-in screen.
 - Android: the appearance row picks the line height (tight, normal, loose), saved with the text size, font and spacing. The three are kept apart: the text size scales the font, the line height scales the space between lines, and the spacing scales the gaps between elements.
