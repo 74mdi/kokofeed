@@ -72,8 +72,23 @@ fn map_error(e: reqwest::Error) -> NetError {
     if e.is_timeout() {
         NetError::Timeout
     } else {
-        NetError::Unreachable(e.without_url().to_string())
+        NetError::Unreachable(describe(e))
     }
+}
+
+/// The whole chain of causes, because reqwest reports only that sending failed. The reason, a
+/// refused connection or a certificate the device would not accept, is one level down.
+fn describe(e: reqwest::Error) -> String {
+    let mut chain = String::new();
+    let mut cause = std::error::Error::source(&e);
+    while let Some(next) = cause {
+        chain.push_str(": ");
+        chain.push_str(&next.to_string());
+        cause = next.source();
+    }
+    let mut text = e.without_url().to_string();
+    text.push_str(&chain);
+    text
 }
 
 impl Transport for NativeTransport {

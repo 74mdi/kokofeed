@@ -12,6 +12,10 @@ use kokofeed_core::{
 use kokofeed_http::{Client, NativeTransport};
 use kokofeed_model::{Account, AccountId, FeedKind, Network, Post, RemoteId, SessionState};
 
+mod android;
+
+pub use android::android_tls_problem;
+
 uniffi::setup_scaffolding!();
 
 const USER_AGENT: &str = concat!("Kokofeed/", env!("CARGO_PKG_VERSION"));

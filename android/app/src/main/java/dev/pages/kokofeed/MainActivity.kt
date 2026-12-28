@@ -3,6 +3,7 @@ package dev.pages.kokofeed
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.browser.customtabs.CustomTabsIntent
@@ -44,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -52,6 +54,26 @@ import uniffi.kokofeed_ffi.postPlainText
 
 private const val BLUESKY_CLIENT_ID = "https://kokofeed.pages.dev/oauth/client-metadata-android.json"
 private const val REDIRECT = "dev.pages.kokofeed:/oauth/callback"
+
+/**
+ * The one sentence the screen shows for a failure, in the same voice as the invite-code lines.
+ * The core writes in plain words, so the sentence is the part before the first colon; everything
+ * after it, and anything unexpected, goes to the log where the detail belongs.
+ */
+private fun plainProblem(raw: String): String {
+    Log.w("kokofeed", "problem: $raw")
+    val text = raw.removePrefix("reason=").trim()
+    return when {
+        text.startsWith("could not reach the server") -> "Could not reach that server. Check the address, or try again in a moment."
+        text.startsWith("that server address is not allowed") -> "That address points at a private network, so the app will not connect to it."
+        text.startsWith("that address is not a valid web address") -> "That does not look like a web address."
+        text.startsWith("the server took too long") -> "That server took too long to answer. Try again."
+        text.startsWith("the server redirected") -> "That server redirected somewhere this app will not follow."
+        text.startsWith("the server is rate limiting") -> text.replaceFirstChar { it.uppercase() }
+        text.isEmpty() -> "Something went wrong. The log has the detail."
+        else -> text.substringBefore(": ").replaceFirstChar { it.uppercase() }
+    }
+}
 
 /** One signed-in account's post, kept as the JSON the core gave us so we can hand it back. */
 private class Item(val account: String, var post: JSONObject) {
@@ -72,9 +94,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         callback = intent?.dataString
+        val tlsProblem = Tls.start(applicationContext)
         val app = Kokofeed(AndroidSecrets(applicationContext), BLUESKY_CLIENT_ID, REDIRECT)
         setContent {
-            Root(app, callback) { callback = null }
+            Root(app, callback, tlsProblem) { callback = null }
         }
     }
 
@@ -88,7 +111,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Root(app: Kokofeed, returned: String?, consumed: () -> Unit) {
+    private fun Root(app: Kokofeed, returned: String?, tlsProblem: String?, consumed: () -> Unit) {
         val context = LocalContext.current
         var appearance by remember { mutableStateOf(loadAppearance(context)) }
         val scope = rememberCoroutineScope()
@@ -96,7 +119,7 @@ class MainActivity : ComponentActivity() {
         var cursors by remember { mutableStateOf("") }
         var accounts by remember { mutableStateOf(JSONArray(app.accounts())) }
         var waiting by remember { mutableStateOf<String?>(null) }
-        var error by remember { mutableStateOf<String?>(null) }
+        var error by remember { mutableStateOf(tlsProblem) }
         var input by remember { mutableStateOf("") }
         var draft by remember { mutableStateOf("") }
         var mastodon by remember { mutableStateOf(false) }
@@ -111,15 +134,17 @@ class MainActivity : ComponentActivity() {
             }
             cursors = home.getJSONObject("cursors").toString()
             val failures = home.getJSONArray("failures")
-            if (failures.length() > 0) error = failures.getJSONObject(0).getString("message")
+            if (failures.length() > 0) error = plainProblem(failures.getJSONObject(0).getString("message"))
         }
 
         fun guarded(block: suspend () -> Unit) {
-            scope.launch {
+            // Off the main thread: the certificate check talks to Java, and a network call there
+            // is refused by the platform.
+            scope.launch(Dispatchers.IO) {
                 try {
                     block()
                 } catch (e: Exception) {
-                    error = e.message ?: "something went wrong"
+                    error = plainProblem(e.message ?: e.toString())
                 }
             }
         }
@@ -188,7 +213,7 @@ class MainActivity : ComponentActivity() {
                     singleLine = true,
                 )
                 Button(
-                    enabled = input.isNotBlank() && waiting == null,
+                    enabled = input.isNotBlank() && waiting == null && tlsProblem == null,
                     onClick = {
                         error = null
                         guarded {

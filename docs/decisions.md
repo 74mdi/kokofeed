@@ -496,3 +496,31 @@ green tick.
 The iOS build now lives in `ios.yml`, which still runs on every push and pull request so its result
 stays visible. `release.yml` calls it and waits for it, so nothing ships with a broken iOS build.
 `ci.yml` keeps the jobs that say whether the code is sound.
+
+
+## 048: Android asks Java about certificates, once, at startup
+
+The first Android sign-in attempt printed `Expect rustls-platform-verifier to be initialized` and
+not one request reached the server. `kokofeed-http` uses reqwest 0.13, whose rustls feature checks
+certificates through rustls-platform-verifier, and on Android that library has to meet the JVM once
+before any request. Nothing did that, so every HTTPS call failed before it was sent, and everything
+Android had shown until then was the interface only.
+
+The app now resolves the component from the crate's own Maven repository, calls it from
+`Tls.start` in `onCreate` with the application context (loading the native library first, because
+the bindings only load it when they are first touched), and keeps R8 from stripping it with a
+ProGuard rule. When the verifier cannot start, the screen says one sentence and the library's own
+words go to logcat.
+
+The second failure was the verifier's revocation check, a network call made on the main thread,
+which the platform refuses with `NetworkOnMainThreadException`. Every call the screen starts now
+runs on `Dispatchers.IO`, and the transport's error carries its whole chain of causes so the log
+says why a request failed instead of `error sending request`.
+
+Checked on the redroid emulator in a debug build and again in a release build signed with the debug
+key: no failure sentence, and tapping Continue on mastodon.social opens the real authorize page in
+the WebView browser the image does have (`docs/img/android-authorize.png`). The R8 mapping keeps
+all 63 `org.rustls.platformverifier` entries and `usage.txt` lists none of them.
+
+Not proven: the browser handing the callback back to the app. This image has no browser that
+dispatches a `dev.pages.kokofeed:` link, so that step is proven on its own.

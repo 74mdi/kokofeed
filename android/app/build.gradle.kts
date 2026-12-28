@@ -44,4 +44,6 @@ dependencies {
     implementation("androidx.browser:browser:1.8.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("net.java.dev.jna:jna:5.14.0@aar")
+    // Android checks certificates in Java, so the TLS library calls into this at startup.
+    implementation("org.rustls:rustls-platform-verifier:0.2.0")
 }

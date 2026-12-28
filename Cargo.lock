@@ -2404,11 +2404,13 @@ name = "kokofeed-ffi"
 version = "0.0.1"
 dependencies = [
  "getrandom 0.3.4",
+ "jni",
  "kokofeed-atproto",
  "kokofeed-core",
  "kokofeed-http",
  "kokofeed-mastodon",
  "kokofeed-model",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
