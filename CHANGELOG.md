@@ -4,6 +4,10 @@
 
 Nothing yet.
 
+## 0.1.3
+
+Same changes as 0.1.2, which could not be published: its tag went out before the workflow that runs on a tag knew how to stop waiting for an iOS runner that never comes, so its run sat queued and was cancelled rather than left there. The number stays where it is; this is the release that carries the work.
+
 ## 0.1.2
 
 Two controls that looked like links and did nothing are links now, and a broken iOS build can hold a release again.
