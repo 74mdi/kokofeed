@@ -191,3 +191,11 @@ The web client reads `design/tokens.json` at build time and the desktop client a
 Writing them out invites drift, so `scripts/check-android-theme.py` reads both files and fails when a colour, an accent or a radius no longer matches. It runs in the CI site job next to the metadata and prose checks, which means a tokens change that skips Android goes red before it reaches main.
 
 The chosen look is saved in shared preferences under the app's own file, not in the keystore: it holds no secrets. An accent is stored as hex like the other clients, and an unreadable value falls back to the preset's own accent rather than refusing to start.
+
+## 032: Theme files are checked by the core, applied by the page
+
+The web client can now export the look it is showing as a `.kokotheme.json` and import one back. The file format, its limits and its validation already existed in `kokofeed-design` for the desktop and for share strings, so the browser does not get its own parser: two wasm calls, one that composes a theme from the three controls and one that checks a file, do the work, and the page only maps the checked answer onto CSS variables.
+
+What a theme file can change in the browser today is its colours and its corner radii. The rest of the schema (font scale, density, timeline layout, avatar and media shapes, motion, counts, action bar, autoplay) is read and validated but not drawn yet, because the web client does not implement those switches. A file that sets them is accepted and the extra fields are simply not applied, which is honest but incomplete, and it is the next step for theme parity across the clients.
+
+An imported file overrides the accent the controls picked, and removing it goes back to the preset. The file is stored in the same settings record as the rest of the appearance, so a reload keeps it.
