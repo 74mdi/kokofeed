@@ -355,3 +355,22 @@ Verified under Xvfb on the build host with software rendering: the same build la
 only the font differing draws in Paper Mono (`docs/img/desk-font-mono.png`) and in the platform's
 sans (`docs/img/desk-font-system.png`). `cargo clippy -D warnings` is clean and the 9 client tests
 pass. The window has never run signed in, so the timeline in either face is untested.
+
+## 040: The desktop draws at the theme's line height
+
+iced lets a text widget set its line height, so the desktop can honour a theme file's `line_height`
+the way the browser does. The same helper that gives every run of text its typeface now gives it the
+line height as `LineHeight::Relative(theme.line_height)`, which means the choice follows the theme in
+use: a preset's own value, or an imported file's, and no second control to keep in step.
+
+One value serves the whole window. Sizes stay in the type scale and spacing stays with the density
+factor from decision 034, so the three adjustments do not fight each other: text size multiplies the
+font size, line height multiplies the gap between lines, density multiplies the gaps between
+elements.
+
+Verified under Xvfb on the build host, one build launched twice with the same colours and type at a
+line height of 1.0 and of 1.9: the wrapped sign-in hint packs its lines together in the first and
+spreads them in the second, and the whole page grows with it
+(`docs/img/desk-line-tight.png`, `docs/img/desk-line-loose.png`). `cargo clippy -D warnings` is clean
+and the 9 client tests pass. The window has never run signed in, so a timeline at either line height
+is untested.
