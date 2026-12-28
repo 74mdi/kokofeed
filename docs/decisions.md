@@ -374,3 +374,20 @@ spreads them in the second, and the whole page grows with it
 (`docs/img/desk-line-tight.png`, `docs/img/desk-line-loose.png`). `cargo clippy -D warnings` is clean
 and the 9 client tests pass. The window has never run signed in, so a timeline at either line height
 is untested.
+
+## 041: Android scales line height through the typography, not the density
+
+The text size pick already multiplies the font scale the screen is composed at, so every `sp` grows,
+line heights included. The line height pick could ride the same lever, but then two picks would move
+the same number and the second would undo the first. It scales the typography instead: every style's
+line height is multiplied by the pick's factor, which moves the gap between lines and nothing else.
+
+Only values that are `sp` are scaled. Material's typography carries some unitless line heights, and
+multiplying one of those made the app crash to the launcher on the first tap, so the helper checks
+`style.lineHeight.isSp` and leaves anything else alone. Text size multiplies the font, line height
+multiplies the leading, spacing multiplies the gaps, and the three do not fight.
+
+Verified on the redroid emulator with one build: tapping loose spreads the appearance rows and wraps
+the hint under the Continue button, tapping tight packs them
+(`docs/img/android-lines-loose.png`, `docs/img/android-lines-tight.png`). The app was never signed
+in, so a timeline at either line height is untested.
