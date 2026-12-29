@@ -619,3 +619,25 @@ Checked: a unit test in kokofeed-mastodon over every class (401, 403, 404, 422, 
 that falls through), five tests on the desktop mapping including one that asserts no sentence
 carries a status code, the client's own 14 tests, and cargo clippy over the workspace with all
 targets and all features, clean.
+
+## 053: A private address is the one he is most likely to type
+
+The client refused every address that was not a public host: loopback, 10/8, 172.16/12, 192.168/16,
+link-local, and any name without a dot or ending in .local, .internal or .lan. The reasoning was
+that a server on a private network is not something a feed client should talk to.
+
+That reasoning is wrong for this client. He runs his own server at home, in Docker, on a private
+address, and that is the instance he is most likely to point the client at. The refusal was also
+silent about the reason: the window said the address points at a private network, which tells a
+person their setup is not supported when in fact it is the setup they have.
+
+So private and LAN addresses are allowed. What is still refused is an address that is not a host at
+all (0.0.0.0 and ::), anything that is not https, and an address carrying a name and password. The
+check stays in one place, `parse_public_https`, and the web client's sentence for it changed with
+it.
+
+Checked: the tests in `kokofeed-http/src/url_check.rs` now assert that loopback, the three private
+ranges, link-local, a bare name, `.local` and `.internal` all parse, and that 0.0.0.0, ::, http and
+a URL with credentials are still refused. Not run: a client pointed at a private address on a
+network, which the build host cannot do from inside its own container network without a second
+machine.

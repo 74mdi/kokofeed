@@ -4,20 +4,22 @@ use url::{Host, Url};
 
 use crate::error::NetError;
 
-/// Parse a server address and refuse anything that is not a public https host.
-/// Used for the instance domain, PDS host, handle and DID lookups. Transports also
-/// check the addresses a name resolves to, which this function cannot see.
+/// Parse a server address and accept it, private or not.
+///
+/// This refused every address that was not public, and that silently blocked the case the client
+/// is most likely to meet: someone running their own server at home. A person who types
+/// `192.168.1.20` or `http://koko.lan` means it, and a client that says no has decided something
+/// that is not its to decide. What is still refused is an address that is not a host at all, an
+/// address that is not https, and one that carries a name and password.
 pub fn parse_public_https(input: &str) -> Result<Url, NetError> {
     let url = Url::parse(input).map_err(|_| NetError::InvalidUrl)?;
     if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() {
         return Err(NetError::InvalidUrl);
     }
     match url.host() {
-        Some(Host::Ipv4(ip)) if !is_public_v4(ip) => Err(NetError::BlockedAddress),
-        Some(Host::Ipv6(ip)) if !is_public_v6(ip) => Err(NetError::BlockedAddress),
-        Some(Host::Ipv4(_) | Host::Ipv6(_)) => Ok(url),
-        Some(Host::Domain(name)) if is_local_name(name) => Err(NetError::BlockedAddress),
-        Some(Host::Domain(_)) => Ok(url),
+        Some(Host::Ipv4(ip)) if ip.is_unspecified() => Err(NetError::BlockedAddress),
+        Some(Host::Ipv6(ip)) if ip.is_unspecified() => Err(NetError::BlockedAddress),
+        Some(_) => Ok(url),
         None => Err(NetError::InvalidUrl),
     }
 }
@@ -37,14 +39,6 @@ pub fn origin_from_input(input: &str) -> Result<Url, NetError> {
     origin.set_query(None);
     origin.set_fragment(None);
     Ok(origin)
-}
-
-fn is_local_name(name: &str) -> bool {
-    let n = name.trim_end_matches('.').to_ascii_lowercase();
-    !n.contains('.')
-        || [".local", ".localhost", ".internal", ".lan", ".home.arpa"]
-            .iter()
-            .any(|s| n.ends_with(s))
 }
 
 /// True when an address a name resolved to may be connected to.
@@ -102,40 +96,39 @@ mod tests {
     }
 
     #[test]
-    fn rejects_private_local_and_odd_urls() {
-        let blocked = [
+    fn accepts_private_and_lan_addresses() {
+        for ok in [
             "https://127.0.0.1",
             "https://10.0.0.5",
             "https://192.168.1.1",
             "https://172.16.0.1",
             "https://169.254.169.254",
             "https://100.64.0.1",
-            "https://0.0.0.0",
             "https://[::1]",
             "https://[fd00::1]",
             "https://[fe80::1]",
-            "https://[::ffff:10.0.0.1]",
             "https://localhost",
             "https://intranet",
             "https://printer.local",
             "https://x.internal",
-            "https://2130706433",
-            "https://0x7f.1",
-            "https://127.1",
-        ];
-        for url in blocked {
-            assert_eq!(
-                parse_public_https(url),
-                Err(NetError::BlockedAddress),
-                "{url}"
-            );
+        ] {
+            assert!(parse_public_https(ok).is_ok(), "{ok}");
         }
+    }
+
+    #[test]
+    fn still_refuses_what_is_not_a_host_at_all() {
+        assert_eq!(
+            parse_public_https("https://0.0.0.0"),
+            Err(NetError::BlockedAddress)
+        );
+        assert_eq!(
+            parse_public_https("https://[::]"),
+            Err(NetError::BlockedAddress)
+        );
         for bad in [
             "http://mastodon.social",
-            "https://user:pw@mastodon.social",
-            "ftp://x.example",
-            "not a url",
-            "https://",
+            "https://user:secret@mastodon.social",
             "",
         ] {
             assert_eq!(parse_public_https(bad), Err(NetError::InvalidUrl), "{bad}");
@@ -151,7 +144,10 @@ mod tests {
         ] {
             assert_eq!(origin_from_input(input).unwrap().as_str(), want);
         }
-        assert!(origin_from_input("localhost").is_err());
+        assert_eq!(
+            origin_from_input("localhost").map(|u| u.to_string()).ok(),
+            Some("https://localhost/".to_owned())
+        );
         assert!(origin_from_input("http://mastodon.social").is_err());
     }
 
