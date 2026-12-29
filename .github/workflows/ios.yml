@@ -47,3 +47,24 @@ jobs:
     if: always() && needs.build.outcome != 'success'
     runs-on: macos-15
     steps: *ios-steps
+
+  # A macOS job abandoned for want of a runner is not a pass, and a green tick over a run where
+  # nothing ran is worse than a red one: it says the code is fine when nobody looked. On this
+  # account a queued macOS job is abandoned after about fifteen to seventeen minutes, so both
+  # attempts can end cancelled. This job makes that a failure.
+  verdict:
+    name: verdict
+    needs: [build, build-again]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: fail when no iOS build actually ran
+        run: |
+          first="${{ needs.build.outcome }}"
+          second="${{ needs.build-again.outcome }}"
+          echo "first attempt: $first, second attempt: $second"
+          if [ "$first" != "success" ] && [ "$second" != "success" ]; then
+            echo "no iOS build ran in this run, so it says nothing about the code"
+            exit 1
+          fi
+          echo "an iOS build ran"
