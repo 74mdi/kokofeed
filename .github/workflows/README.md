@@ -39,3 +39,12 @@ about the one it replaced. On 2026-12-29 that is what happened to 9af7aab and 16
 9512e30 the first build passed while the second attempt was cancelled, which turned a run that had
 built the app into a red one. With it false the running build finishes and only the newest waiting
 run survives, so a push that lands mid-build replaces the waiting run rather than the running one.
+
+## Which runs exist at all
+
+`ios.yml` runs on a tag, on demand, and when `release.yml` calls it. It used to run on every push
+to `main` as well, and with a group per ref GitHub dropped a waiting run as soon as the next commit
+queued, so on 2026-12-29 two commits landed two seconds apart and the first produced no iOS result
+at all. Nothing was learned from those runs either: what the job builds is a simulator app with
+signing off, which nobody can install. A tag still gets its own run, keyed to its own ref, and that
+is the run that matters.

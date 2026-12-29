@@ -2,10 +2,13 @@
 # red. ci.yml is the gate for merging; the release workflow calls this one and
 # waits for it before it publishes. See README.md in this directory.
 name: ios
+# Runs on a tag and on demand, not on every push to main. With a group per ref, a run that was
+# waiting was dropped the moment the next commit landed, so most commits produced no iOS result at
+# all while still asking for a scarce macOS runner. The result that matters is the one that goes
+# with a release, and each tag gets its own run keyed to its own ref.
 on:
   push:
-    branches: [main]
-  pull_request:
+    tags: ["v*"]
   workflow_dispatch:
   workflow_call:
 concurrency:
