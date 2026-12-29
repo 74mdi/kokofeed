@@ -1,3 +1,5 @@
+# Changelog
+
 ## 0.1.11
 
 A sign-in that fails now says what to do about it, not only what went wrong.
@@ -11,7 +13,6 @@ Not proven in this release:
 - **A refusal and a dropped connection seen on a real server.** The address sentence has a frame from the published binary; the other two have unit tests over the client's own words.
 - Everything the previous releases listed as not proven still stands.
 
-# Changelog
 
 ## Unreleased
 
