@@ -141,6 +141,10 @@ impl FileSecrets {
                 text.push('\n');
             }
         }
+        // Written beside the real file and renamed over it, so a crash, a kill or a full disk
+        // between the truncate and the finished write leaves the previous file whole. One file
+        // holds every saved sign-in, so a half-written one would take all of them at once.
+        let temp = self.path.with_extension("tmp");
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create(true).truncate(true);
         #[cfg(unix)]
@@ -149,10 +153,17 @@ impl FileSecrets {
             options.mode(0o600);
         }
         let mut file = options
-            .open(&self.path)
-            .map_err(|e| SecretError(format!("{} cannot be written: {e}", self.path.display())))?;
-        file.write_all(text.as_bytes())
-            .map_err(|e| SecretError(format!("{} cannot be written: {e}", self.path.display())))?;
+            .open(&temp)
+            .map_err(|e| SecretError(format!("{} cannot be written: {e}", temp.display())))?;
+        file.write_all(text.as_bytes()).map_err(|e| {
+            let _ = std::fs::remove_file(&temp);
+            SecretError(format!("{} cannot be written: {e}", temp.display()))
+        })?;
+        drop(file);
+        std::fs::rename(&temp, &self.path).map_err(|e| {
+            let _ = std::fs::remove_file(&temp);
+            SecretError(format!("{} cannot be replaced: {e}", self.path.display()))
+        })?;
         // An existing file keeps its own mode through truncation, so set it again rather than
         // trusting what was there before.
         #[cfg(unix)]
@@ -266,6 +277,26 @@ mod file_secrets_tests {
         store.remove("token").expect("remove");
         let store = FileSecrets::open(&path).expect("reopen");
         assert_eq!(store.get("token").expect("get"), None);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_failed_write_leaves_the_old_file_whole() {
+        let path = temp("atomic");
+        let store = FileSecrets::open(&path).expect("open");
+        store.set("token", b"first value").expect("set");
+        // A directory where the temporary file would go makes the write fail, which is the shape
+        // of a disk that filled up or a process killed mid-write.
+        let blocked = path.with_extension("tmp");
+        std::fs::create_dir_all(&blocked).expect("block the temp path");
+        assert!(store.set("token", b"second value").is_err());
+        let _ = std::fs::remove_dir_all(&blocked);
+        let reopened = FileSecrets::open(&path).expect("reopen");
+        assert_eq!(
+            reopened.get("token").expect("get"),
+            Some(b"first value".to_vec()),
+            "the old file should be intact after a failed write"
+        );
         let _ = std::fs::remove_file(&path);
     }
 
