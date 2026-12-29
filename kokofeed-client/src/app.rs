@@ -308,8 +308,14 @@ impl App {
                     Message::SignedIn,
                 )
             }
-            Message::Refresh => self.fetch(false),
-            Message::Older => self.fetch(true),
+            Message::Refresh => {
+                self.error = None;
+                self.fetch(false)
+            }
+            Message::Older => {
+                self.error = None;
+                self.fetch(true)
+            }
             Message::Home(Ok(data), more) => {
                 if more {
                     self.items.extend(data.items);
@@ -516,6 +522,7 @@ impl App {
                 let (Some(hub), Some(open)) = (self.hub.clone(), self.profile.clone()) else {
                     return Task::none();
                 };
+                self.error = None;
                 let account = open.account;
                 let target = open.profile;
                 Task::perform(
