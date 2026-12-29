@@ -73,9 +73,9 @@ fn map_error(e: reqwest::Error) -> NetError {
         NetError::Timeout
     } else if e.is_connect() {
         // The connection itself failed, so no part of the request was written and any method can
-        // be tried again. Whether a pooled connection the far end had already dropped reports
-        // here is up to the transport; when it does not, the request is treated as one that may
-        // have arrived, which is the safe reading.
+        // be tried again. A pooled connection the far end had dropped does not report here: it
+        // arrives as a send failure, which the socket tests in this file pin down. That is why the
+        // calls whose repeat ends in the same state are marked safe to repeat as well.
         NetError::NotSent(describe(e))
     } else {
         NetError::Unreachable(describe(e))
@@ -237,6 +237,122 @@ mod tests {
         assert!(
             rebinding.is_err(),
             "a public name pointing at 127.0.0.1 must be refused"
+        );
+    }
+}
+
+#[cfg(test)]
+mod socket_tests {
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::thread;
+    use std::time::Duration;
+
+    use super::map_error;
+    use crate::error::NetError;
+
+    /// Reads one request, head and the body its headers promise, and returns the head.
+    fn read_request(stream: &mut TcpStream) -> String {
+        let mut head = Vec::new();
+        let mut byte = [0u8; 1];
+        while !head.ends_with(b"\r\n\r\n") {
+            match stream.read(&mut byte) {
+                Ok(0) | Err(_) => return String::new(),
+                Ok(_) => head.push(byte[0]),
+            }
+        }
+        let text = String::from_utf8_lossy(&head).into_owned();
+        let length = text
+            .lines()
+            .filter_map(|line| line.split_once(':'))
+            .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
+            .and_then(|(_, value)| value.trim().parse::<usize>().ok())
+            .unwrap_or(0);
+        if length > 0 {
+            let mut body = vec![0u8; length];
+            let _ = stream.read_exact(&mut body);
+        }
+        text
+    }
+
+    fn answer(stream: &mut TcpStream) {
+        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok");
+    }
+
+    /// A stand-in server: it answers the first request so the client pools the connection, then
+    /// closes the next one without an answer. `close_before_reading` decides whether that close
+    /// happens before the request is read, which is a request that never arrived, or after it,
+    /// which is a request the server may have acted on.
+    fn proxy(listener: TcpListener, close_before_reading: bool) {
+        let mut served = 0;
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            if served > 0 && close_before_reading {
+                // Close the pooled connection with nothing read from it.
+                drop(stream);
+                return;
+            }
+            let request = read_request(&mut stream);
+            if request.is_empty() {
+                return;
+            }
+            if served == 0 {
+                answer(&mut stream);
+                served = 1;
+                thread::sleep(Duration::from_millis(50));
+                drop(stream);
+            } else {
+                // Read in full, then close without an answer: the request arrived.
+                drop(stream);
+                return;
+            }
+        }
+    }
+
+    fn listener() -> (TcpListener, String) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        (listener, format!("http://{addr}/x"))
+    }
+
+    async fn second_request(url: &str) -> NetError {
+        let client = reqwest::Client::builder().build().expect("client");
+        let first = client.post(url).body("a").send().await;
+        assert!(first.is_ok(), "the first request should be answered");
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        let error = client
+            .post(url)
+            .body("b")
+            .send()
+            .await
+            .expect_err("the second request should fail");
+        map_error(error)
+    }
+
+    /// The question this test was written to settle: a connection the client had pooled and the
+    /// far end then dropped. The request never arrived, but reqwest reports it as a send failure
+    /// rather than a connect failure, so it is not told apart from one that did arrive. That is
+    /// why the calls whose repeat lands on the same state are marked safe to repeat instead of
+    /// relying on this classification.
+    #[tokio::test]
+    async fn a_connection_closed_while_pooled_is_not_told_apart_from_one_that_arrived() {
+        let (listener, url) = listener();
+        thread::spawn(move || proxy(listener, true));
+        let mapped = second_request(&url).await;
+        assert!(
+            matches!(mapped, NetError::Unreachable(_)),
+            "a dropped pooled connection reads as a send failure, got {mapped:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_connection_closed_after_the_request_arrived_is_not_before_it() {
+        let (listener, url) = listener();
+        thread::spawn(move || proxy(listener, false));
+        let mapped = second_request(&url).await;
+        assert!(
+            !matches!(mapped, NetError::NotSent(_)),
+            "a request that arrived must not be treated as unsent, got {mapped:?}"
         );
     }
 }
