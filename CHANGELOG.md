@@ -4,6 +4,23 @@
 
 Nothing yet.
 
+## 0.1.8
+
+The Android file in this release is signed with a release key, and the APK now reports the version it was built from. Until now every release carried a debug build.
+
+- Android: the release APK is signed with the project's release key, held in the repository secrets, and the workflow refuses to upload it unless `apksigner verify --print-certs` reports the certificate digest the secrets expect. The certificate's SHA-256 digest is 59654b000cf64293974c05722b3a212c80bb9433b987717d651c122b0cbf9218.
+- Android: the APK reports `versionName` 0.1.8 and `versionCode` 108, taken from the tag rather than from a number in the source, and the workflow refuses to upload unless `aapt2 dump badging` on the built file agrees with the tag. Before this, every APK said 0.1.0 and code 1.
+- Android: the package is no longer debuggable, which the same badging check confirms.
+- Checks: a build from source without the keystore stays unsigned instead of failing, so nothing in the ordinary build path needs a secret.
+
+**If you installed the Android file from 0.1.7, uninstall it once before installing this one.** 0.1.7 shipped a debug build, which carries a different signing key, and Android will not replace one key's package with another's. Uninstalling takes the app's saved data with it; there is no way around that except uninstalling once now.
+
+Not proven in this release:
+
+- **Installing this APK over the 0.1.7 debug build on a device.** The key mismatch that makes the uninstall necessary is a property of Android, and it was not exercised on the emulator in this run.
+- **The release workflow's signed-APK path end to end.** It runs for the first time on this tag; the local proof and the checks in it are what this release has behind it until the published file is verified.
+- Everything the previous release listed as not proven still stands, including iOS and a Mastodon account that is really the user's.
+
 ## 0.1.7
 
 The desktop window can find people and posts, open a profile, and say what happened when a follow has not been accepted yet. A failure reads as one sentence with the plumbing behind a button, and a connection that fails is tried again wherever repeating cannot do harm.
