@@ -121,3 +121,20 @@ Phases 5 to 8 from the brief, and the rest of phase 4. No client builds exist ye
 
 - **Unowned:** while the web client was opened against a throwaway GoToSocial, the browser console showed one `500` and one `404` from resources the app requested on the welcome screen. Nobody has traced which request that is, whether it happens on a clean load, or whether it reaches the user. Recorded here so it is not rediscovered from scratch. No fix claimed.
 - **Live instance limits found the same day:** the web client refuses an address on a private network on purpose ("That address points at a private network, so the app will not connect to it"), so a server on localhost cannot drive a browser walk; the decision on whether that stays is with the user. A public tunnel was found that works (`ssh -R 80:localhost:PORT serveo.net`) but it serves its own warning page first, and the app's authorize URL came back to the server without its query, so the walk did not reach a signed-in timeline. `bore.pub` does not resolve from the build host and `*.trycloudflare.com` still does not resolve there either.
+
+### 0.1.12, a private address connected
+
+The notes listed "a client connected to a private address on a network" as not proven, so this is the attempt, on the published linux binary.
+
+What was set up on the build host: a CA and a server certificate for 172.16.0.2, the host's own private address, with the CA installed in the system trust store, and a small Mastodon-shaped server on https://172.16.0.2:8443 answering `/api/v2/instance`, `/api/v1/apps`, `/oauth/authorize` and `/oauth/token`. curl against it with no `-k` flag succeeded, so the chain is trusted rather than waved through.
+
+The binary was unpacked from `kokofeed-v0.1.12-linux-x86_64.tar.gz`, sha256 `4b7a8851e7d402b77dd83b8aba20604345adf35a8a8956d82c864b0f39cf0b9d`, which matches SHA256SUMS, and run under Xvfb. Typing `172.16.0.2:8443` into the Mastodon field and pressing Continue produced this in the server's own log:
+
+```
+GET /api/v2/instance from 172.16.0.2
+POST /api/v1/apps from 172.16.0.2 client_name=Kokofeed&redirect_uris=http%3A%2F%2F127.0.0.1%3A37445%2Foauth%2Fcallback&scopes=read+write+follow+push&website=https%3A%2F%2Fkokofeed.pages.dev
+```
+
+and the client handed the browser an authorize URL on that address. The frame is `docs/img/published-private-address.png`: the field holding the private address, and the button reading "Signing in. Finish in your browser if it is open."
+
+So a private address is followed, and a connection is made to it. What is still not proven is the rest of the sign-in over one: the fixture answered the authorization page with a page instead of a redirect back to the client, so the token exchange and the timeline were not run. The colour path was checked in the same session before the frame was taken, all seven known colours read back correctly.
