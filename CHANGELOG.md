@@ -4,6 +4,18 @@
 
 Nothing yet.
 
+## 0.1.9
+
+The Linux file in this release starts on the distributions people actually run. The two before it did not: they were built on the newest Ubuntu and asked for a glibc newer than Debian 13 has, so the app refused to start there with a loader error.
+
+- Linux: the desktop binary is built on Ubuntu 22.04, which carries glibc 2.35, older than Debian 13's 2.41 and older than most machines this will be tried on. The v0.1.7 and v0.1.8 files asked for `GLIBC_2.43`, and the 0.1.7 one was checked against a Debian 13 host, where it would not start at all.
+- Android: the signing from 0.1.8 stands. The APK is signed with the release key, reports its own version, and is not debuggable. **If you installed the Android file from 0.1.7, uninstall it once before installing this one**, because 0.1.7 shipped a debug build under a different key and Android will not replace one key's package with another's.
+
+Not proven in this release:
+
+- **Installing this APK over the 0.1.7 debug build on a device.** The key mismatch that makes the uninstall necessary is a property of Android, and it was not exercised on the emulator.
+- Everything the previous releases listed as not proven still stands, including iOS and a Mastodon account that is really the user's.
+
 ## 0.1.8
 
 The Android file in this release is signed with a release key, and the APK now reports the version it was built from. Until now every release carried a debug build.
