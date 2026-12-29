@@ -40,13 +40,73 @@ pub struct HomeData {
     problems: Vec<String>,
 }
 
+/// What went wrong on a sign-in, and whether the keystore rather than the account was the cause.
+///
+/// The keystore is a fact about the machine, not news about one attempt, so it is kept apart from
+/// the message line and drawn on its own line above it.
+#[derive(Debug, Clone)]
+pub struct SignInFailure {
+    message: String,
+    store: bool,
+}
+
+impl SignInFailure {
+    /// A failure that is only news about this attempt.
+    fn plain(message: String) -> Self {
+        Self {
+            message,
+            store: false,
+        }
+    }
+
+    /// Reads a core failure, keeping the keystore case for the standing line.
+    fn from_core(e: &kokofeed_core::CoreError) -> Self {
+        let store = matches!(e, kokofeed_core::CoreError::Secrets(_));
+        if let kokofeed_core::CoreError::Secrets(detail) = e {
+            eprintln!("kokofeed: the system keystore did not answer: {detail}");
+        }
+        Self {
+            message: plain_problem(e),
+            store,
+        }
+    }
+}
+
+/// The line a standing failure keeps. Nothing that writes the message line can touch it, and only
+/// a keystore call that works takes it down.
+#[derive(Debug, Default)]
+struct StoreNotice {
+    sentence: Option<String>,
+}
+
+impl StoreNotice {
+    /// The words a person reads. It names what to start, because a component they have never
+    /// heard of is not something they can act on.
+    const WORDS: &'static str = "Kokofeed keeps sign-ins in the system keyring, and it did not \
+answer, so this sign-in cannot be saved. Start one (gnome-keyring or KWallet on Linux) and try \
+again.";
+
+    fn raised(&mut self) {
+        self.sentence = Some(Self::WORDS.to_owned());
+    }
+
+    /// A keystore call worked, so the line goes.
+    fn cleared(&mut self) {
+        self.sentence = None;
+    }
+
+    fn words(&self) -> Option<&str> {
+        self.sentence.as_deref()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum Message {
     Ready(Result<Vec<Account>, String>),
     Pick(Network),
     Input(String),
     SignIn,
-    SignedIn(Result<Vec<Account>, String>),
+    SignedIn(Result<Vec<Account>, SignInFailure>),
     AddAccount,
     Refresh,
     Older,
@@ -142,6 +202,7 @@ pub struct App {
     results: Option<SearchPage>,
     profile: Option<OpenProfile>,
     error: Option<String>,
+    store: StoreNotice,
     /// Whether the technical detail under the error sentence is showing.
     error_open: bool,
 }
@@ -204,6 +265,7 @@ impl App {
                 profile: None,
                 error,
                 error_open: false,
+                store: StoreNotice::default(),
             },
             task,
         )
@@ -250,7 +312,23 @@ impl App {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Ready(Ok(accounts)) | Message::SignedIn(Ok(accounts)) => {
+            Message::SignedIn(Ok(accounts)) => {
+                // The keystore answered, because an account was written to it.
+                self.store.cleared();
+                self.accounts = accounts;
+                self.busy = false;
+                self.adding = false;
+                self.input.clear();
+                if self.accounts.is_empty() {
+                    Task::none()
+                } else {
+                    self.fetch(false)
+                }
+            }
+            Message::Ready(Ok(accounts)) => {
+                // Reading the accounts is a keystore call, and it answered. A standing fault
+                // clears when the fault is gone, not when everything else also goes right.
+                self.store.cleared();
                 self.accounts = accounts;
                 self.busy = false;
                 self.adding = false;
@@ -262,6 +340,8 @@ impl App {
                 }
             }
             Message::Removed(Ok(accounts)) => {
+                // The removal wrote to the keystore, so it answered.
+                self.store.cleared();
                 self.accounts = accounts;
                 self.thread = None;
                 self.items.clear();
@@ -272,9 +352,20 @@ impl App {
                     self.fetch(false)
                 }
             }
-            Message::Ready(Err(e)) | Message::SignedIn(Err(e)) | Message::Removed(Err(e)) => {
+            Message::Ready(Err(e)) | Message::Removed(Err(e)) => {
                 self.set_error(Some(e));
                 self.busy = false;
+                Task::none()
+            }
+            Message::SignedIn(Err(failure)) => {
+                self.busy = false;
+                if failure.store {
+                    // The message line is left alone: the standing line above it says what
+                    // happened and what to do, and passing news must not be able to bury it.
+                    self.store.raised();
+                } else {
+                    self.set_error(Some(failure.message));
+                }
                 Task::none()
             }
             Message::Pick(network) => {
@@ -310,11 +401,11 @@ impl App {
                             Network::Bluesky => signin::bluesky(&input).await,
                             Network::Mastodon => signin::mastodon(&input).await,
                         }
-                        .map_err(|e| e.spoken())?;
+                        .map_err(|e| SignInFailure::plain(e.spoken()))?;
                         hub.book()
                             .add(finished.account, finished.credentials)
-                            .map_err(|e| plain_problem(&e))?;
-                        hub.book().list().map_err(|e| plain_problem(&e))
+                            .map_err(|e| SignInFailure::from_core(&e))?;
+                        hub.book().list().map_err(|e| SignInFailure::from_core(&e))
                     },
                     Message::SignedIn,
                 )
@@ -776,6 +867,12 @@ impl App {
         );
         page = page.push(self.display_view(dim));
         page = page.push(self.theme_file_view());
+        if let Some(sentence) = self.store.words() {
+            page = page.push(
+                self.words(sentence.to_owned())
+                    .color(color(self.theme.colors.danger)),
+            );
+        }
         if let Some(problem) = &self.error {
             let (sentence, detail) = split_problem(problem);
             page = page.push(
@@ -1514,6 +1611,49 @@ fn bluesky_problem(e: &kokofeed_atproto::AtprotoError) -> String {
 /// The built-in theme is checked by a test, so a failure here means the build is broken.
 fn unreachable_theme() -> Theme {
     std::process::abort()
+}
+
+#[cfg(test)]
+mod store_notice_tests {
+    use super::{SignInFailure, StoreNotice};
+    use kokofeed_core::CoreError;
+
+    #[test]
+    fn a_keystore_failure_is_standing_and_says_what_to_start() {
+        let e = CoreError::Secrets(kokofeed_core::SecretError("no service".to_owned()));
+        let failure = SignInFailure::from_core(&e);
+        assert!(failure.store);
+        let mut notice = StoreNotice::default();
+        notice.raised();
+        let words = notice.words().unwrap_or_default();
+        assert!(words.contains("gnome-keyring"), "{words}");
+        assert!(words.contains("cannot be saved"), "{words}");
+    }
+
+    #[test]
+    fn the_standing_line_goes_when_the_store_answers_even_if_something_else_failed() {
+        let mut notice = StoreNotice::default();
+        notice.raised();
+        // The message line is a separate field, so an unrelated failure stays where it is.
+        let message_line = "Couldn't reach that server. Check the connection and try again.";
+        notice.cleared();
+        assert!(notice.words().is_none());
+        assert!(message_line.contains("Couldn't reach"));
+    }
+
+    #[test]
+    fn another_failure_is_only_news_and_leaves_the_standing_line_alone() {
+        let e = CoreError::Duplicate;
+        let failure = SignInFailure::from_core(&e);
+        assert!(!failure.store);
+        let mut notice = StoreNotice::default();
+        notice.raised();
+        // Nothing a plain failure does touches the standing line; only a keystore call that works
+        // clears it.
+        assert!(notice.words().is_some());
+        notice.cleared();
+        assert!(notice.words().is_none());
+    }
 }
 
 #[cfg(test)]
