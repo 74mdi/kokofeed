@@ -1099,14 +1099,14 @@ signing in again."
                 .map(|p| p.display().to_string())
                 .unwrap_or_else(|| "your config folder".to_owned());
             format!(
-                "You approve access on your own server in the browser. Kokofeed never sees your password, and keeps your sign-ins in one file at {where_it_goes}, which only you can read. The key sits in that file in plain text, so anyone who can read that file can read the key."
+                "You approve access on your own server in the browser. Kokofeed never sees your password, and keeps your sign-ins in one file at {where_it_goes}, which only you can read. The key sits in that file in plain text, so anyone who can read that file can read the key. On Windows that file relies on the account's own folder permissions."
             )
         } else if self.store.words().is_some() || self.hub.is_none() {
             let where_it_goes = crate::prefs::file_store_path()
                 .map(|p| p.display().to_string())
                 .unwrap_or_else(|| "your config folder".to_owned());
             format!(
-                "Kokofeed cannot reach the system keystore on this machine, so a sign-in cannot be saved there. It can keep sign-ins in one file at {where_it_goes}, which only you can read. The key sits in that file in plain text, so anyone who can read that file can read the key."
+                "Kokofeed cannot reach the system keystore on this machine, so a sign-in cannot be saved there. It can keep sign-ins in one file at {where_it_goes}, which only you can read. The key sits in that file in plain text, so anyone who can read that file can read the key. On Windows that file relies on the account's own folder permissions."
             )
         } else {
             "You approve access on your own server in the browser. Kokofeed never sees your password, and keeps its keys in the system keystore."
