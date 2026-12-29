@@ -9,7 +9,9 @@ use iced::{Element, Length, Task};
 use kokofeed_core::{AccountBook, Entropy, Hub, Interaction, Outgoing};
 use kokofeed_design::{Density, FontChoice, Preset, Theme};
 use kokofeed_http::NativeTransport;
-use kokofeed_model::{Account, AccountId, Block, Inline, Network, Post, RichText};
+use kokofeed_model::{
+    Account, AccountId, Block, Inline, Network, Post, RichText, Thread, ThreadNode, ThreadReply,
+};
 
 use crate::keystore::Keystore;
 use crate::prefs::{default_theme_path, Prefs};
@@ -48,8 +50,11 @@ pub enum Message {
     Refresh,
     Older,
     Home(Result<Box<HomeData>, String>, bool),
-    Act(usize, Interaction),
-    Acted(usize, Result<Box<Post>, String>),
+    Act(Slot, Interaction),
+    Acted(Slot, Result<Box<Post>, String>),
+    OpenThread(usize),
+    Thread(Result<Box<Thread>, String>),
+    CloseThread,
     Draft(String),
     Publish,
     Published(Result<String, String>),
@@ -63,6 +68,24 @@ pub enum Message {
     ExportTheme,
     ImportTheme,
     ClearTheme,
+}
+
+/// Where a post's buttons belong: a position in the home list, or a position in the thread the
+/// window is showing. An index means the same thing in both, a place in the list being drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Slot {
+    Home(usize),
+    Thread(usize),
+}
+
+/// The thread the window is showing: the account it came from, the post that was opened, and every
+/// post in the conversation in reading order with its depth, so a reply draws under the post it
+/// answers.
+struct OpenThread {
+    account: AccountId,
+    focus: Post,
+    flat: Vec<(u8, ThreadNode)>,
+    loading: bool,
 }
 
 pub struct App {
@@ -81,6 +104,7 @@ pub struct App {
     items: Vec<(AccountId, Post)>,
     cursors: HashMap<AccountId, String>,
     problems: Vec<String>,
+    thread: Option<OpenThread>,
     error: Option<String>,
 }
 
@@ -136,6 +160,7 @@ impl App {
                 items: Vec::new(),
                 cursors: HashMap::new(),
                 problems: Vec::new(),
+                thread: None,
                 error,
             },
             task,
@@ -196,6 +221,7 @@ impl App {
             }
             Message::Removed(Ok(accounts)) => {
                 self.accounts = accounts;
+                self.thread = None;
                 self.items.clear();
                 self.cursors.clear();
                 if self.accounts.is_empty() {
@@ -260,10 +286,11 @@ impl App {
                 self.error = Some(e);
                 Task::none()
             }
-            Message::Act(index, action) => {
-                let (Some(hub), Some((account, post))) =
-                    (self.hub.clone(), self.items.get(index).cloned())
-                else {
+            Message::Act(slot, action) => {
+                let Some(hub) = self.hub.clone() else {
+                    return Task::none();
+                };
+                let Some((account, post)) = self.post_at(slot) else {
                     return Task::none();
                 };
                 Task::perform(
@@ -273,17 +300,56 @@ impl App {
                             .map(Box::new)
                             .map_err(|e| e.to_string())
                     },
-                    move |r| Message::Acted(index, r),
+                    move |r| Message::Acted(slot, r),
                 )
             }
-            Message::Acted(index, Ok(post)) => {
-                if let Some(slot) = self.items.get_mut(index) {
-                    slot.1 = *post;
-                }
+            Message::Acted(slot, Ok(post)) => {
+                self.replace_post(slot, *post);
                 Task::none()
             }
             Message::Acted(_, Err(e)) => {
                 self.error = Some(e);
+                Task::none()
+            }
+            Message::OpenThread(index) => {
+                let (Some(hub), Some((account, post))) =
+                    (self.hub.clone(), self.items.get(index).cloned())
+                else {
+                    return Task::none();
+                };
+                self.error = None;
+                self.thread = Some(OpenThread {
+                    account: account.clone(),
+                    focus: post.clone(),
+                    flat: vec![(
+                        0,
+                        ThreadNode::Post {
+                            post: Box::new(post.clone()),
+                        },
+                    )],
+                    loading: true,
+                });
+                Task::perform(
+                    async move { hub.thread(&account, &post).await.map_err(|e| e.to_string()) },
+                    |r| Message::Thread(r.map(Box::new)),
+                )
+            }
+            Message::Thread(Ok(thread)) => {
+                if let Some(open) = &mut self.thread {
+                    open.flat = flatten_thread(&thread);
+                    open.loading = false;
+                }
+                Task::none()
+            }
+            Message::Thread(Err(e)) => {
+                if let Some(open) = &mut self.thread {
+                    open.loading = false;
+                }
+                self.error = Some(e);
+                Task::none()
+            }
+            Message::CloseThread => {
+                self.thread = None;
                 Task::none()
             }
             Message::Draft(value) => {
@@ -488,6 +554,8 @@ impl App {
         }
         if self.accounts.is_empty() || self.adding {
             page = page.push(self.sign_in_view(dim));
+        } else if self.thread.is_some() {
+            page = page.push(self.thread_view(dim));
         } else {
             page = page.push(self.timeline_view(dim));
         }
@@ -695,7 +763,7 @@ impl App {
             );
         }
         for (index, (_, post)) in self.items.iter().enumerate() {
-            list = list.push(self.post_view(index, post, dim));
+            list = list.push(self.post_view(Slot::Home(index), post, dim));
         }
         if self.items.is_empty() {
             list = list.push(self.words("Nothing here yet.").color(dim));
@@ -706,9 +774,98 @@ impl App {
         list.into()
     }
 
+    /// The open thread: the posts above the one that was opened, that post, and the replies under
+    /// it, each reply indented one step further than the post it answers.
+    fn thread_view(&self, dim: iced::Color) -> Element<'_, Message> {
+        let Some(open) = &self.thread else {
+            return self.timeline_view(dim);
+        };
+        let mut list = Column::new().spacing(self.spaced(0));
+        let status = if open.loading {
+            "Loading the thread...".to_owned()
+        } else {
+            format!("Thread on @{}", open.focus.author.handle)
+        };
+        list = list.push(
+            row![
+                button(self.words("Back").size(self.scaled(12))).on_press(Message::CloseThread),
+                self.words(status).size(self.scaled(11)).color(dim),
+            ]
+            .spacing(self.spaced(8))
+            .align_y(iced::Alignment::Center),
+        );
+        for (index, (depth, node)) in open.flat.iter().enumerate() {
+            let indent = self.spaced(18) * f32::from(*depth);
+            let line: Element<'_, Message> = match node {
+                ThreadNode::Post { post } => {
+                    container(self.post_view(Slot::Thread(index), post, dim))
+                        .padding(iced::Padding {
+                            top: 0.0,
+                            right: 0.0,
+                            bottom: 0.0,
+                            left: indent,
+                        })
+                        .into()
+                }
+                ThreadNode::Deleted => self
+                    .words("This post was deleted.")
+                    .size(self.scaled(12))
+                    .color(dim)
+                    .into(),
+                ThreadNode::Blocked => self
+                    .words("This post is from an account you blocked.")
+                    .size(self.scaled(12))
+                    .color(dim)
+                    .into(),
+                ThreadNode::NotFound => self
+                    .words("This post is not available.")
+                    .size(self.scaled(12))
+                    .color(dim)
+                    .into(),
+            };
+            list = list.push(line);
+        }
+        list.into()
+    }
+
+    /// The account and post a set of buttons belongs to, whether the buttons are in the home list or
+    /// in the thread.
+    fn post_at(&self, slot: Slot) -> Option<(AccountId, Post)> {
+        match slot {
+            Slot::Home(index) => self.items.get(index).cloned(),
+            Slot::Thread(index) => {
+                let open = self.thread.as_ref()?;
+                match open.flat.get(index)? {
+                    (_, ThreadNode::Post { post }) => {
+                        Some((open.account.clone(), (**post).clone()))
+                    }
+                    _ => None,
+                }
+            }
+        }
+    }
+
+    /// Puts the post the server answered with back where its buttons were.
+    fn replace_post(&mut self, slot: Slot, post: Post) {
+        match slot {
+            Slot::Home(index) => {
+                if let Some(held) = self.items.get_mut(index) {
+                    held.1 = post;
+                }
+            }
+            Slot::Thread(index) => {
+                if let Some(open) = &mut self.thread {
+                    if let Some((_, ThreadNode::Post { post: held })) = open.flat.get_mut(index) {
+                        **held = post;
+                    }
+                }
+            }
+        }
+    }
+
     fn post_view<'a>(
         &'a self,
-        index: usize,
+        slot: Slot,
         post: &'a Post,
         dim: iced::Color,
     ) -> Element<'a, Message> {
@@ -768,25 +925,31 @@ impl App {
         } else {
             "like".to_owned()
         };
-        body = body.push(
-            row![
-                button(self.words(boost_label).size(self.scaled(12)))
-                    .style(if post.viewer.boosted {
-                        button::primary
-                    } else {
-                        button::text
-                    })
-                    .on_press(Message::Act(index, share)),
-                button(self.words(like_label).size(self.scaled(12)))
-                    .style(if post.viewer.liked {
-                        button::primary
-                    } else {
-                        button::text
-                    })
-                    .on_press(Message::Act(index, like)),
-            ]
-            .spacing(self.spaced(8)),
-        );
+        let mut actions = row![
+            button(self.words(boost_label).size(self.scaled(12)))
+                .style(if post.viewer.boosted {
+                    button::primary
+                } else {
+                    button::text
+                })
+                .on_press(Message::Act(slot, share)),
+            button(self.words(like_label).size(self.scaled(12)))
+                .style(if post.viewer.liked {
+                    button::primary
+                } else {
+                    button::text
+                })
+                .on_press(Message::Act(slot, like)),
+        ]
+        .spacing(self.spaced(8));
+        if let Slot::Home(index) = slot {
+            actions = actions.push(
+                button(self.words("thread").size(self.scaled(12)))
+                    .style(button::text)
+                    .on_press(Message::OpenThread(index)),
+            );
+        }
+        body = body.push(actions);
         container(body)
             .padding([self.spaced(10), 0.0])
             .width(Length::Fill)
@@ -987,6 +1150,28 @@ mod plain_problem_tests {
     }
 }
 
+/// Every post in a thread in reading order, with how deep it sits: the chain above the post, the
+/// post itself, then the replies under it, depth first.
+fn flatten_thread(thread: &Thread) -> Vec<(u8, ThreadNode)> {
+    let mut flat: Vec<(u8, ThreadNode)> = thread
+        .ancestors
+        .iter()
+        .map(|node| (0, node.clone()))
+        .collect();
+    flat.push((0, thread.focus.clone()));
+    push_replies(&thread.replies, 1, &mut flat);
+    flat
+}
+
+/// The replies under a post, and the replies under those. A reply nests at most six steps in, so a
+/// long argument stays readable in a window that is 640 wide.
+fn push_replies(replies: &[ThreadReply], depth: u8, flat: &mut Vec<(u8, ThreadNode)>) {
+    for reply in replies {
+        flat.push((depth.min(6), reply.node.clone()));
+        push_replies(&reply.replies, depth.saturating_add(1), flat);
+    }
+}
+
 /// The post's text as spans, so a mention, a hashtag and a link each draw in the colour the design
 /// system gives them. Free functions rather than methods, so a test can call them without a window.
 fn post_spans<'a>(
@@ -1119,5 +1304,120 @@ mod rich_text_tests {
             "the hashtag draws in the mention colour"
         );
         assert_eq!(drawn(5), Some(link), "the link draws in the accent");
+    }
+}
+
+#[cfg(test)]
+mod thread_tests {
+    use super::*;
+    use kokofeed_model::{
+        Counts, Network, PostViewer, Profile, ProfileViewer, RemoteId, Timestamp, Visibility,
+    };
+
+    fn post(id: &str) -> Post {
+        Post {
+            network: Network::Mastodon,
+            id: RemoteId(id.to_owned()),
+            cid: None,
+            url: None,
+            author: Profile {
+                network: Network::Mastodon,
+                remote_id: RemoteId("1".to_owned()),
+                handle: "ana".to_owned(),
+                display_name: None,
+                avatar_url: None,
+                banner_url: None,
+                bio: None,
+                followers: None,
+                following: None,
+                posts: None,
+                is_bot: false,
+                viewer: ProfileViewer::default(),
+                labels: Vec::new(),
+            },
+            created_at: Timestamp(0),
+            edited_at: None,
+            text: RichText::from_plain(id),
+            languages: Vec::new(),
+            content_warning: None,
+            media: Vec::new(),
+            card: None,
+            poll: None,
+            quote: None,
+            reply: None,
+            boosted_by: None,
+            visibility: Visibility::Public,
+            counts: Counts::default(),
+            viewer: PostViewer::default(),
+            labels: Vec::new(),
+        }
+    }
+
+    fn node(id: &str) -> ThreadNode {
+        ThreadNode::Post {
+            post: Box::new(post(id)),
+        }
+    }
+
+    fn name(node: &ThreadNode) -> String {
+        match node {
+            ThreadNode::Post { post } => post.id.0.clone(),
+            ThreadNode::Deleted => "deleted".to_owned(),
+            ThreadNode::Blocked => "blocked".to_owned(),
+            ThreadNode::NotFound => "not found".to_owned(),
+        }
+    }
+
+    fn thread() -> Thread {
+        Thread {
+            ancestors: vec![node("root"), ThreadNode::Deleted],
+            focus: node("focus"),
+            replies: vec![
+                ThreadReply {
+                    node: node("reply-a"),
+                    replies: vec![ThreadReply {
+                        node: node("reply-a1"),
+                        replies: Vec::new(),
+                    }],
+                },
+                ThreadReply {
+                    node: node("reply-b"),
+                    replies: Vec::new(),
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn a_thread_reads_above_the_post_then_the_post_then_its_replies() {
+        let flat = flatten_thread(&thread());
+        let order: Vec<String> = flat.iter().map(|(_, n)| name(n)).collect();
+        assert_eq!(
+            order,
+            vec!["root", "deleted", "focus", "reply-a", "reply-a1", "reply-b"],
+            "the thread is in reading order"
+        );
+    }
+
+    #[test]
+    fn a_reply_sits_one_step_further_in_than_the_post_it_answers() {
+        let flat = flatten_thread(&thread());
+        let depths: Vec<u8> = flat.iter().map(|(d, _)| *d).collect();
+        assert_eq!(
+            depths,
+            vec![0, 0, 0, 1, 2, 1],
+            "each reply nests under its parent"
+        );
+    }
+
+    #[test]
+    fn a_post_that_is_gone_keeps_its_place_in_the_thread() {
+        let flat = flatten_thread(&thread());
+        let second = flat.get(1).map(|(_, node)| name(node));
+        assert_eq!(
+            second.as_deref(),
+            Some("deleted"),
+            "the gap is kept where it happened"
+        );
     }
 }
