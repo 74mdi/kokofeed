@@ -176,3 +176,19 @@ After a sign-in that could not save the account, the window's single message lin
 The cause is structural rather than a wrong string. `kokofeed-client/src/app.rs` keeps one `error: Option<String>`, `set_error` writes every kind of news into it, and the Refresh arm writes over whatever was there. A store failure is a standing fact about the machine, not a passing message, so it should not share that slot.
 
 The fix, not yet made: give the standing failure its own field, set wherever a `CoreError::Secrets` becomes a sentence, drawn above the message line, and cleared when a keystore call next succeeds. A test should pin that the line survives Refresh and that a successful save clears it. The after-frame has to come from a published build, so it waits for the next release.
+
+### 0.1.13, the file store on screen
+
+Frames from the linux client built from `ab774b4`, on a fresh config directory with no keyring reachable, so the keystore failure is real rather than staged.
+
+`docs/img/sign-in-file-offer.png` is the window in that state. The standing line carries the fault and nothing else: "Kokofeed keeps sign-ins in the system keyring, and it did not answer, so this sign-in cannot be saved. Start one (gnome-keyring or KWallet on Linux) and try again." The sign-in panel below it carries the offer, naming `/tmp/kfcfg/secrets.kokofeed`, saying only you can read it and that the key sits there in plain text, with one button under it.
+
+`docs/img/sign-in-file-chosen.png` is the same window after that button. The standing line says sign-ins are kept in a file only you can read from now on, and the panel's promise now names the file and the plain-text consequence instead of the keystore.
+
+`docs/img/sign-in-file-after-restart.png` is a relaunch with the same config directory. The choice survived: the panel still names the file, and there is no keystore fault line at all, because with the file store chosen the app never asks the keyring.
+
+Two defects were found by looking at these frames and fixed in `ab774b4`: the offer sentence and its button appeared twice, once in the standing line and once in the panel, and after the choice the panel went back to promising the system keystore while sign-ins were going to a file.
+
+The colour check passed in the same session: `node scripts/capture-known.mjs /tmp/known.png` then `scripts/check-capture.py` printed "all 7 known colours read back correctly", exit 0. That check covers the render-and-capture path of the known-colour frame; the window frames above come from `scrot` on the same X display.
+
+Still not proved: the 0600 stat on the file the running app creates. The file only appears when a sign-in saves a token, so it needs a completed OAuth sign-in through the fixture server, which this session did not reach.
