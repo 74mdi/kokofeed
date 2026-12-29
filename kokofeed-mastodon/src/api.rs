@@ -147,8 +147,11 @@ impl<T: Transport> MastodonApi<T> {
         self.send(Request::get(&self.url(segments, query)?)).await
     }
 
+    /// A POST that carries no body and sets a state: following, liking, boosting, muting or
+    /// blocking. Sending it twice lands on the same state, so a connection that failed may be
+    /// tried again.
     pub(crate) async fn post_empty(&self, segments: &[&str]) -> Result<Response, MastodonError> {
-        self.send(Request::post(&self.url(segments, &[])?, Vec::new()))
+        self.send(Request::post(&self.url(segments, &[])?, Vec::new()).retry_safe())
             .await
     }
 

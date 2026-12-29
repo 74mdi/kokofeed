@@ -33,7 +33,9 @@ pub struct Request {
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
-    /// A POST that carries an idempotency key can be repeated safely.
+    /// A POST that can be sent twice without changing the outcome: either it carries an
+    /// idempotency key, or it sets a state the server ends in the same way however often it
+    /// arrives.
     pub retry_safe: bool,
     pub limits: Limits,
 }
@@ -63,7 +65,8 @@ impl Request {
         self
     }
 
-    /// Mark the request safe to repeat. Use it only when the server honours an idempotency key.
+    /// Mark the request safe to repeat: an idempotency key the server honours, or an action that
+    /// ends in the same state however many times it arrives.
     pub fn retry_safe(mut self) -> Request {
         self.retry_safe = true;
         self

@@ -1128,7 +1128,7 @@ mod api_tests {
 
 mod social_tests {
     use kokofeed_http::testing::{json_ok, ScriptedTransport, Step};
-    use kokofeed_http::{origin_from_input, Client};
+    use kokofeed_http::{origin_from_input, Client, NetError};
     use kokofeed_model::{AccountId, RemoteId};
 
     use crate::{MastodonApi, SearchKind};
@@ -1201,6 +1201,26 @@ mod social_tests {
         assert!(got[0].1.following && got[0].1.muted && !got[0].1.blocked);
         a.set_following(&ids[0], false).await.unwrap();
         a.set_blocked(&ids[0], true).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_follow_is_tried_again_when_the_connection_fails() {
+        let rel = r#"{"id":"7","following":true}"#;
+        let a = api(vec![
+            Step::on(
+                "POST https://example.social/api/v1/accounts/7/follow",
+                Err(NetError::Unreachable("reset".into())),
+            ),
+            Step::on(
+                "POST https://example.social/api/v1/accounts/7/follow",
+                json_ok(rel),
+            ),
+        ]);
+        let viewer = a
+            .set_following(&RemoteId("7".to_owned()), true)
+            .await
+            .unwrap();
+        assert!(viewer.following);
     }
 
     #[tokio::test]
