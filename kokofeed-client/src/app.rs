@@ -102,7 +102,7 @@ again.";
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    Ready(Result<Vec<Account>, String>),
+    Ready(Result<Vec<Account>, SignInFailure>),
     Pick(Network),
     Input(String),
     SignIn,
@@ -248,7 +248,7 @@ impl App {
             Some(h) => {
                 let hub = Arc::clone(h);
                 Task::perform(
-                    async move { hub.book().list().map_err(|e| e.to_string()) },
+                    async move { hub.book().list().map_err(|e| SignInFailure::from_core(&e)) },
                     Message::Ready,
                 )
             }
@@ -364,7 +364,17 @@ impl App {
                     self.fetch(false)
                 }
             }
-            Message::Ready(Err(e)) | Message::Removed(Err(e)) => {
+            Message::Ready(Err(failure)) => {
+                // Reading the accounts is a keystore call, so a failure here is the same standing
+                // fault the sign-in path reports, and the panel has to offer the way out for it.
+                if failure.store {
+                    self.store.raised();
+                } else {
+                    self.set_error(Some(failure.message));
+                }
+                Task::none()
+            }
+            Message::Removed(Err(e)) => {
                 self.set_error(Some(e));
                 self.busy = false;
                 Task::none()
