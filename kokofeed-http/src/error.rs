@@ -29,3 +29,80 @@ pub enum NetError {
     #[error("The server is rate limiting this app, try again in {retry_after_secs} seconds")]
     RateLimited { retry_after_secs: u64 },
 }
+
+/// The advice a person can act on, paired with the words the error prints for that cause.
+///
+/// The key is the first sentence of the variant's own display text. `advice_for` is looked up from
+/// that sentence, so an error that arrives wrapped in another crate's type still finds its advice,
+/// and the test at the bottom fails the build if a reworded error leaves a key behind.
+pub const ADVICE: &[(&str, &str)] = &[
+    (
+        "That address does not exist",
+        "That address does not exist. Check the server name and try again.",
+    ),
+    (
+        "That server refused the connection",
+        "That server refused the connection. It may be down, or the port may be wrong.",
+    ),
+    (
+        "The connection closed before the request was sent",
+        "That connection closed before the request was sent, so nothing happened. Try again.",
+    ),
+];
+
+/// The advice for a failure whose first sentence reads `cause`, when there is any.
+pub fn advice_for(cause: &str) -> Option<&'static str> {
+    ADVICE
+        .iter()
+        .find(|(key, _)| *key == cause)
+        .map(|(_, advice)| *advice)
+}
+
+impl NetError {
+    /// The sentence this failure should say to a person, when it has advice worth giving.
+    pub fn advice(&self) -> Option<&'static str> {
+        let text = self.to_string();
+        let cause = text.split(": ").next().unwrap_or(&text).to_owned();
+        advice_for(&cause)
+    }
+}
+
+#[cfg(test)]
+mod advice_tests {
+    use super::*;
+
+    #[test]
+    fn each_cause_that_has_advice_prints_the_words_the_advice_is_keyed_to() {
+        let cases = [
+            (
+                NetError::NoSuchAddress("dns error: Name or service not known".to_owned()),
+                "That address does not exist",
+            ),
+            (
+                NetError::Refused("Connection refused".to_owned()),
+                "That server refused the connection",
+            ),
+            (
+                NetError::NotSent("broken pipe".to_owned()),
+                "The connection closed before the request was sent",
+            ),
+        ];
+        for (error, cause) in cases {
+            let text = error.to_string();
+            assert!(text.starts_with(cause), "{text} does not open with {cause}");
+            let advice = advice_for(cause).unwrap_or_else(|| panic!("{cause} has no advice"));
+            let tail = &cause[cause.len().saturating_sub(24)..];
+            assert!(
+                advice.contains(tail),
+                "advice for {cause} says something else: {advice}"
+            );
+            assert_eq!(error.advice(), Some(advice));
+        }
+    }
+
+    #[test]
+    fn a_failure_with_nothing_to_advise_has_no_advice() {
+        assert_eq!(NetError::Timeout.advice(), None);
+        assert_eq!(NetError::InvalidUrl.advice(), None);
+    }
+}

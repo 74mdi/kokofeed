@@ -21,7 +21,7 @@ mod types;
 mod url_check;
 
 pub use client::{Client, MAX_ATTEMPTS};
-pub use error::NetError;
+pub use error::{advice_for, NetError};
 #[cfg(feature = "native")]
 pub use native::NativeTransport;
 pub use types::{BoxFuture, Limits, Method, Request, Response, Transport};

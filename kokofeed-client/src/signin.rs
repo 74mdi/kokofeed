@@ -27,6 +27,23 @@ impl SignInError {
     fn from(e: impl std::fmt::Display) -> SignInError {
         SignInError::Message(e.to_string())
     }
+
+    /// The failure written the way the window says it: the sentence a person can act on, then a
+    /// colon and the plumbing, which the window keeps behind the details button.
+    ///
+    /// A sign-in failure carries another crate's error as text, so the cause is read back from the
+    /// words that error prints. `kokofeed_http::advice_for` owns those words and a test there holds
+    /// the two together, so this cannot drift without the build saying so.
+    pub fn spoken(&self) -> String {
+        let text = self.to_string();
+        match text.split_once(": ") {
+            Some((cause, rest)) => match kokofeed_http::advice_for(cause) {
+                Some(advice) => format!("{advice}: {rest}"),
+                None => text,
+            },
+            None => text,
+        }
+    }
 }
 
 fn random<const N: usize>() -> Result<[u8; N], SignInError> {
@@ -207,4 +224,44 @@ pub async fn mastodon(instance: &str) -> Result<Finished, SignInError> {
             scope: token.scope,
         },
     })
+}
+
+#[cfg(test)]
+mod spoken_tests {
+    use super::*;
+
+    #[test]
+    fn a_name_that_does_not_resolve_gets_its_advice_and_keeps_the_detail() {
+        let error = SignInError::from(kokofeed_http::NetError::NoSuchAddress(
+            "dns error: Name or service not known".to_owned(),
+        ));
+        let spoken = error.spoken();
+        assert!(
+            spoken.starts_with("That address does not exist. Check the server name and try again."),
+            "{spoken}"
+        );
+        assert!(spoken.contains("Name or service not known"), "{spoken}");
+    }
+
+    #[test]
+    fn a_refusal_gets_its_own_advice() {
+        let error = SignInError::from(kokofeed_http::NetError::Refused(
+            "Connection refused".to_owned(),
+        ));
+        assert!(
+            error
+                .spoken()
+                .starts_with("That server refused the connection. It may be down"),
+            "{}",
+            error.spoken()
+        );
+    }
+
+    #[test]
+    fn a_failure_with_nothing_to_advise_reads_as_it_did() {
+        assert_eq!(
+            SignInError::TimedOut.spoken(),
+            "the browser did not come back within five minutes"
+        );
+    }
 }

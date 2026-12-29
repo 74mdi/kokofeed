@@ -303,11 +303,11 @@ impl App {
                             Network::Bluesky => signin::bluesky(&input).await,
                             Network::Mastodon => signin::mastodon(&input).await,
                         }
-                        .map_err(|e| e.to_string())?;
+                        .map_err(|e| e.spoken())?;
                         hub.book()
                             .add(finished.account, finished.credentials)
-                            .map_err(|e| e.to_string())?;
-                        hub.book().list().map_err(|e| e.to_string())
+                            .map_err(|e| plain_problem(&e))?;
+                        hub.book().list().map_err(|e| plain_problem(&e))
                     },
                     Message::SignedIn,
                 )
@@ -1418,17 +1418,7 @@ fn net_problem(e: &kokofeed_http::NetError) -> String {
             "Couldn't reach that server. It may be offline, or the address may have changed."
                 .to_owned()
         }
-        N::NotSent(_) => {
-            "That connection closed before the request was sent, so nothing happened. Try again."
-                .to_owned()
-        }
-        N::NoSuchAddress(_) => {
-            "That address does not exist. Check the server name and try again.".to_owned()
-        }
-        N::Refused(_) => {
-            "That server refused the connection. It may be down, or the port may be wrong."
-                .to_owned()
-        }
+        N::NoSuchAddress(_) | N::Refused(_) | N::NotSent(_) => advised(e),
         N::Timeout => "That server took too long to answer. Try again.".to_owned(),
         N::BlockedAddress => {
             "That address points at a private network, so the app will not connect to it."
@@ -1915,4 +1905,11 @@ mod follow_tests {
             ("cancel request", Relation::Unfollow)
         );
     }
+}
+
+/// The sentence a failure should say, from the one table in `kokofeed_http` that owns it.
+fn advised(e: &kokofeed_http::NetError) -> String {
+    e.advice()
+        .map(str::to_owned)
+        .unwrap_or_else(|| e.to_string())
 }
