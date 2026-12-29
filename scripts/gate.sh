@@ -5,6 +5,9 @@
 # looks exactly like a pass. Each step here writes its full output to a file and its own exit code
 # to a variable, and the script exits non-zero if any of them failed. The four commands are the four
 # ci runs, in the same order, with the same flags, so a local pass means what a remote pass means.
+# The deny step is the same `cargo deny check` the cargo-deny action runs against this repo's
+# deny.toml, with the cargo-deny version written down in PROGRESS.md: a fresh advisory has to go
+# red here, not only on a pushed commit.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 export PATH="$HOME/.cargo/bin:$PATH"
@@ -28,6 +31,7 @@ run() {
 run fmt cargo fmt --all --check
 run clippy cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 run test cargo test --workspace --all-features --locked
+run deny cargo deny check
 run prose python3 scripts/prose-check.py
 
 # A test step that ran nothing is not a pass, and this is the hole that let a silent run through

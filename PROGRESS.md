@@ -203,3 +203,20 @@ The 0600 proof, from the running app rather than a test: with the fixture server
 `docs/img/sign-in-file-session.png` is the window after that save: a session against a test server over a private address, the account @koko@172.16.0.2, timeline drawn, composer reading "Posting as @koko@172.16.0.2". The account is kept in the opt-in file store. This is the linux desktop client only; nothing here says anything about the other platforms.
 
 Prerequisite for any frame session on this host: start a window manager (`openbox` on `:99`) before the app, or typing never reaches the text field, and clipboard paste and `xdotool type` both leave it empty. With a window manager the window draws a titlebar, so read the layout from a screenshot before the first click: every coordinate moves down by about twenty pixels.
+
+### A security bump, and the gate step that would have caught it
+
+ci went red on the `deny` job on the commit before this one, on an advisory issued that same day. The local gate did not run `deny` at all, so a fresh advisory could only ever be found by a pushed red tick. That is the same class of hole as the suite-count bug: a local gate that is not what ci runs.
+
+The gate now runs `cargo deny check` as its fourth step, the same command the cargo-deny action runs against this repo's `deny.toml`. The version installed here, and the one that produced the red and then the green below, is cargo-deny 0.22.3, installed with `cargo install cargo-deny --locked`.
+
+Two advisories, both in the zbus family:
+
+- RUSTSEC-2026-0740, "One message can cut a program off from D-Bus or use up its memory", against `zbus 4.4.0` (reached through `keyring 3.6.3`) and `zbus 5.19.1`. Patched at `^5.19.2` and `>=6.10.0`; there is no patched 4.x, and `keyring 3.6.3` requires `zbus ^4`, so zbus 4 could only leave the tree by moving keyring.
+- RUSTSEC-2026-0741, "Untrusted data can use up memory or cause a panic", against `zvariant 4.2.0` and `zvariant 5.15.1`. Patched at `>=5.15.2`.
+
+Watched in that order: `cargo deny check` red with both advisories and the zbus 4 path, then `keyring` moved from 3.6.3 to 4.2.0 with its `v1` feature, then `zbus 5.19.2` and `zvariant 5.15.2`, then the same command green (`advisories ok, bans ok, licenses ok, sources ok`).
+
+The port itself turned out to be the dependency line only. keyring 4.2.0's `v1` feature exposes `Entry::new(service, username)`, `set_secret`, `get_secret` and `delete_credential`, and its `Error` still has `NoEntry`, so `kokofeed-client/src/keystore.rs` did not change: the chunking, the pointer-then-chunks write, the deadline sentence and the refusal path are the same code. clippy and the full test suite passing against 4.2.0 is what says so, not the reading of the docs.
+
+The gate step and the bump are one commit on purpose: the gate step alone would have left main red, and main is not pushed red.
