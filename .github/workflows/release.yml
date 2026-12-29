@@ -90,8 +90,14 @@ jobs:
       - name: notes, with the iOS state in them
         run: |
           python3 scripts/release-notes.py "$GITHUB_REF_NAME" > /tmp/notes.md
-          if [ "${{ needs.gate.outputs.ios }}" != "success" ]; then
-            printf '\n- **No iOS binary is attached to this release.** The iOS build is pending with no date: no macOS runner was granted within thirty minutes of the tag.\n' >> /tmp/notes.md
+          # No iOS asset is attached either way, for two different reasons, and the notes say which.
+          # A passing iOS job still produces nothing a person can install: it builds the native
+          # library and compiles the app for the simulator with signing turned off, and this
+          # repository holds no Apple certificate or provisioning profile to sign an .ipa with.
+          if [ "${{ needs.gate.outputs.ios }}" = "success" ]; then
+            printf '\n- **No iOS binary is published.** The iOS build passed, and what it produces is the native library plus a simulator build with signing off, which cannot be installed on a phone. Publishing a signed .ipa needs an Apple developer certificate and a provisioning profile this repository does not have.\n' >> /tmp/notes.md
+          else
+            printf '\n- **No iOS binary is published.** The iOS build is pending with no date: no macOS runner was granted within thirty minutes of the tag. Even a passing build would produce nothing installable, only a simulator build with signing off.\n' >> /tmp/notes.md
           fi
           cat /tmp/notes.md
       - name: deploy the site
