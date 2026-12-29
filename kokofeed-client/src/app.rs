@@ -79,6 +79,7 @@ pub enum Message {
     ExportTheme,
     ImportTheme,
     ClearTheme,
+    ToggleErrorDetails,
 }
 
 /// Where a post's buttons belong: a position in the home list, or a position in the thread the
@@ -141,6 +142,8 @@ pub struct App {
     results: Option<SearchPage>,
     profile: Option<OpenProfile>,
     error: Option<String>,
+    /// Whether the technical detail under the error sentence is showing.
+    error_open: bool,
 }
 
 fn build_hub() -> Result<SharedHub, String> {
@@ -200,6 +203,7 @@ impl App {
                 results: None,
                 profile: None,
                 error,
+                error_open: false,
             },
             task,
         )
@@ -269,7 +273,7 @@ impl App {
                 }
             }
             Message::Ready(Err(e)) | Message::SignedIn(Err(e)) | Message::Removed(Err(e)) => {
-                self.error = Some(e);
+                self.set_error(Some(e));
                 self.busy = false;
                 Task::none()
             }
@@ -290,7 +294,7 @@ impl App {
                     return Task::none();
                 };
                 self.busy = true;
-                self.error = None;
+                self.set_error(None);
                 let network = self.network;
                 let input = self.input.trim().to_owned();
                 Task::perform(
@@ -309,11 +313,11 @@ impl App {
                 )
             }
             Message::Refresh => {
-                self.error = None;
+                self.set_error(None);
                 self.fetch(false)
             }
             Message::Older => {
-                self.error = None;
+                self.set_error(None);
                 self.fetch(true)
             }
             Message::Home(Ok(data), more) => {
@@ -327,7 +331,7 @@ impl App {
                 Task::none()
             }
             Message::Home(Err(e), _) => {
-                self.error = Some(e);
+                self.set_error(Some(e));
                 Task::none()
             }
             Message::Act(slot, action) => {
@@ -352,7 +356,7 @@ impl App {
                 Task::none()
             }
             Message::Acted(_, Err(e)) => {
-                self.error = Some(e);
+                self.set_error(Some(e));
                 Task::none()
             }
             Message::OpenThread(index) => {
@@ -361,7 +365,7 @@ impl App {
                 else {
                     return Task::none();
                 };
-                self.error = None;
+                self.set_error(None);
                 self.thread = Some(OpenThread {
                     account: account.clone(),
                     focus: post.clone(),
@@ -389,7 +393,7 @@ impl App {
                 if let Some(open) = &mut self.thread {
                     open.loading = false;
                 }
-                self.error = Some(e);
+                self.set_error(Some(e));
                 Task::none()
             }
             Message::CloseThread => {
@@ -411,7 +415,7 @@ impl App {
                 if query.is_empty() {
                     return Task::none();
                 }
-                self.error = None;
+                self.set_error(None);
                 self.busy = true;
                 Task::perform(
                     async move {
@@ -427,7 +431,7 @@ impl App {
                 self.busy = false;
                 match result {
                     Ok(page) => self.results = Some(*page),
-                    Err(e) => self.error = Some(e),
+                    Err(e) => self.set_error(Some(e)),
                 }
                 Task::none()
             }
@@ -438,7 +442,7 @@ impl App {
                 ) else {
                     return Task::none();
                 };
-                self.error = None;
+                self.set_error(None);
                 let profile = *profile;
                 let network = profile.network;
                 let who = profile.remote_id.clone();
@@ -482,7 +486,7 @@ impl App {
                         if let Some(open) = &mut self.profile {
                             open.loading = false;
                         }
-                        self.error = Some(e);
+                        self.set_error(Some(e));
                     }
                 }
                 Task::none()
@@ -514,7 +518,7 @@ impl App {
                             open.cursor = page.next_cursor;
                         }
                     }
-                    Err(e) => self.error = Some(e),
+                    Err(e) => self.set_error(Some(e)),
                 }
                 Task::none()
             }
@@ -522,7 +526,7 @@ impl App {
                 let (Some(hub), Some(open)) = (self.hub.clone(), self.profile.clone()) else {
                     return Task::none();
                 };
-                self.error = None;
+                self.set_error(None);
                 let account = open.account;
                 let target = open.profile;
                 Task::perform(
@@ -541,12 +545,16 @@ impl App {
                             open.profile.viewer = viewer;
                         }
                     }
-                    Err(e) => self.error = Some(e),
+                    Err(e) => self.set_error(Some(e)),
                 }
                 Task::none()
             }
             Message::CloseProfile => {
                 self.profile = None;
+                Task::none()
+            }
+            Message::ToggleErrorDetails => {
+                self.error_open = !self.error_open;
                 Task::none()
             }
             Message::Draft(value) => {
@@ -565,7 +573,7 @@ impl App {
                     return Task::none();
                 }
                 self.posting = true;
-                self.error = None;
+                self.set_error(None);
                 let stamp = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map_or(0, |d| d.as_nanos());
@@ -587,7 +595,7 @@ impl App {
             }
             Message::Published(Err(e)) => {
                 self.posting = false;
-                self.error = Some(e);
+                self.set_error(Some(e));
                 Task::none()
             }
             Message::Theme(key) => {
@@ -628,7 +636,7 @@ impl App {
                     });
                 match written {
                     Ok(()) => self.notice = Some(format!("Theme written to {path}")),
-                    Err(e) => self.error = Some(e),
+                    Err(e) => self.set_error(Some(e)),
                 }
                 Task::none()
             }
@@ -642,14 +650,14 @@ impl App {
                             self.theme = theme;
                             self.notice = Some(format!("Using the theme in {path}"));
                             if let Err(e) = self.prefs.save() {
-                                self.error = Some(e);
+                                self.set_error(Some(e));
                             }
                         }
                         Err(e) => {
-                            self.error = Some(format!("That file is not a theme: {e}"));
+                            self.set_error(Some(format!("That file is not a theme: {e}")));
                         }
                     },
-                    Err(e) => self.error = Some(format!("Could not read {path}: {e}")),
+                    Err(e) => self.set_error(Some(format!("Could not read {path}: {e}"))),
                 }
                 Task::none()
             }
@@ -720,11 +728,18 @@ impl App {
         f32::from(base) * factor
     }
 
+    /// Replaces what the window is complaining about, and folds the detail back up so a new
+    /// failure never arrives with the last one's detail already open.
+    fn set_error(&mut self, text: Option<String>) {
+        self.error = text;
+        self.error_open = false;
+    }
+
     /// Applies the saved look to the window, then writes it back for the next run.
     fn restyle(&mut self) -> Task<Message> {
         self.theme = theme_for(&self.prefs);
         if let Err(e) = self.prefs.save() {
-            self.error = Some(e);
+            self.set_error(Some(e));
         }
         Task::none()
     }
@@ -746,8 +761,33 @@ impl App {
         );
         page = page.push(self.display_view(dim));
         page = page.push(self.theme_file_view());
-        if let Some(e) = &self.error {
-            page = page.push(self.words(e.clone()).color(color(self.theme.colors.danger)));
+        if let Some(problem) = &self.error {
+            let (sentence, detail) = split_problem(problem);
+            page = page.push(
+                self.words(sentence.to_owned())
+                    .color(color(self.theme.colors.danger)),
+            );
+            if let Some(detail) = detail {
+                page = page.push(
+                    button(
+                        self.words(if self.error_open {
+                            "hide details"
+                        } else {
+                            "details"
+                        })
+                        .size(self.scaled(11)),
+                    )
+                    .style(button::text)
+                    .on_press(Message::ToggleErrorDetails),
+                );
+                if self.error_open {
+                    page = page.push(
+                        self.words(detail.to_owned())
+                            .size(self.scaled(11))
+                            .color(dim),
+                    );
+                }
+            }
         }
         if self.accounts.is_empty() || self.adding {
             page = page.push(self.sign_in_view(dim));
@@ -1336,6 +1376,26 @@ fn plain_problem(e: &kokofeed_core::CoreError) -> String {
     }
 }
 
+/// The two halves of a failure: the sentence a person reads, and the plumbing under it.
+///
+/// Failures are written with the sentence first and the detail after a colon, so the window shows
+/// the sentence and keeps the rest one click away. A failure with no colon has nothing to hide.
+fn split_problem(problem: &str) -> (&str, Option<&str>) {
+    let text = problem.trim();
+    match text.find(": ") {
+        Some(at) => {
+            let sentence = text[..at].trim();
+            let detail = text[at + 2..].trim();
+            if sentence.is_empty() || detail.is_empty() {
+                (text, None)
+            } else {
+                (sentence, Some(detail))
+            }
+        }
+        None => (text, None),
+    }
+}
+
 /// What a refused request means, by class. The status code stays in the log.
 fn refused(status: u16) -> String {
     match status {
@@ -1767,6 +1827,49 @@ mod thread_tests {
             second.as_deref(),
             Some("deleted"),
             "the gap is kept where it happened"
+        );
+    }
+}
+
+#[cfg(test)]
+mod problem_tests {
+    use super::split_problem;
+
+    #[test]
+    fn the_sentence_is_what_comes_before_the_first_colon() {
+        assert_eq!(
+            split_problem("Could not reach the server: error sending request: unexpected-eof"),
+            (
+                "Could not reach the server",
+                Some("error sending request: unexpected-eof")
+            )
+        );
+    }
+
+    #[test]
+    fn a_failure_with_nothing_technical_has_no_disclosure() {
+        assert_eq!(
+            split_problem("That account is no longer signed in."),
+            ("That account is no longer signed in.", None)
+        );
+    }
+
+    #[test]
+    fn a_url_in_the_sentence_is_not_cut_at_its_colon() {
+        assert_eq!(
+            split_problem("Could not reach https://example.social: the server refused"),
+            (
+                "Could not reach https://example.social",
+                Some("the server refused")
+            )
+        );
+    }
+
+    #[test]
+    fn an_empty_detail_hides_nothing() {
+        assert_eq!(
+            split_problem("Something went wrong: "),
+            ("Something went wrong:", None)
         );
     }
 }
