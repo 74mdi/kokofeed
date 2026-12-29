@@ -290,6 +290,13 @@ impl App {
                 Task::none()
             }
             Message::SignIn => {
+                // The window draws Continue as unavailable while there is nothing to send and
+                // while a sign-in is already waiting on the browser, so the key that submits the
+                // field must do nothing in those two states as well. Otherwise Enter starts a
+                // sign-in the button says it will not start, and a second one on top of the first.
+                if self.busy || self.input.trim().is_empty() {
+                    return Task::none();
+                }
                 let Some(hub) = self.hub.clone() else {
                     return Task::none();
                 };
@@ -313,6 +320,14 @@ impl App {
                 )
             }
             Message::Refresh => {
+                // With no account there is nothing to fetch, and clearing the message first would
+                // take away the only explanation on screen and put nothing in its place.
+                if self.accounts.is_empty() {
+                    self.set_error(Some(
+                        "There is no account to refresh yet. Sign in first.".to_owned(),
+                    ));
+                    return Task::none();
+                }
                 self.set_error(None);
                 self.fetch(false)
             }
