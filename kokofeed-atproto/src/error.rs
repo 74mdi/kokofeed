@@ -5,31 +5,31 @@ use thiserror::Error;
 pub enum AtprotoError {
     #[error(transparent)]
     Net(#[from] NetError),
-    #[error("that is not a valid Bluesky handle")]
+    #[error("That is not a valid Bluesky handle")]
     InvalidHandle,
-    #[error("that is not a valid account identifier (DID)")]
+    #[error("That is not a valid account identifier (DID)")]
     InvalidDid,
-    #[error("no account was found for that handle")]
+    #[error("No account was found for that handle")]
     HandleNotFound,
-    #[error("the account record does not match the handle: {0}")]
+    #[error("The account record does not match the handle: {0}")]
     IdentityMismatch(String),
-    #[error("the account does not name a server that hosts it")]
+    #[error("The account does not name a server that hosts it")]
     NoPds,
-    #[error("the server sent something this app could not read: {0}")]
+    #[error("The server sent something this app could not read: {0}")]
     BadResponse(String),
-    #[error("this server cannot be used safely with this app: {0}")]
+    #[error("This server cannot be used safely with this app: {0}")]
     UnsupportedServer(String),
-    #[error("the sign-in answer did not match this request, so it was ignored")]
+    #[error("The sign-in answer did not match this request, so it was ignored")]
     StateMismatch,
-    #[error("the sign-in answer came from a different server than expected")]
+    #[error("The sign-in answer came from a different server than expected")]
     IssuerMismatch,
-    #[error("sign-in was declined: {0}")]
+    #[error("Sign-in was declined: {0}")]
     Denied(String),
-    #[error("the server no longer accepts this sign-in, so sign in again")]
+    #[error("The server no longer accepts this sign-in, so sign in again")]
     SessionEnded,
-    #[error("the new sign-in could not be saved: {0}")]
+    #[error("The new sign-in could not be saved: {0}")]
     Persist(String),
-    #[error("this post cannot be sent: {0}")]
+    #[error("This post cannot be sent: {0}")]
     InvalidPost(String),
     #[error("{}", AtprotoError::http_line(*status, error, message))]
     Http {

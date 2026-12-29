@@ -11,11 +11,11 @@ const INDEX_KEY: &str = "accounts";
 pub enum CoreError {
     #[error(transparent)]
     Secrets(#[from] SecretError),
-    #[error("no signed-in account with that id")]
+    #[error("No signed-in account with that id")]
     UnknownAccount,
-    #[error("the saved data for an account could not be read: {0}")]
+    #[error("The saved data for an account could not be read: {0}")]
     Corrupt(String),
-    #[error("an account with that id is already saved")]
+    #[error("An account with that id is already saved")]
     Duplicate,
     #[error(transparent)]
     Bluesky(#[from] kokofeed_atproto::AtprotoError),
@@ -23,7 +23,7 @@ pub enum CoreError {
     Mastodon(#[from] kokofeed_mastodon::MastodonError),
     #[error("{0}")]
     Unsupported(&'static str),
-    #[error("this post has no record to undo, so refresh it first")]
+    #[error("This post has no record to undo, so refresh it first")]
     MissingRecord,
 }
 

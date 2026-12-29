@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use thiserror::Error;
 
 #[derive(Debug, Clone, Error, PartialEq, Eq)]
-#[error("the secure store failed: {0}")]
+#[error("The secure store failed: {0}")]
 pub struct SecretError(pub String);
 
 /// Where tokens and keys live. Each platform backs it with its own keystore: Keychain,

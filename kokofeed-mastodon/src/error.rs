@@ -5,21 +5,21 @@ use thiserror::Error;
 pub enum MastodonError {
     #[error(transparent)]
     Net(#[from] NetError),
-    #[error("that server does not look like a Mastodon-compatible instance")]
+    #[error("That server does not look like a Mastodon-compatible instance")]
     NotMastodon,
     #[error("{}", MastodonError::http_line(*status, message))]
     Http { status: u16, message: String },
-    #[error("the server no longer accepts this sign-in, so sign in again")]
+    #[error("The server no longer accepts this sign-in, so sign in again")]
     SessionEnded,
-    #[error("not available on Mastodon: {0}")]
+    #[error("Not available on Mastodon: {0}")]
     Unsupported(&'static str),
-    #[error("a push message could not be read: {0}")]
+    #[error("A push message could not be read: {0}")]
     BadPush(String),
-    #[error("the sign-in answer did not match this request, so it was ignored")]
+    #[error("The sign-in answer did not match this request, so it was ignored")]
     StateMismatch,
-    #[error("sign-in was declined: {0}")]
+    #[error("Sign-in was declined: {0}")]
     Denied(String),
-    #[error("the server sent something this app could not read: {0}")]
+    #[error("The server sent something this app could not read: {0}")]
     BadResponse(String),
 }
 
