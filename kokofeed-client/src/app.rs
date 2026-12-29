@@ -6,11 +6,12 @@ use iced::widget::{
     button, column, container, rich_text, row, scrollable, text, text_input, Column,
 };
 use iced::{Element, Length, Task};
-use kokofeed_core::{AccountBook, Entropy, Hub, Interaction, Outgoing};
+use kokofeed_core::{AccountBook, Entropy, Hub, Interaction, Outgoing, Relation, SearchPage};
 use kokofeed_design::{Density, FontChoice, Preset, Theme};
 use kokofeed_http::NativeTransport;
 use kokofeed_model::{
-    Account, AccountId, Block, Inline, Network, Post, RichText, Thread, ThreadNode, ThreadReply,
+    Account, AccountId, Block, FeedKind, FeedPage, Inline, Network, Post, Profile, ProfileViewer,
+    RichText, Thread, ThreadNode, ThreadReply,
 };
 
 use crate::keystore::Keystore;
@@ -55,6 +56,16 @@ pub enum Message {
     OpenThread(usize),
     Thread(Result<Box<Thread>, String>),
     CloseThread,
+    SearchInput(String),
+    Search,
+    Searched(Result<Box<SearchPage>, String>),
+    OpenProfile(Box<Profile>),
+    ProfileLoaded(Result<Box<LoadedProfile>, String>),
+    MoreProfile,
+    MoreProfileLoaded(Result<Box<FeedPage>, String>),
+    Relate(Relation),
+    Related(Result<ProfileViewer, String>),
+    CloseProfile,
     Draft(String),
     Publish,
     Published(Result<String, String>),
@@ -76,6 +87,27 @@ pub enum Message {
 pub enum Slot {
     Home(usize),
     Thread(usize),
+    Search(usize),
+    Profile(usize),
+}
+
+/// What a profile lookup answers with: the person as the server sees them now, their posts, and
+/// the cursor for the next page of those posts.
+#[derive(Debug, Clone)]
+pub struct LoadedProfile {
+    profile: Profile,
+    posts: Vec<Post>,
+    cursor: Option<String>,
+}
+
+/// The profile the window is showing: whose account is looking, the person, and their posts.
+#[derive(Debug, Clone)]
+struct OpenProfile {
+    account: AccountId,
+    profile: Profile,
+    posts: Vec<Post>,
+    cursor: Option<String>,
+    loading: bool,
 }
 
 /// The thread the window is showing: the account it came from, the post that was opened, and every
@@ -105,6 +137,9 @@ pub struct App {
     cursors: HashMap<AccountId, String>,
     problems: Vec<String>,
     thread: Option<OpenThread>,
+    search: String,
+    results: Option<SearchPage>,
+    profile: Option<OpenProfile>,
     error: Option<String>,
 }
 
@@ -161,6 +196,9 @@ impl App {
                 cursors: HashMap::new(),
                 problems: Vec::new(),
                 thread: None,
+                search: String::new(),
+                results: None,
+                profile: None,
                 error,
             },
             task,
@@ -350,6 +388,158 @@ impl App {
             }
             Message::CloseThread => {
                 self.thread = None;
+                Task::none()
+            }
+            Message::SearchInput(value) => {
+                self.search = value;
+                Task::none()
+            }
+            Message::Search => {
+                let (Some(hub), Some(account)) = (
+                    self.hub.clone(),
+                    self.accounts.first().map(|a| a.id.clone()),
+                ) else {
+                    return Task::none();
+                };
+                let query = self.search.trim().to_owned();
+                if query.is_empty() {
+                    return Task::none();
+                }
+                self.error = None;
+                self.busy = true;
+                Task::perform(
+                    async move {
+                        hub.search(&account, &query, None)
+                            .await
+                            .map(Box::new)
+                            .map_err(|e| e.to_string())
+                    },
+                    Message::Searched,
+                )
+            }
+            Message::Searched(result) => {
+                self.busy = false;
+                match result {
+                    Ok(page) => self.results = Some(*page),
+                    Err(e) => self.error = Some(e),
+                }
+                Task::none()
+            }
+            Message::OpenProfile(profile) => {
+                let (Some(hub), Some(account)) = (
+                    self.hub.clone(),
+                    self.accounts.first().map(|a| a.id.clone()),
+                ) else {
+                    return Task::none();
+                };
+                self.error = None;
+                let profile = *profile;
+                let network = profile.network;
+                let who = profile.remote_id.clone();
+                self.profile = Some(OpenProfile {
+                    account: account.clone(),
+                    profile,
+                    posts: Vec::new(),
+                    cursor: None,
+                    loading: true,
+                });
+                Task::perform(
+                    async move {
+                        let fresh = hub
+                            .profile(&account, network, &who)
+                            .await
+                            .map_err(|e| e.to_string())?;
+                        let page = hub
+                            .fetch(&account, &FeedKind::Profile { id: who }, None)
+                            .await
+                            .map_err(|e| e.to_string())?;
+                        Ok(Box::new(LoadedProfile {
+                            profile: fresh,
+                            posts: page.posts,
+                            cursor: page.next_cursor,
+                        }))
+                    },
+                    Message::ProfileLoaded,
+                )
+            }
+            Message::ProfileLoaded(result) => {
+                match result {
+                    Ok(loaded) => {
+                        if let Some(open) = &mut self.profile {
+                            open.profile = loaded.profile;
+                            open.posts = loaded.posts;
+                            open.cursor = loaded.cursor;
+                            open.loading = false;
+                        }
+                    }
+                    Err(e) => {
+                        if let Some(open) = &mut self.profile {
+                            open.loading = false;
+                        }
+                        self.error = Some(e);
+                    }
+                }
+                Task::none()
+            }
+            Message::MoreProfile => {
+                let (Some(hub), Some(open)) = (self.hub.clone(), self.profile.clone()) else {
+                    return Task::none();
+                };
+                let Some(cursor) = open.cursor.clone() else {
+                    return Task::none();
+                };
+                let account = open.account;
+                let who = open.profile.remote_id;
+                Task::perform(
+                    async move {
+                        hub.fetch(&account, &FeedKind::Profile { id: who }, Some(&cursor))
+                            .await
+                            .map(Box::new)
+                            .map_err(|e| e.to_string())
+                    },
+                    Message::MoreProfileLoaded,
+                )
+            }
+            Message::MoreProfileLoaded(result) => {
+                match result {
+                    Ok(page) => {
+                        if let Some(open) = &mut self.profile {
+                            open.posts.extend(page.posts);
+                            open.cursor = page.next_cursor;
+                        }
+                    }
+                    Err(e) => self.error = Some(e),
+                }
+                Task::none()
+            }
+            Message::Relate(action) => {
+                let (Some(hub), Some(open)) = (self.hub.clone(), self.profile.clone()) else {
+                    return Task::none();
+                };
+                let account = open.account;
+                let target = open.profile;
+                Task::perform(
+                    async move {
+                        hub.relate(&account, &target, action)
+                            .await
+                            .map_err(|e| e.to_string())
+                    },
+                    Message::Related,
+                )
+            }
+            Message::Related(result) => {
+                match result {
+                    Ok(viewer) => {
+                        if let Some(open) = &mut self.profile {
+                            open.profile.viewer = viewer;
+                        }
+                    }
+                    Err(e) => self.error = Some(e),
+                }
+                Task::none()
+            }
+            Message::CloseProfile => {
+                self.profile = None;
                 Task::none()
             }
             Message::Draft(value) => {
@@ -554,6 +744,8 @@ impl App {
         }
         if self.accounts.is_empty() || self.adding {
             page = page.push(self.sign_in_view(dim));
+        } else if self.profile.is_some() {
+            page = page.push(self.profile_view(dim));
         } else if self.thread.is_some() {
             page = page.push(self.thread_view(dim));
         } else {
@@ -734,6 +926,19 @@ impl App {
             );
         }
         list = list.push(chips);
+        let mut find = button(if self.busy { "Searching..." } else { "Search" });
+        if !self.busy && !self.search.trim().is_empty() {
+            find = find.on_press(Message::Search);
+        }
+        list = list.push(
+            row![
+                text_input("Search people and posts", &self.search)
+                    .on_input(Message::SearchInput)
+                    .on_submit(Message::Search),
+                find,
+            ]
+            .spacing(self.spaced(6)),
+        );
         let mut send = button(if self.posting { "Posting..." } else { "Post" });
         if !self.posting && !self.draft.trim().is_empty() {
             send = send.on_press(Message::Publish);
@@ -762,14 +967,117 @@ impl App {
                     .color(color(self.theme.colors.danger)),
             );
         }
-        for (index, (_, post)) in self.items.iter().enumerate() {
-            list = list.push(self.post_view(Slot::Home(index), post, dim));
+        if let Some(results) = &self.results {
+            if !results.people.is_empty() {
+                list = list.push(self.words("People").size(self.scaled(12)).color(dim));
+            }
+            for person in &results.people {
+                let name = person
+                    .display_name
+                    .clone()
+                    .unwrap_or_else(|| person.handle.clone());
+                list = list.push(
+                    row![
+                        self.words(name).size(self.scaled(13)),
+                        self.words(format!("@{}", person.handle))
+                            .size(self.scaled(12))
+                            .color(dim),
+                        container(self.words("")).width(Length::Fill),
+                        button(self.words("open").size(self.scaled(12)))
+                            .style(button::text)
+                            .on_press(Message::OpenProfile(Box::new(person.clone()))),
+                    ]
+                    .spacing(self.spaced(8))
+                    .align_y(iced::Alignment::Center),
+                );
+            }
+            if !results.posts.is_empty() {
+                list = list.push(self.words("Posts").size(self.scaled(12)).color(dim));
+            }
+            for (index, post) in results.posts.iter().enumerate() {
+                list = list.push(self.post_view(Slot::Search(index), post, dim));
+            }
+            if results.people.is_empty() && results.posts.is_empty() {
+                list = list.push(self.words("Nothing found for that.").color(dim));
+            }
+        } else {
+            for (index, (_, post)) in self.items.iter().enumerate() {
+                list = list.push(self.post_view(Slot::Home(index), post, dim));
+            }
+            if self.items.is_empty() {
+                list = list.push(self.words("Nothing here yet.").color(dim));
+            }
+            if !self.cursors.is_empty() {
+                list = list.push(button("Older posts").on_press(Message::Older));
+            }
         }
-        if self.items.is_empty() {
-            list = list.push(self.words("Nothing here yet.").color(dim));
+        list.into()
+    }
+
+    /// A person's profile: who they are, how the signed-in account relates to them, and their posts.
+    fn profile_view(&self, dim: iced::Color) -> Element<'_, Message> {
+        let Some(open) = &self.profile else {
+            return self.timeline_view(dim);
+        };
+        let person = &open.profile;
+        let name = person
+            .display_name
+            .clone()
+            .unwrap_or_else(|| person.handle.clone());
+        let mut list = Column::new().spacing(self.spaced(6));
+        let status = if open.loading {
+            "Loading...".to_owned()
+        } else {
+            format!("@{}", person.handle)
+        };
+        list = list.push(
+            row![
+                button(self.words("Back").size(self.scaled(12))).on_press(Message::CloseProfile),
+                self.words(status).size(self.scaled(11)).color(dim),
+            ]
+            .spacing(self.spaced(8))
+            .align_y(iced::Alignment::Center),
+        );
+        list = list.push(self.words(name).size(self.scaled(18)));
+        if let Some(bio) = &person.bio {
+            list = list.push(rich_text(self.post_spans(bio)).size(self.scaled(13)));
         }
-        if !self.cursors.is_empty() {
-            list = list.push(button("Older posts").on_press(Message::Older));
+        let followers = person
+            .followers
+            .map_or(String::new(), |n| format!("{n} followers"));
+        let following = person
+            .following
+            .map_or(String::new(), |n| format!("{n} following"));
+        let counts = [followers, following]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<String>>()
+            .join(", ");
+        if !counts.is_empty() {
+            list = list.push(self.words(counts).size(self.scaled(11)).color(dim));
+        }
+        let (label, action) = follow_choice(person.viewer.following);
+        let mut follow = button(self.words(label).size(self.scaled(12)));
+        follow = if person.viewer.following {
+            follow.style(button::primary)
+        } else {
+            follow.style(button::text)
+        };
+        list = list.push(
+            row![
+                container(self.words("")).width(Length::Fill),
+                follow.on_press(Message::Relate(action)),
+            ]
+            .spacing(self.spaced(8)),
+        );
+        for (index, post) in open.posts.iter().enumerate() {
+            list = list.push(self.post_view(Slot::Profile(index), post, dim));
+        }
+        if open.posts.is_empty() && !open.loading {
+            list = list.push(self.words("No posts here yet.").color(dim));
+        }
+        if open.cursor.is_some() {
+            list = list.push(button("Older posts").on_press(Message::MoreProfile));
         }
         list.into()
     }
@@ -842,6 +1150,15 @@ impl App {
                     _ => None,
                 }
             }
+            Slot::Search(index) => {
+                let post = self.results.as_ref()?.posts.get(index)?.clone();
+                Some((self.accounts.first()?.id.clone(), post))
+            }
+            Slot::Profile(index) => {
+                let open = self.profile.as_ref()?;
+                let post = open.posts.get(index)?.clone();
+                Some((open.account.clone(), post))
+            }
         }
     }
 
@@ -857,6 +1174,20 @@ impl App {
                 if let Some(open) = &mut self.thread {
                     if let Some((_, ThreadNode::Post { post: held })) = open.flat.get_mut(index) {
                         **held = post;
+                    }
+                }
+            }
+            Slot::Search(index) => {
+                if let Some(results) = &mut self.results {
+                    if let Some(held) = results.posts.get_mut(index) {
+                        *held = post;
+                    }
+                }
+            }
+            Slot::Profile(index) => {
+                if let Some(open) = &mut self.profile {
+                    if let Some(held) = open.posts.get_mut(index) {
+                        *held = post;
                     }
                 }
             }
@@ -1150,6 +1481,15 @@ mod plain_problem_tests {
     }
 }
 
+/// What the button on a profile says and does, from how the account already relates to the person.
+fn follow_choice(following: bool) -> (&'static str, Relation) {
+    if following {
+        ("unfollow", Relation::Unfollow)
+    } else {
+        ("follow", Relation::Follow)
+    }
+}
+
 /// Every post in a thread in reading order, with how deep it sits: the chain above the post, the
 /// post itself, then the replies under it, depth first.
 fn flatten_thread(thread: &Thread) -> Vec<(u8, ThreadNode)> {
@@ -1419,5 +1759,20 @@ mod thread_tests {
             Some("deleted"),
             "the gap is kept where it happened"
         );
+    }
+}
+
+#[cfg(test)]
+mod follow_tests {
+    use super::*;
+
+    #[test]
+    fn a_person_you_do_not_follow_offers_follow() {
+        assert_eq!(follow_choice(false), ("follow", Relation::Follow));
+    }
+
+    #[test]
+    fn a_person_you_follow_offers_unfollow() {
+        assert_eq!(follow_choice(true), ("unfollow", Relation::Unfollow));
     }
 }
