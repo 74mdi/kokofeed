@@ -220,3 +220,16 @@ Watched in that order: `cargo deny check` red with both advisories and the zbus 
 The port itself turned out to be the dependency line only. keyring 4.2.0's `v1` feature exposes `Entry::new(service, username)`, `set_secret`, `get_secret` and `delete_credential`, and its `Error` still has `NoEntry`, so `kokofeed-client/src/keystore.rs` did not change: the chunking, the pointer-then-chunks write, the deadline sentence and the refusal path are the same code. clippy and the full test suite passing against 4.2.0 is what says so, not the reading of the docs.
 
 The gate step and the bump are one commit on purpose: the gate step alone would have left main red, and main is not pushed red.
+
+The port proved on the running build, not only in tests. `docs/img/keyring-4-offer.png` is the window on a fresh config directory with no keyring reachable after the move to keyring 4.2.0: the same standing fault line, the same offer in the panel naming `/tmp/kfcfg2/secrets.kokofeed`, the same single button. The refusal path still refuses.
+
+`docs/img/keyring-4-session.png` is the same build after choosing the file store and signing in against the test server over the private address: the account @koko@172.16.0.2, the timeline drawn, the composer reading "Posting as @koko@172.16.0.2".
+
+The file the app wrote, after that sign-in:
+
+    $ stat -c "%a %n" /tmp/kfcfg2/secrets.kokofeed
+    600 /tmp/kfcfg2/secrets.kokofeed
+    $ ls -la /tmp/kfcfg2
+    -rw------- 1 user user 905 Dec 29 23:36 secrets.kokofeed
+
+0600 again, same size as before the port, written by the app itself. Linux desktop client only.
