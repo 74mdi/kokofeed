@@ -1204,6 +1204,20 @@ mod social_tests {
     }
 
     #[tokio::test]
+    async fn a_follow_a_locked_account_has_not_accepted_reads_as_requested() {
+        let rel = r#"{"id":"7","following":false,"requested":true}"#;
+        let a = api(vec![Step::on(
+            "POST https://example.social/api/v1/accounts/7/follow",
+            json_ok(rel),
+        )]);
+        let viewer = a
+            .set_following(&RemoteId("7".to_owned()), true)
+            .await
+            .unwrap();
+        assert!(viewer.requested && !viewer.following);
+    }
+
+    #[tokio::test]
     async fn lookup_strips_the_leading_at() {
         let a = api(vec![Step::on(
             "GET https://example.social/api/v1/accounts/lookup?acct=amy%40other.example",

@@ -88,6 +88,8 @@
     <div class="row pad">
       {#if shown.viewer.following}
         <button onclick={() => relate("unfollow")}>Unfollow</button>
+      {:else if shown.viewer.requested}
+        <button onclick={() => relate("unfollow")}>Cancel request</button>
       {:else}
         <button class="primary" onclick={() => relate("follow")}>Follow</button>
       {/if}

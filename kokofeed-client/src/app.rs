@@ -1056,7 +1056,7 @@ impl App {
         if !counts.is_empty() {
             list = list.push(self.words(counts).size(self.scaled(11)).color(dim));
         }
-        let (label, action) = follow_choice(person.viewer.following);
+        let (label, action) = follow_choice(&person.viewer);
         let mut follow = button(self.words(label).size(self.scaled(12)));
         follow = if person.viewer.following {
             follow.style(button::primary)
@@ -1482,9 +1482,11 @@ mod plain_problem_tests {
 }
 
 /// What the button on a profile says and does, from how the account already relates to the person.
-fn follow_choice(following: bool) -> (&'static str, Relation) {
-    if following {
+fn follow_choice(viewer: &ProfileViewer) -> (&'static str, Relation) {
+    if viewer.following {
         ("unfollow", Relation::Unfollow)
+    } else if viewer.requested {
+        ("cancel request", Relation::Unfollow)
     } else {
         ("follow", Relation::Follow)
     }
@@ -1768,11 +1770,28 @@ mod follow_tests {
 
     #[test]
     fn a_person_you_do_not_follow_offers_follow() {
-        assert_eq!(follow_choice(false), ("follow", Relation::Follow));
+        let viewer = ProfileViewer::default();
+        assert_eq!(follow_choice(&viewer), ("follow", Relation::Follow));
     }
 
     #[test]
     fn a_person_you_follow_offers_unfollow() {
-        assert_eq!(follow_choice(true), ("unfollow", Relation::Unfollow));
+        let viewer = ProfileViewer {
+            following: true,
+            ..ProfileViewer::default()
+        };
+        assert_eq!(follow_choice(&viewer), ("unfollow", Relation::Unfollow));
+    }
+
+    #[test]
+    fn a_follow_the_person_has_not_accepted_offers_cancelling_it() {
+        let viewer = ProfileViewer {
+            requested: true,
+            ..ProfileViewer::default()
+        };
+        assert_eq!(
+            follow_choice(&viewer),
+            ("cancel request", Relation::Unfollow)
+        );
     }
 }

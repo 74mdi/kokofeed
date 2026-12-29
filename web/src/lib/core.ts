@@ -153,7 +153,14 @@ export interface FullProfile extends Profile {
   followers: number | null;
   following: number | null;
   posts: number | null;
-  viewer: { following: boolean; followed_by: boolean; muted: boolean; blocked: boolean; blocked_by: boolean };
+  viewer: {
+    following: boolean;
+    followed_by: boolean;
+    requested?: boolean;
+    muted: boolean;
+    blocked: boolean;
+    blocked_by: boolean;
+  };
 }
 
 export interface SearchPage {

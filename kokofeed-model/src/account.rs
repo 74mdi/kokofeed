@@ -69,6 +69,9 @@ pub struct Profile {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProfileViewer {
     pub following: bool,
+    /// A follow you have asked for that the person has not accepted yet. Mastodon answers a
+    /// follow to a locked account this way instead of with `following`; Bluesky has no such state.
+    pub requested: bool,
     pub followed_by: bool,
     pub muted: bool,
     pub blocked: bool,

@@ -37,6 +37,8 @@ struct WireRelationship {
     #[serde(default)]
     following: bool,
     #[serde(default)]
+    requested: bool,
+    #[serde(default)]
     followed_by: bool,
     #[serde(default)]
     blocking: bool,
@@ -50,6 +52,7 @@ impl WireRelationship {
     fn viewer(&self) -> ProfileViewer {
         ProfileViewer {
             following: self.following,
+            requested: self.requested,
             followed_by: self.followed_by,
             muted: self.muting,
             blocked: self.blocking,

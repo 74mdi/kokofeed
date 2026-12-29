@@ -139,6 +139,7 @@ pub fn map_profile(p: &ProfileView) -> Profile {
         is_bot: false,
         viewer: ProfileViewer {
             following: viewer.following.is_some(),
+            requested: false,
             followed_by: viewer.followed_by.is_some(),
             muted: viewer.muted,
             blocked: viewer.blocking.is_some(),
