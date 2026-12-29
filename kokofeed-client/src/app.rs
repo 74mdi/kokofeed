@@ -1103,6 +1103,20 @@ The key sits in that file in plain text, so anyone who can read that file can re
             }
             .on_press(Message::Pick(network))
         };
+        // The promise under the field has to match what the window knows. When the keystore has
+        // already failed, promising that keys live there is false in the one moment it matters, so
+        // the sentence becomes the way out instead.
+        let keys_words = if self.store.words().is_some() || self.hub.is_none() {
+            let where_it_goes = crate::prefs::file_store_path()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| "your config folder".to_owned());
+            format!(
+                "Kokofeed cannot reach the system keystore on this machine, so a sign-in cannot be saved there. It can keep sign-ins in one file at {where_it_goes}, which only you can read. The key sits in that file in plain text, so anyone who can read that file can read the key."
+            )
+        } else {
+            "You approve access on your own server in the browser. Kokofeed never sees your password, and keeps its keys in the system keystore."
+                .to_owned()
+        };
         let hint = match self.network {
             Network::Bluesky => "alice.bsky.social",
             Network::Mastodon => "mastodon.social",
@@ -1129,9 +1143,25 @@ The key sits in that file in plain text, so anyone who can read that file can re
                 .on_input(Message::Input)
                 .on_submit(Message::SignIn),
             go,
-            self.words("You approve access on your own server in the browser. Kokofeed never sees your password, and keeps its keys in the system keystore.")
-                .size(self.scaled(12))
-                .color(dim),
+            self.words(keys_words).size(self.scaled(12)).color(dim),
+            if self.store.words().is_some() || self.hub.is_none() {
+                if self.prefs.file_store {
+                    button(
+                        self.words("Keeping sign-ins in that file")
+                            .size(self.scaled(11)),
+                    )
+                    .style(button::text)
+                } else {
+                    button(
+                        self.words("Keep it in a file instead")
+                            .size(self.scaled(11)),
+                    )
+                    .style(button::text)
+                    .on_press(Message::UseFileStore)
+                }
+            } else {
+                button(self.words("").size(self.scaled(11))).style(button::text)
+            },
         ]
         .spacing(self.spaced(10))
         .into()
