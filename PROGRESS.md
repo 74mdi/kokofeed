@@ -138,3 +138,21 @@ POST /api/v1/apps from 172.16.0.2 client_name=Kokofeed&redirect_uris=http%3A%2F%
 and the client handed the browser an authorize URL on that address. The frame is `docs/img/published-private-address.png`: the field holding the private address, and the button reading "Signing in. Finish in your browser if it is open."
 
 So a private address is followed, and a connection is made to it. What is still not proven is the rest of the sign-in over one: the fixture answered the authorization page with a page instead of a redirect back to the client, so the token exchange and the timeline were not run. The colour path was checked in the same session before the frame was taken, all seven known colours read back correctly.
+
+### 0.1.12, the sign-in over a private address, and where it stopped
+
+After the frame above, the fixture was made to finish the flow: `/oauth/authorize` now answers a 302 back to the client's own callback with a code, and the timeline endpoints answer with a few statuses. The published binary was signed in again on `172.16.0.2:8443`, and the server log shows the whole exchange:
+
+```
+POST /api/v1/apps from 172.16.0.2 client_name=Kokofeed&redirect_uris=http%3A%2F%2F127.0.0.1%3A43687%2Foauth%2Fcallback...
+GET /oauth/authorize?response_type=code&client_id=private-fixture-client&... from 172.16.0.2
+redirecting to http://127.0.0.1:43687/oauth/callback?code=fixturecode&state=dfP0QM7Zq59ikXC1hrhK6w
+POST /oauth/token from 172.16.0.2 grant_type=authorization_code&...
+GET /api/v1/accounts/verify_credentials from 172.16.0.2
+```
+
+So the client registers, authorizes, exchanges the code and reads the account back, all against a private address with a certificate from a CA in the system store.
+
+Where it stopped: the window stayed on "Signing in. Finish in your browser if it is open." and no timeline request followed, so the account was never saved and no frame of a post action row was taken. On this host the window had also shown "The secure store failed" earlier, so the likely wall is the account being written to the keyring rather than anything about the address. That is the next thing to settle, and until it is settled the action-row spacing claim has no frame from the published binary.
+
+What this means for the notes: a private address is followed, connected to, and taken through authorization and a token exchange. A whole session, meaning a saved account and a timeline drawn from a private server, is not proven.
