@@ -192,3 +192,14 @@ Two defects were found by looking at these frames and fixed in `ab774b4`: the of
 The colour check passed in the same session: `node scripts/capture-known.mjs /tmp/known.png` then `scripts/check-capture.py` printed "all 7 known colours read back correctly", exit 0. That check covers the render-and-capture path of the known-colour frame; the window frames above come from `scrot` on the same X display.
 
 Still not proved: the 0600 stat on the file the running app creates. The file only appears when a sign-in saves a token, so it needs a completed OAuth sign-in through the fixture server, which this session did not reach.
+
+The 0600 proof, from the running app rather than a test: with the fixture server up, the file store chosen and the config directory the panel names, a Mastodon sign-in through 172.16.0.2:8443 completed and the app wrote the account itself.
+
+    $ stat -c "%a %n" /tmp/kfcfg/secrets.kokofeed
+    600 /tmp/kfcfg/secrets.kokofeed
+    $ ls -la /tmp/kfcfg
+    -rw------- 1 user user 905 Dec 29 23:10 secrets.kokofeed
+
+`docs/img/sign-in-file-session.png` is the window after that save: signed in as @koko@172.16.0.2, timeline drawn, composer reading "Posting as @koko@172.16.0.2". A whole session over a private address, with the account kept in the opt-in file store.
+
+One harness note for future frame sessions on this host: the headless display needs a window manager before the app starts, or typing never reaches the text field (clipboard paste and `xdotool type` both left the field empty). `openbox` on `:99` fixes it, and the window then draws a titlebar, which moves every click down by about twenty pixels.
