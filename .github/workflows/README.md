@@ -30,3 +30,12 @@ The second version gated the retry on `needs.build.result`, which is the result 
 `continue-on-error`, so a cancelled first attempt looked like a success and the retry never
 ran (6b52caa: build cancelled, second attempt skipped, run red). It now tests
 `needs.build.outcome`, the job's own result, with `always()`.
+
+## Runs that cancelled each other
+
+The concurrency group is per ref with `cancel-in-progress: false`. It was `true`, and every push to
+`main` cancelled the iOS run for the commit before it, so a green on the newest commit said nothing
+about the one it replaced. On 2026-12-29 that is what happened to 9af7aab and 1663551, and on
+9512e30 the first build passed while the second attempt was cancelled, which turned a run that had
+built the app into a red one. With it false the running build finishes and only the newest waiting
+run survives, so a push that lands mid-build replaces the waiting run rather than the running one.
