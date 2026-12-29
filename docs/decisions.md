@@ -641,3 +641,15 @@ ranges, link-local, a bare name, `.local` and `.internal` all parse, and that 0.
 a URL with credentials are still refused. Not run: a client pointed at a private address on a
 network, which the build host cannot do from inside its own container network without a second
 machine.
+
+## 054: A keystore that does not answer is said out loud, and no plaintext fallback is silent
+
+Decided 2026-12-29, after the desktop client was run against a server on a private address and the sign-in reached the end of OAuth and then could not be saved.
+
+The client keeps tokens and keys only in the operating system's keystore, and a keystore that does not answer is a failure rather than something it works around: the window says so, and nothing writes a token to a file in the clear. That stays. The sign-in screen makes a promise in the same words ("Kokofeed never sees your password, and keeps its keys in the system keystore"), and a client that quietly dropped a token into a dotfile the first time a keyring was missing would break that promise at exactly the moment the person was not looking.
+
+What was wrong was not the refusal, it was the telling. The keystore failure shared the one message line with every other kind of news, so pressing Refresh after a failed save replaced the only sentence explaining why with a note about there being no account. The sentence also named a component the person had never heard of, and the detail went nowhere: no details button, because the sentence has no colon to split on, and nothing printed, so the failure left no trace for anyone debugging it either.
+
+The standing failure now has its own line above the message line, out of reach of every other message, cleared the moment a keystore call answers rather than when everything else also goes right. Its words name what to start. Its detail goes to stderr with the other failures.
+
+**The fallback is opt-in, and it is the next change rather than this one.** A single file with 0600 permissions, off by default, offered by the standing line itself with the warning in the words rather than in a tooltip. It is a separate change because it moves where secrets are written, and that deserves its own tests (the permissions, and that it is off unless chosen) rather than riding along with a display fix. Until it lands, a machine whose keyring does not answer cannot use the desktop client, and the window says so in words that make that plain.
