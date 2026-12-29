@@ -44,6 +44,10 @@ cd web && npm install && npm run wasm && npm run build
 
 Rust 1.89 or newer. Android and iOS builds are described in `scripts/build-android.sh` and `scripts/build-ios.sh`.
 
+## Checks
+
+`scripts/gate.sh` runs the four commands ci runs, in the same order and with the same flags: `cargo fmt --all --check`, clippy over the workspace with every target and feature and `-D warnings`, the workspace tests with every feature, and `scripts/prose-check.py`. Each step writes its own output to `/tmp/kokofeed-gate-<step>.log` and keeps its own exit code, and the script fails if any of them failed or if the test step ran no suites at all. Run it before pushing; a pass here is meant to mean what a pass there means.
+
 ## Licence
 
 MIT. By [7amdi](https://7amdi.is-a.dev). Paper Mono is under the SIL Open Font Licence, see `design/fonts/OFL.txt`.
