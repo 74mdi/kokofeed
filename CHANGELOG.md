@@ -4,6 +4,27 @@
 
 Nothing yet.
 
+## 0.1.7
+
+The desktop window can find people and posts, open a profile, and say what happened when a follow has not been accepted yet. A failure reads as one sentence with the plumbing behind a button, and a connection that fails is tried again wherever repeating cannot do harm.
+
+- Desktop: a search field asks the server for people and posts and draws both, and a person opens a profile with their name, handle, follower and following counts, follow state and their posts. Frames: `docs/img/desktop-search.png` for the search results and `docs/img/desktop-profile.png` for a profile.
+- Desktop and web: a follow the server has not accepted yet reads "cancel request", and pressing it withdraws the request, instead of the button looking like it did nothing at all. `docs/img/desktop-follow-request.png` shows the pending state on a locked account.
+- Desktop: a failure draws one sentence and keeps the technical detail behind a details button that starts closed, so a dropped connection no longer prints a rustls documentation URL across the window (`docs/img/desktop-error-sentence.png`, `docs/img/desktop-error-details.png`). Starting another action clears the line, so a stale failure cannot outlive it.
+- Every failure sentence in the protocol and core errors now starts with a capital, in the core, so each client gets it without knowing about it.
+- Connections: a request whose connection failed before any part of it was written is repeated whatever the method. Mastodon's follow, unfollow, like, boost, mute and block are marked safe to repeat, because sending one twice ends in the same state, and are tried again after a connection failure. Publishing still waits for its idempotency key. Two tests on a loopback socket pin how a dropped pooled connection is classified, and the answer is that it is not told apart from one that arrived, which is why the calls that set a state carry the retry themselves.
+- Checks: 21 tests in the http crate including the two socket tests, 71 in the mastodon crate, and clippy with unwrap, expect and panic denied over the whole workspace.
+- Kept from 0.1.6: on a machine with no system keyring, signing in says the secure store failed and names the reason in the window rather than doing nothing.
+
+Not proven in this release:
+
+- **The macOS archive attaching to a published release after the fact.** No macOS runner has been granted inside the deadline, so the path that uploads it later has still not run for real.
+- **The release gate's deadline branch.** It has not yet had to decide about a build that ran and failed, only about one that never came.
+- **iOS.** The first real iOS build passed on 1f3ecfa, after 0.1.6 had already been published, so 0.1.6 carried no iOS binary. This release attaches one if a macOS runner is granted, and the notes say which happened.
+- **A Bluesky post that meets a dropped pooled connection.** It fails once and is not repeated, because a repeat would post twice. The failure is visible and can be retried by hand; that trade was taken on purpose rather than building a draft and swap for it.
+- **An accepted follow on a live server.** The test server makes every account it creates locked, so a follow there always becomes a request, and the accepted case has only a unit test behind it.
+- **Mastodon against a real account.** The desktop and the web were signed in to a throwaway GoToSocial server on the build host, which is a real server but not the account this is for.
+
 ## 0.1.6
 
 The desktop client now draws a post as rich text, so a mention, a hashtag and a link read as three different things there, the way they already did on the web. The frame is `docs/img/desktop-rich-text.png`: the signed-in desktop on a throwaway server, one post carrying all three, with the capture path proved against seven known colours first.
