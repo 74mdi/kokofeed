@@ -8,7 +8,8 @@ Nothing yet.
 
 A connection that fails now says which way it failed, instead of one sentence for three different problems.
 
-- Desktop: a name that does not resolve says "That address does not exist. Check the server name and try again."; a server that refuses the connection says "That server refused the connection. It may be down, or the port may be wrong."; and a connection that closed before the request was sent keeps its own sentence, "That connection closed before the request was sent, so nothing happened. Try again." The technical detail stays behind the details button in all three.
+- Desktop: the window names the cause in one sentence. A name that does not resolve reads "That address does not exist", a server that refuses the connection reads "That server refused the connection", and a connection that closed before the request was sent reads "The connection closed before the request was sent". The technical text, the resolver's own words or the socket error, stays behind the details button in all three. The window draws the first sentence the client records for each cause; the advice the client also carries, such as "Check the server name and try again", does not reach the screen on the sign-in path yet.
+- Proved on the published Linux binary: the released file was downloaded, unpacked and run on an older distribution, and a name that does not resolve drew that first sentence (`docs/img/published-address-does-not-exist.png`, with the resolver's words behind details in `docs/img/published-address-details.png`).
 - Checks: three tests pin each cause to its sentence, reading the chain of causes where the HTTP client records the difference.
 - The signed Android APK and the Linux build against an older glibc both stand from 0.1.9, and the uninstall sentence still applies to anyone coming from 0.1.7's debug build.
 
@@ -16,6 +17,7 @@ Not proven in this release:
 
 - **A refused connection seen on a real server.** The refusal sentence has a unit test over the client's own words, not a frame from a server that refused.
 - Everything the previous releases listed as not proven still stands.
+- **No macOS archive is attached.** The macos-latest job was never given a runner: it sat unacquired for fifteen minutes and was cancelled, so this release carries the Linux build, the Windows build, the web bundle and the signed Android APK.
 
 ## 0.1.9
 
