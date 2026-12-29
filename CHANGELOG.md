@@ -2,12 +2,26 @@
 
 ## Unreleased
 
-- Desktop: a post's mentions and hashtags draw in the design system's mention colour and its links in the accent, instead of all of it as plain text. Built and unit tested; not yet seen in a window.
+Nothing yet.
+
+## 0.1.6
+
+The desktop client now draws a post as rich text, so a mention, a hashtag and a link read as three different things there, the way they already did on the web. The frame is `docs/img/desktop-rich-text.png`: the signed-in desktop on a throwaway server, one post carrying all three, with the capture path proved against seven known colours first.
+
+- Desktop: a post's mentions and hashtags draw in the design system's mention colour and its links in the accent, instead of the whole body as one colour. Measured in that frame, the mention and the hashtag draw rgb(230, 194, 116), the theme's #e6c274, and the link draws rgb(143, 180, 232), the accent #8fb4e8.
+- Desktop: on a machine with no system keyring, signing in says "the secure store failed" and names the reason in the window rather than doing nothing, which is what a person needs to see there. That sentence is the evidence for this one, and it came from running it on a host with no keyring.
 - Web: a mention and a hashtag draw in the design system's own colour rather than the link colour, so they read as different things from a link, and the focused post in a thread uses the theme's highlight. This was a call on this side rather than a request, so say if you would rather mentions stayed the same colour as links.
 - Checks: a colour token that no client draws now fails the build instead of sitting in the design system looking used.
-- Web: composing, searching, the profile view and notifications were run signed in on the deployed build and each answered 200, with the frames in `docs/img/web-live-*.png`.
 - Checks: a capture path is validated against blocks of known colour before any screenshot is used to claim something about colour.
+- Web: composing, searching, the profile view and notifications were run signed in on the deployed build and each answered 200, with the frames in `docs/img/web-live-*.png`.
 - Release: the checksums file is built whatever the desktop jobs do, so a macOS runner that never comes no longer leaves a published release with sums covering one asset and four others uncovered.
+
+Not proven in this release:
+
+- **The macOS archive attaching to a published release after the fact.** No macOS runner has been granted inside the deadline, so the path that uploads it later has still not run for real.
+- **The release gate's deadline branch.** It has not yet had to decide about a build that ran and failed, only about one that never came.
+- **iOS.** No iOS binary is attached to this release. That build needs a macOS runner.
+- **Mastodon against a real account.** The desktop and the web were signed in to a throwaway GoToSocial server, which is a real server but not the account this is for.
 
 ## 0.1.5
 
