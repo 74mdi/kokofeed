@@ -21,7 +21,7 @@ pub use accounts::{AccountBook, CoreError, Credentials};
 pub use hub::{Entropy, Hub, Interaction, Outgoing, UnifiedHome};
 pub use merge::{merge_home, MergedItem, MergedPage};
 pub use people::{Relation, SearchPage};
-pub use secrets::{MemorySecrets, SecretError, SecretStore};
+pub use secrets::{FileSecrets, MemorySecrets, SecretError, SecretStore};
 
 #[cfg(test)]
 mod tests;
