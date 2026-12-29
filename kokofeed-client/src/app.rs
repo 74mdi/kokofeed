@@ -950,8 +950,11 @@ impl App {
             Network::Bluesky => "alice.bsky.social",
             Network::Mastodon => "mastodon.social",
         };
+        // The whole sign-in is one task: the browser step, then the token exchange, then saving
+        // the sign-in in the system keystore. Naming only the browser sent people to the wrong
+        // place while the window was waiting on the keystore, which took two minutes once.
         let mut go = button(if self.busy {
-            "Waiting for your browser..."
+            "Signing in. Finish in your browser if it is open."
         } else {
             "Continue"
         });
@@ -1334,7 +1337,10 @@ impl App {
                 })
                 .on_press(Message::Act(slot, like)),
         ]
-        .spacing(self.spaced(8));
+        // Wide enough that a click which misses one action lands on nothing. At eight the like
+        // button and the thread link were a few pixels apart, and clicks aimed at thread toggled
+        // like instead, which the server log showed as a favourite followed by an unfavourite.
+        .spacing(self.spaced(22));
         if let Slot::Home(index) = slot {
             actions = actions.push(
                 button(self.words("thread").size(self.scaled(12)))
