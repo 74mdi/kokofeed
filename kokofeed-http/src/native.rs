@@ -72,13 +72,31 @@ fn map_error(e: reqwest::Error) -> NetError {
     if e.is_timeout() {
         NetError::Timeout
     } else if e.is_connect() {
-        // The connection itself failed, so no part of the request was written and any method can
-        // be tried again. A pooled connection the far end had dropped does not report here: it
-        // arrives as a send failure, which the socket tests in this file pin down. That is why the
-        // calls whose repeat ends in the same state are marked safe to repeat as well.
-        NetError::NotSent(describe(e))
+        // The connection itself failed, so no part of the request was written. A pooled connection
+        // the far end had dropped does not report here: it arrives as a send failure, which the
+        // socket tests in this file pin down. That is why the calls whose repeat ends in the same
+        // state are marked safe to repeat as well.
+        classify_connect(describe(e))
     } else {
         NetError::Unreachable(describe(e))
+    }
+}
+
+/// Which cause a failed connection attempt had, so the window can say the true one. The chain of
+/// causes is the only place reqwest puts the difference between a name that does not exist, a
+/// server that refused the connection, and a connection that closed before the request was sent.
+fn classify_connect(text: String) -> NetError {
+    let lower = text.to_lowercase();
+    if lower.contains("dns error")
+        || lower.contains("name or service not known")
+        || lower.contains("failed to lookup")
+        || lower.contains("nodename nor servname")
+    {
+        NetError::NoSuchAddress(text)
+    } else if lower.contains("connection refused") {
+        NetError::Refused(text)
+    } else {
+        NetError::NotSent(text)
     }
 }
 
@@ -327,6 +345,37 @@ mod socket_tests {
             .await
             .expect_err("the second request should fail");
         map_error(error)
+    }
+
+    #[test]
+    fn a_name_that_does_not_resolve_says_so() {
+        let text =
+            "error sending request: client error (Connect): dns error: error resolving DNS: \
+                    failed to lookup address information: Name or service not known";
+        assert!(matches!(
+            super::classify_connect(text.to_owned()),
+            NetError::NoSuchAddress(_)
+        ));
+    }
+
+    #[test]
+    fn a_refused_connection_says_so() {
+        let text = "error sending request: client error (Connect): tcp connect error: \
+                    Connection refused (os error 111)";
+        assert!(matches!(
+            super::classify_connect(text.to_owned()),
+            NetError::Refused(_)
+        ));
+    }
+
+    #[test]
+    fn a_connection_that_closed_early_says_that() {
+        let text = "error sending request: client error (SendRequest): connection error: \
+                    peer closed connection without sending TLS close_notify";
+        assert!(matches!(
+            super::classify_connect(text.to_owned()),
+            NetError::NotSent(_)
+        ));
     }
 
     /// The question this test was written to settle: a connection the client had pooled and the

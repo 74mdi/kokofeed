@@ -1422,6 +1422,13 @@ fn net_problem(e: &kokofeed_http::NetError) -> String {
             "That connection closed before the request was sent, so nothing happened. Try again."
                 .to_owned()
         }
+        N::NoSuchAddress(_) => {
+            "That address does not exist. Check the server name and try again.".to_owned()
+        }
+        N::Refused(_) => {
+            "That server refused the connection. It may be down, or the port may be wrong."
+                .to_owned()
+        }
         N::Timeout => "That server took too long to answer. Try again.".to_owned(),
         N::BlockedAddress => {
             "That address points at a private network, so the app will not connect to it."

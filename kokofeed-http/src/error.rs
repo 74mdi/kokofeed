@@ -14,6 +14,12 @@ pub enum NetError {
     /// method can be tried again after this one.
     #[error("The connection closed before the request was sent: {0}")]
     NotSent(String),
+    /// The name did not resolve, so there was nothing to connect to.
+    #[error("That address does not exist: {0}")]
+    NoSuchAddress(String),
+    /// The server answered the connection attempt by refusing it.
+    #[error("That server refused the connection: {0}")]
+    Refused(String),
     #[error("The server took too long to answer")]
     Timeout,
     #[error("The server's answer was larger than the {limit} byte limit")]
