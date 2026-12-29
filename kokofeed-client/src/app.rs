@@ -1,12 +1,15 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use iced::widget::{button, column, container, row, scrollable, text, text_input, Column};
+use iced::widget::text::Span;
+use iced::widget::{
+    button, column, container, rich_text, row, scrollable, text, text_input, Column,
+};
 use iced::{Element, Length, Task};
 use kokofeed_core::{AccountBook, Entropy, Hub, Interaction, Outgoing};
 use kokofeed_design::{Density, FontChoice, Preset, Theme};
 use kokofeed_http::NativeTransport;
-use kokofeed_model::{Account, AccountId, Network, Post};
+use kokofeed_model::{Account, AccountId, Block, Inline, Network, Post, RichText};
 
 use crate::keystore::Keystore;
 use crate::prefs::{default_theme_path, Prefs};
@@ -420,6 +423,17 @@ impl App {
     }
 
     /// A run of text in the theme's typeface.
+    /// Post text with mentions, hashtags and links drawn in the colours the design system gives
+    /// them, so the desktop shows the same three distinctions the web does.
+    fn post_spans<'a>(&self, text: &'a RichText) -> Vec<Span<'a>> {
+        post_spans(
+            text,
+            color(self.theme.colors.ink),
+            color(self.theme.colors.mention),
+            color(self.theme.colors.accent),
+        )
+    }
+
     fn words<'a>(&self, body: impl iced::widget::text::IntoFragment<'a>) -> iced::widget::Text<'a> {
         text(body)
             .font(self.typeface())
@@ -732,7 +746,7 @@ impl App {
                     .color(color(self.theme.colors.warn)),
             );
         } else {
-            body = body.push(self.words(post.text.to_plain()).size(self.scaled(13)));
+            body = body.push(rich_text(self.post_spans(&post.text)).size(self.scaled(13)));
         }
         let like = if post.viewer.liked {
             Interaction::Unlike
@@ -970,5 +984,140 @@ mod plain_problem_tests {
             let text = plain_problem(&e);
             assert!(!text.contains(&status.to_string()), "{status}: {text}");
         }
+    }
+}
+
+/// The post's text as spans, so a mention, a hashtag and a link each draw in the colour the design
+/// system gives them. Free functions rather than methods, so a test can call them without a window.
+fn post_spans<'a>(
+    text: &'a RichText,
+    ink: iced::Color,
+    mention: iced::Color,
+    link: iced::Color,
+) -> Vec<Span<'a>> {
+    let mut spans = Vec::new();
+    for (i, block) in text.blocks.iter().enumerate() {
+        if i > 0 {
+            spans.push(Span::new("\n\n").color(ink));
+        }
+        push_block(&mut spans, block, ink, mention, link);
+    }
+    spans
+}
+
+fn push_block<'a>(
+    out: &mut Vec<Span<'a>>,
+    block: &'a Block,
+    ink: iced::Color,
+    mention: iced::Color,
+    link: iced::Color,
+) {
+    match block {
+        Block::Paragraph { inlines } => push_inlines(out, inlines, ink, mention, link),
+        Block::Quote { blocks } => {
+            for (i, inner) in blocks.iter().enumerate() {
+                if i > 0 {
+                    out.push(Span::new("\n\n").color(ink));
+                }
+                push_block(out, inner, ink, mention, link);
+            }
+        }
+        Block::Code { text } => out.push(Span::new(text.as_str()).color(ink)),
+        Block::List { ordered, items } => {
+            for (n, item) in items.iter().enumerate() {
+                if n > 0 {
+                    out.push(Span::new("\n").color(ink));
+                }
+                let marker = if *ordered {
+                    format!("{}. ", n + 1)
+                } else {
+                    "\u{2022} ".to_owned()
+                };
+                out.push(Span::new(marker).color(ink));
+                push_inlines(out, item, ink, mention, link);
+            }
+        }
+    }
+}
+
+fn push_inlines<'a>(
+    out: &mut Vec<Span<'a>>,
+    inlines: &'a [Inline],
+    ink: iced::Color,
+    mention: iced::Color,
+    link: iced::Color,
+) {
+    for inline in inlines {
+        match inline {
+            Inline::Text { text, .. } => out.push(Span::new(text.as_str()).color(ink)),
+            Inline::LineBreak => out.push(Span::new("\n").color(ink)),
+            Inline::Mention { label, .. } => out.push(Span::new(label.as_str()).color(mention)),
+            Inline::Hashtag { tag, .. } => out.push(Span::new(format!("#{tag}")).color(mention)),
+            Inline::Link { text, .. } => out.push(Span::new(text.as_str()).color(link)),
+            Inline::Emoji { shortcode, .. } => {
+                out.push(Span::new(format!(":{shortcode}:")).color(ink))
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod rich_text_tests {
+    use super::*;
+    use kokofeed_model::{Block, Inline, RichText, TextStyle};
+
+    fn plain(text: &str) -> Inline {
+        Inline::Text {
+            text: text.to_owned(),
+            style: TextStyle::default(),
+        }
+    }
+
+    #[test]
+    fn a_mention_a_hashtag_and_a_link_each_draw_in_their_own_colour() {
+        let text = RichText {
+            blocks: vec![Block::Paragraph {
+                inlines: vec![
+                    plain("hello "),
+                    Inline::Mention {
+                        label: "@ana".into(),
+                        target: "https://example.social/@ana".into(),
+                    },
+                    plain(" "),
+                    Inline::Hashtag {
+                        tag: "rust".into(),
+                        target: "https://example.social/tags/rust".into(),
+                    },
+                    plain(" "),
+                    Inline::Link {
+                        text: "example.com".into(),
+                        url: "https://example.com/x".into(),
+                    },
+                ],
+            }],
+        };
+        let ink = iced::Color::from_rgb(0.1, 0.1, 0.1);
+        let mention = iced::Color::from_rgb(0.9, 0.7, 0.2);
+        let link = iced::Color::from_rgb(0.4, 0.6, 0.9);
+        let spans = post_spans(&text, ink, mention, link);
+
+        let texts: Vec<String> = spans.iter().map(|s| s.text.to_string()).collect();
+        assert_eq!(
+            texts,
+            vec!["hello ", "@ana", " ", "#rust", " ", "example.com"]
+        );
+        let drawn = |i: usize| spans.get(i).and_then(|span| span.color);
+        assert_eq!(drawn(0), Some(ink), "plain text draws in the ink colour");
+        assert_eq!(
+            drawn(1),
+            Some(mention),
+            "the mention draws in the mention colour"
+        );
+        assert_eq!(
+            drawn(3),
+            Some(mention),
+            "the hashtag draws in the mention colour"
+        );
+        assert_eq!(drawn(5), Some(link), "the link draws in the accent");
     }
 }

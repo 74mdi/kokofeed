@@ -58,6 +58,7 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 - [x] AddressSanitizer with LeakSanitizer (nightly, x86_64 Linux) over the unit tests of model, store, core, mastodon, atproto and http: 189 tests passed, no sanitizer or leak reports. That covers the Rust libraries only. It does not cover the iced desktop client, the wasm build, the FFI layer on a device, or any run with a real UI.
 - [ ] No profile of memory use or startup time for any client; none has been launched.
 - [ ] Mastodon has never run against a real account. Bluesky has, only through the scripted core run.
+- **The desktop draws a mention, a hashtag and a link in their own colours (2026-12-29):** the post body was `to_plain()` in a single text widget, so the three were indistinguishable there while the web drew all three. The body is now rich text built from the model's own blocks: mentions and hashtags in the theme's mention colour, links in the accent, plain text in the ink colour, lists with markers, quotes flattened, line breaks kept. The span builder is a free function so it can be tested without a window, and the test asserts the colour of each of the three spans against the theme's values (15 client tests pass). Not yet seen in a window: the frame with all three in one post is the acceptance test on the roadmap and is not done, so this is a compiled and unit-tested change, not a screenshot.
 
 ## Next batches, in order
 
