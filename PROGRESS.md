@@ -200,6 +200,6 @@ The 0600 proof, from the running app rather than a test: with the fixture server
     $ ls -la /tmp/kfcfg
     -rw------- 1 user user 905 Dec 29 23:10 secrets.kokofeed
 
-`docs/img/sign-in-file-session.png` is the window after that save: signed in as @koko@172.16.0.2, timeline drawn, composer reading "Posting as @koko@172.16.0.2". A whole session over a private address, with the account kept in the opt-in file store.
+`docs/img/sign-in-file-session.png` is the window after that save: a session against a test server over a private address, the account @koko@172.16.0.2, timeline drawn, composer reading "Posting as @koko@172.16.0.2". The account is kept in the opt-in file store. This is the linux desktop client only; nothing here says anything about the other platforms.
 
-One harness note for future frame sessions on this host: the headless display needs a window manager before the app starts, or typing never reaches the text field (clipboard paste and `xdotool type` both left the field empty). `openbox` on `:99` fixes it, and the window then draws a titlebar, which moves every click down by about twenty pixels.
+Prerequisite for any frame session on this host: start a window manager (`openbox` on `:99`) before the app, or typing never reaches the text field, and clipboard paste and `xdotool type` both leave it empty. With a window manager the window draws a titlebar, so read the layout from a screenshot before the first click: every coordinate moves down by about twenty pixels.
