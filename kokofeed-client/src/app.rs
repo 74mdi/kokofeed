@@ -156,7 +156,7 @@ fn build_hub() -> Result<SharedHub, String> {
     };
     Ok(Arc::new(Hub::new(
         transport,
-        AccountBook::new(Keystore),
+        AccountBook::new(Keystore::new()),
         Arc::new(OsEntropy),
         signin::USER_AGENT,
         app,
@@ -1442,8 +1442,7 @@ fn net_problem(e: &kokofeed_http::NetError) -> String {
         N::NoSuchAddress(_) | N::Refused(_) | N::NotSent(_) => advised(e),
         N::Timeout => "That server took too long to answer. Try again.".to_owned(),
         N::BlockedAddress => {
-            "That address points at a private network, so the app will not connect to it."
-                .to_owned()
+            "That address is not a host this app can connect to. Check the server name.".to_owned()
         }
         N::InvalidUrl => "That does not look like a web address.".to_owned(),
         N::RateLimited { retry_after_secs } => format!(

@@ -8,10 +8,32 @@ const CHUNK: usize = 1000;
 /// How long a keystore call may take before the window says it did not answer.
 const DEADLINE: std::time::Duration = std::time::Duration::from_secs(20);
 /// What it reports when the deadline passes.
-const SLOW: &str =
-    "The system keystore did not answer within twenty seconds, so nothing was saved.";
+fn slow(deadline: std::time::Duration) -> String {
+    match deadline.as_secs() {
+        0 => "The system keystore did not answer in time, so nothing was saved.".to_owned(),
+        1 => "The system keystore did not answer within 1 second, so nothing was saved.".to_owned(),
+        seconds => format!(
+            "The system keystore did not answer within {seconds} seconds, so nothing was saved."
+        ),
+    }
+}
 
-pub struct Keystore;
+pub struct Keystore {
+    /// How long a call may take before the window says it did not answer.
+    deadline: std::time::Duration,
+}
+
+impl Keystore {
+    pub fn new() -> Keystore {
+        Keystore { deadline: DEADLINE }
+    }
+}
+
+impl Default for Keystore {
+    fn default() -> Keystore {
+        Keystore::new()
+    }
+}
 
 fn entry(name: &str) -> Result<keyring::Entry, SecretError> {
     keyring::Entry::new(SERVICE, name).map_err(|e| SecretError(e.to_string()))
@@ -139,33 +161,34 @@ fn remove_all(key: &str) -> Result<(), SecretError> {
 /// person gets a sentence instead of a silence. The call keeps its own thread and is left to
 /// finish there, so a late answer cannot hold the window.
 fn off_thread<T: Send + 'static>(
+    deadline: std::time::Duration,
     work: impl FnOnce() -> Result<T, SecretError> + Send + 'static,
 ) -> Result<T, SecretError> {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let _ = tx.send(work());
     });
-    match rx.recv_timeout(DEADLINE) {
+    match rx.recv_timeout(deadline) {
         Ok(result) => result,
-        Err(_) => Err(SecretError(SLOW.to_owned())),
+        Err(_) => Err(SecretError(slow(deadline))),
     }
 }
 
 impl SecretStore for Keystore {
     fn get(&self, key: &str) -> Result<Option<Vec<u8>>, SecretError> {
         let key = key.to_owned();
-        off_thread(move || get_all(&key))
+        off_thread(self.deadline, move || get_all(&key))
     }
 
     fn set(&self, key: &str, value: &[u8]) -> Result<(), SecretError> {
         let key = key.to_owned();
         let value = value.to_vec();
-        off_thread(move || put_all(&key, &value))
+        off_thread(self.deadline, move || put_all(&key, &value))
     }
 
     fn remove(&self, key: &str) -> Result<(), SecretError> {
         let key = key.to_owned();
-        off_thread(move || remove_all(&key))
+        off_thread(self.deadline, move || remove_all(&key))
     }
 }
 
@@ -186,7 +209,105 @@ mod tests {
     #[test]
     fn a_keystore_call_runs_off_the_calling_thread() {
         let caller = std::thread::current().id();
-        let ran_on = off_thread(|| Ok(std::thread::current().id())).unwrap_or(caller);
+        let ran_on = off_thread(DEADLINE, || Ok(std::thread::current().id())).unwrap_or(caller);
         assert_ne!(ran_on, caller);
+    }
+}
+
+#[cfg(test)]
+mod deadline_tests {
+    use super::*;
+    use kokofeed_core::{AccountBook, Credentials};
+    use kokofeed_model::{Account, AccountId, Network, RemoteId, SessionState};
+
+    #[test]
+    fn a_call_that_never_answers_gets_the_sentence() {
+        let started = std::time::Instant::now();
+        let result: Result<(), SecretError> = off_thread(std::time::Duration::from_secs(1), || {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            Ok(())
+        });
+        let elapsed = started.elapsed();
+        assert!(
+            elapsed < std::time::Duration::from_secs(3),
+            "the call waited {elapsed:?}, so the deadline did not fire"
+        );
+        let text = result
+            .err()
+            .map(|SecretError(text)| text)
+            .unwrap_or_default();
+        assert_eq!(
+            text,
+            "The system keystore did not answer within 1 second, so nothing was saved."
+        );
+    }
+
+    #[test]
+    fn a_deadline_shorter_than_a_second_says_it_did_not_answer_in_time() {
+        let result: Result<(), SecretError> =
+            off_thread(std::time::Duration::from_millis(20), || {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                Ok(())
+            });
+        let text = result
+            .err()
+            .map(|SecretError(text)| text)
+            .unwrap_or_default();
+        assert_eq!(
+            text,
+            "The system keystore did not answer in time, so nothing was saved."
+        );
+    }
+
+    #[test]
+    fn a_call_that_answers_inside_the_deadline_comes_back_as_it_is() {
+        let result = off_thread(std::time::Duration::from_secs(5), || Ok(7));
+        assert_eq!(result.ok(), Some(7));
+    }
+
+    /// A keystore that reads as empty and never saves, which is what a locked or missing Secret
+    /// Service looks like after the deadline has passed.
+    struct NeverSaves;
+
+    impl SecretStore for NeverSaves {
+        fn get(&self, _key: &str) -> Result<Option<Vec<u8>>, SecretError> {
+            Ok(None)
+        }
+
+        fn set(&self, _key: &str, _value: &[u8]) -> Result<(), SecretError> {
+            Err(SecretError(slow(std::time::Duration::from_secs(20))))
+        }
+
+        fn remove(&self, _key: &str) -> Result<(), SecretError> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_book_whose_save_fails_holds_no_account() {
+        let book = AccountBook::new(NeverSaves);
+        let account = Account {
+            id: AccountId("acct-test".to_owned()),
+            network: Network::Mastodon,
+            server: "example.test".to_owned(),
+            handle: "koko".to_owned(),
+            remote_id: RemoteId("1".to_owned()),
+            display_name: None,
+            avatar_url: None,
+            state: SessionState::Active,
+        };
+        let credentials = Credentials::Mastodon {
+            origin: "https://example.test".to_owned(),
+            client_id: "id".to_owned(),
+            client_secret: "secret".to_owned(),
+            access_token: "token".to_owned(),
+            scope: "read write".to_owned(),
+        };
+        assert!(book.add(account, credentials).is_err());
+        let listed = book.list().unwrap_or_default();
+        assert!(
+            listed.is_empty(),
+            "an account that could not be saved was listed anyway"
+        );
     }
 }
