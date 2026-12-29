@@ -32,7 +32,8 @@ run prose python3 scripts/prose-check.py
 
 # A test step that ran nothing is not a pass, and this is the hole that let a silent run through
 # once already: the summary lines are what prove the tests actually executed.
-count=$(grep -c "^test result:" /tmp/kokofeed-gate-test.log 2>/dev/null || echo 0)
+count=$(grep -c "^test result:" /tmp/kokofeed-gate-test.log 2>/dev/null) || true
+count=${count:-0}
 if [ "$count" -eq 0 ]; then
     echo "FAIL  test ran no suites, so it proves nothing"
     failed=1
