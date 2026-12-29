@@ -48,3 +48,11 @@ queued, so on 2026-12-29 two commits landed two seconds apart and the first prod
 at all. Nothing was learned from those runs either: what the job builds is a simulator app with
 signing off, which nobody can install. A tag still gets its own run, keyed to its own ref, and that
 is the run that matters.
+
+## Which macOS label
+
+`macos-15`, asked for by name, not `macos-latest`. On this account `macos-13` is retired and a job
+that asks for it queues with no runner ever assigned, `macos-14` cancels a second after it starts,
+and `macos-15` runs. `macos-latest` resolved to one of the first two, which is how three releases
+went out with no iOS binary and a macOS desktop job that vanished. A probe on 2026-12-29 confirmed
+the three outcomes.

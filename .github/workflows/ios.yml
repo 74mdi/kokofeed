@@ -23,7 +23,7 @@ jobs:
   build:
     name: build
     continue-on-error: true
-    runs-on: macos-latest
+    runs-on: macos-15
     steps: &ios-steps
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -45,5 +45,5 @@ jobs:
     # `outcome` is the job's own result; `result` is what continue-on-error makes of it, and a
     # cancelled first attempt reads as success there, which skipped this job entirely on 6b52caa.
     if: always() && needs.build.outcome != 'success'
-    runs-on: macos-latest
+    runs-on: macos-15
     steps: *ios-steps
