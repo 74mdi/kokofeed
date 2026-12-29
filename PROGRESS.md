@@ -17,6 +17,10 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 
 Not yet verified: that a real Bluesky server accepts this client_id. That needs the OAuth code from phase 3.
 
+- **v0.1.9: the published linux binary runs on an older distribution (2026-12-29).** The desktop linux job builds on ubuntu-22.04 now, and the released file asks for glibc 2.35 at most (`readelf --version-info`), where the v0.1.7 file demanded 2.43. Proved by downloading the published asset, unpacking it, and running it on this Debian 13 host (glibc 2.41): the window opened, and with a host that does not resolve typed into the sign-in field it drew one sentence, "The connection closed before the request was sent", with the DNS detail behind the details button (`docs/img/published-error-sentence.png`, `docs/img/published-error-details.png`, both captured after `scripts/check-capture.py` passed on known colours in the same session). That is the first frame taken from a published binary rather than from a build directory.
+- **v0.1.9 also carried a macOS archive (2026-12-29).** A macOS runner was granted, so the macOS desktop build attached with the rest, and the checksums job ran after it: five lines for five assets. No iOS binary: the release run's own iOS build passed, a second attempt was cancelled, and that cancellation is why the run is marked failed while every other job succeeded. The release notes say both facts.
+- **The published v0.1.9 Android file is signed (2026-12-29).** Downloaded it: certificate SHA-256 59654b000cf64293974c05722b3a212c80bb9433b987717d651c122b0cbf9218, package dev.pages.kokofeed, versionName 0.1.9, versionCode 109, and `sha256 669d971ba851a991bd0d776f6983eb9fc70f3a6a27170e5b5ba7ca857855ceb8` matching its line in the sums file.
+
 ## Phase 1: model, design, store
 
 - [x] `kokofeed-design`: theme schema v1, validation, presets from `design/tokens.json`, accents, WCAG contrast warnings, `.kokotheme.json` and share string import/export, font file checks. 20 unit tests pass (**tested**, run locally and in CI). Nothing renders it yet.
