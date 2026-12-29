@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.13
+
+A keystore that does not answer is now a fact the window keeps, and a way out that says what it costs. Two zbus advisories are also cleared.
+
+- Desktop: a keystore failure gets its own standing line instead of sharing the message line, so Refresh can no longer erase it. It reads "Kokofeed keeps sign-ins in the system keyring, and it did not answer, so this sign-in cannot be saved. Start one (gnome-keyring or KWallet on Linux) and try again." The same line is raised when the keystore fails while accounts are being read at boot, which is why the panel no longer promised a keystore that had just failed.
+- Desktop: where the person is stuck, the panel offers the way out rather than the promise. When the keystore has failed, the sentence under the field names the file, says only you can read it, and says the key sits in that file in plain text, with one button under it. Once the file store is chosen, the same sentence names the file and the plain-text consequence instead of the keystore. On Windows that file relies on the account's own folder permissions.
+- Desktop: the file store is opt-in, off by default, one file at `secrets.kokofeed` in the config folder, created 0600 and re-set 0600 on every write, and written by renaming a temporary file over the real one so a failed write leaves the previous file whole.
+- The local gate now runs `cargo deny check` as its fourth step, the same command ci runs, so a fresh advisory goes red on the host instead of on a pushed commit.
+- Security: `keyring` moves from 3.6.3 to 4.2.0 with its `v1` feature, which takes `zbus` 4 out of the tree, and `zbus` 5.19.2 with `zvariant` 5.15.2 replace 5.19.1 and 5.15.1. That clears RUSTSEC-2026-0740, one message that can cut a program off from D-Bus or use up its memory, and RUSTSEC-2026-0741, untrusted data that can use up memory or cause a panic. There is no patched `zbus` 4 and `keyring` 3.6.3 requires `zbus ^4`, so the keystore crate had to move; its API calls are unchanged, which the test suite and a sign-in against a test server both show.
+
+Not proven in this release:
+
+- **Windows and macOS behaviour of the file store.** The 0600 calls are `cfg(unix)`, so on Windows the file relies on the account's own folder permissions, and nothing here was run on Windows. The keystore path was exercised on Linux only.
+- **The file store under a real instance.** The session behind the 0600 proof ran against a test server over a private address, not against mastodon.social or bsky.app.
+- Everything the previous releases listed as not proven still stands.
+
 ## 0.1.12
 
 A private address is somewhere the client will go now, and a keystore that stops answering says so.
