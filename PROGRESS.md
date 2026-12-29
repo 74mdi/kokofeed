@@ -166,3 +166,13 @@ The client keeps tokens and keys only in the operating system's keystore, and a 
 So there is no fallback that writes a token to a file in the clear. On a machine with no Secret Service, on Linux, a sign-in reaches the end of OAuth and then cannot be saved, and the window says the keystore did not answer. That is a real limitation of the desktop client on such a machine, not a defect of the address or of the OAuth work, and it is the reason no frame of a drawn timeline exists here: this host has a keyring daemon running but the app's calls to it did not complete.
 
 This belongs in the next release's notes as a known limitation rather than being left in a message.
+
+### 0.1.12, a standing failure that one click erases
+
+Found by running the released linux binary against a server on a private address, and photographed there.
+
+After a sign-in that could not save the account, the window's single message line reads "The secure store failed" (`docs/img/defect-store-line-before.png`). One click on Refresh replaces it with "There is no account to refresh yet. Sign in first." (`docs/img/defect-store-line-after-refresh.png`) and the store failure is gone from the window entirely. Nothing else mentions it, the sign-in form stays as it was with a live Continue button, and the next attempt fails the same way. Somebody who presses Refresh first cannot learn that the reason a sign-in will not stick is the keystore.
+
+The cause is structural rather than a wrong string. `kokofeed-client/src/app.rs` keeps one `error: Option<String>`, `set_error` writes every kind of news into it, and the Refresh arm writes over whatever was there. A store failure is a standing fact about the machine, not a passing message, so it should not share that slot.
+
+The fix, not yet made: give the standing failure its own field, set wherever a `CoreError::Secrets` becomes a sentence, drawn above the message line, and cleared when a keystore call next succeeds. A test should pin that the line survives Refresh and that a successful save clears it. The after-frame has to come from a published build, so it waits for the next release.
