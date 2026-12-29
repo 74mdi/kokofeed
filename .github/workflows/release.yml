@@ -162,15 +162,46 @@ jobs:
         run: |
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           sh scripts/build-android.sh
-      - name: build
+      - name: the signing keystore
+        env:
+          KOKOFEED_KEYSTORE_BASE64: ${{ secrets.KOKOFEED_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KOKOFEED_KEYSTORE_BASE64" ]; then echo "no signing keystore in the secrets"; exit 1; fi
+          printf '%s' "$KOKOFEED_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          ls -l "$RUNNER_TEMP/release.keystore"
+      - name: build the signed APK
         working-directory: android
-        run: gradle --no-daemon :app:assembleDebug
-      - name: upload the debug APK
+        env:
+          KOKOFEED_KEYSTORE: ${{ runner.temp }}/release.keystore
+          KOKOFEED_KEYSTORE_PASSWORD: ${{ secrets.KOKOFEED_KEYSTORE_PASSWORD }}
+          KOKOFEED_KEY_ALIAS: ${{ secrets.KOKOFEED_KEY_ALIAS }}
+          KOKOFEED_KEY_PASSWORD: ${{ secrets.KOKOFEED_KEY_PASSWORD }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          code=$(printf '%s' "$version" | awk -F. '{printf "%d", ($1*10000)+($2*100)+$3}')
+          echo "version $version, code $code"
+          gradle --no-daemon :app:assembleRelease -PkokofeedVersion="$version" -PkokofeedVersionCode="$code"
+      - name: the APK is signed by our key and says its own version
+        env:
+          WANT_CERT: ${{ secrets.KOKOFEED_CERT_SHA256 }}
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          apksigner=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/apksigner | sort -V | tail -1)
+          aapt2=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$apksigner" verify --print-certs "$apk" | tee /tmp/certs.txt
+          got=$(grep -i "certificate SHA-256 digest" /tmp/certs.txt | head -1 | awk '{print $NF}' | tr -d ':')
+          if [ "$got" != "$WANT_CERT" ]; then echo "signed by the wrong key: $got"; exit 1; fi
+          echo "certificate digest matches"
+          want="${GITHUB_REF_NAME#v}"
+          read_name=$("$aapt2" dump badging "$apk" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          echo "the APK says versionName $read_name"
+          if [ "$read_name" != "$want" ]; then echo "the APK says $read_name, the tag says $want"; exit 1; fi
+      - name: upload the signed APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk "kokofeed-${GITHUB_REF_NAME}-android-debug.apk"
-          gh release upload "$GITHUB_REF_NAME" "kokofeed-${GITHUB_REF_NAME}-android-debug.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "kokofeed-${GITHUB_REF_NAME}-android.apk"
+          gh release upload "$GITHUB_REF_NAME" "kokofeed-${GITHUB_REF_NAME}-android.apk"
   checksums:
     needs: [desktop, android]
     # A desktop job that never got a runner used to skip this, which left the published release with

@@ -12,14 +12,31 @@ android {
         applicationId = "dev.pages.kokofeed"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        // The release workflow passes these, so the APK reports the version it was built from
+        // rather than a number someone has to remember to change.
+        versionCode = (project.findProperty("kokofeedVersionCode") as String?)?.toInt() ?: 1
+        versionName = (project.findProperty("kokofeedVersion") as String?) ?: "0.1.0"
+    }
+
+    signingConfigs {
+        // Only when the release workflow supplies the keystore. A local build without one stays
+        // unsigned, which is what a build from source should be.
+        val keystore = System.getenv("KOKOFEED_KEYSTORE")
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("KOKOFEED_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KOKOFEED_KEY_ALIAS")
+                keyPassword = System.getenv("KOKOFEED_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 
