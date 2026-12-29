@@ -1,3 +1,16 @@
+## 0.1.11
+
+A sign-in that fails now says what to do about it, not only what went wrong.
+
+- Desktop: a name that does not resolve reads "That address does not exist. Check the server name and try again."; a server that refuses the connection reads "That server refused the connection. It may be down, or the port may be wrong."; and a connection that closed before the request was sent reads "That connection closed before the request was sent, so nothing happened. Try again." The technical text, the resolver's own words or the socket error, stays behind the details button in all three.
+- One table in `kokofeed-http` holds those sentences, keyed to the words each error prints, and both the window and the hub read it, so the two cannot drift apart. A test fails the build if a reworded error leaves a key behind.
+- Everything 0.1.10 carried stands: the signed Android APK, the Linux build against an older glibc, and the three causes told apart.
+
+Not proven in this release:
+
+- **A refusal and a dropped connection seen on a real server.** The address sentence has a frame from the published binary; the other two have unit tests over the client's own words.
+- Everything the previous releases listed as not proven still stands.
+
 # Changelog
 
 ## Unreleased
