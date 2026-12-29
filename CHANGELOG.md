@@ -4,6 +4,19 @@
 
 Nothing yet.
 
+## 0.1.10
+
+A connection that fails now says which way it failed, instead of one sentence for three different problems.
+
+- Desktop: a name that does not resolve says "That address does not exist. Check the server name and try again."; a server that refuses the connection says "That server refused the connection. It may be down, or the port may be wrong."; and a connection that closed before the request was sent keeps its own sentence, "That connection closed before the request was sent, so nothing happened. Try again." The technical detail stays behind the details button in all three.
+- Checks: three tests pin each cause to its sentence, reading the chain of causes where the HTTP client records the difference.
+- The signed Android APK and the Linux build against an older glibc both stand from 0.1.9, and the uninstall sentence still applies to anyone coming from 0.1.7's debug build.
+
+Not proven in this release:
+
+- **A refused connection seen on a real server.** The refusal sentence has a unit test over the client's own words, not a frame from a server that refused.
+- Everything the previous releases listed as not proven still stands.
+
 ## 0.1.9
 
 The Linux file in this release starts on the distributions people actually run. The two before it did not: they were built on the newest Ubuntu and asked for a glibc newer than Debian 13 has, so the app refused to start there with a loader error.
