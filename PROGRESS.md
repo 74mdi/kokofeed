@@ -62,6 +62,8 @@ Honest status. Items are marked **tested**, **compile-only** or **untested**.
 
 - **The desktop opens a thread (2026-12-29):** a post in the home list now carries a thread button. It asks the core for the conversation and draws the posts above the one that was opened, that post, and the replies under it, each reply indented one step for each level it sits below (capped at six, so a long argument stays readable in a 640 wide window). A post the server reports as deleted, blocked or not found keeps its place as one plain line instead of vanishing, so the rest of the conversation still reads in order. Like and boost work on any post in the thread, and the buttons find their account the same way the home list does. Replying from the thread is not in yet: the composer still posts to the timeline. Three unit tests cover the flattening (reading order, reply depth, a gap kept), 18 client tests pass, and clippy is clean with indexing denied. Not yet seen in a window.
 
+- **The first real iOS build ran and passed (2026-12-29):** the v0.1.6 gate published at its deadline with the standard line that no macOS runner had been granted, and then a runner came: the iOS job second attempt built the xcframework and the simulator app and passed, minutes after the release went out. No iOS binary is on v0.1.6. The v0.1.7 notes must say this in their own words, so the first green iOS build is recorded where someone reading releases will find it rather than only in an edited release body.
+
 ## Next batches, in order
 
 1. **Desktop rich text: shipped 2026-12-29.** The code is in `2355dc4`, the frame is in `docs/img/desktop-rich-text.png`, and the entry above records the colours measured in it.
