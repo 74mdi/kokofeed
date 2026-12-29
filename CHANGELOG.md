@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.12
+
+A private address is somewhere the client will go now, and a keystore that stops answering says so.
+
+- Desktop: a sign-in waiting on the system keystore no longer says "Waiting for your browser..." while it is waiting on something else. The wait has a deadline of twenty seconds, and when it passes the window says "The system keystore did not answer within twenty seconds, so nothing was saved."
+- A saved sign-in is written beside the old one and the key is pointed at it in one write, so a refresh that fails partway leaves the account as it was rather than half-written.
+- Loopback, the three private ranges, link-local addresses and LAN names are accepted. What is still refused is an address that is not a host at all, anything that is not https, and an address carrying a name and password. Decision 053 has the reasoning.
+- The post actions have room between them now, so a click that misses one lands on nothing instead of on the one beside it.
+
+Not proven in this release:
+
+- The keystore deadline has a test with a one-second deadline, but nobody has watched it fire against a real locked keystore.
+- A client connected to a private address on a network. The tests cover the parser, not a connection.
+
 ## 0.1.11
 
 A sign-in that fails now says what to do about it, not only what went wrong.
