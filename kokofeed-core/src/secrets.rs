@@ -51,6 +51,22 @@ impl SecretStore for MemorySecrets {
     }
 }
 
+/// A boxed store is a store, so the client can pick one at run time without every caller becoming
+/// generic over the choice.
+impl SecretStore for Box<dyn SecretStore> {
+    fn get(&self, key: &str) -> Result<Option<Vec<u8>>, SecretError> {
+        (**self).get(key)
+    }
+
+    fn set(&self, key: &str, value: &[u8]) -> Result<(), SecretError> {
+        (**self).set(key, value)
+    }
+
+    fn remove(&self, key: &str) -> Result<(), SecretError> {
+        (**self).remove(key)
+    }
+}
+
 /// Secrets in one file the person chose to keep, for a machine whose keystore does not answer.
 ///
 /// This is never a fallback the client takes on its own: it is built only when somebody asked for

@@ -19,6 +19,9 @@ pub struct Prefs {
     pub custom: String,
     /// The typeface: mono for the bundled Paper Mono, system for the platform's own.
     pub font: String,
+    /// Whether sign-ins are kept in a file only this account can read, instead of the system
+    /// keystore. Off unless the person chose it on a machine whose keystore did not answer.
+    pub file_store: bool,
 }
 
 impl Default for Prefs {
@@ -29,6 +32,7 @@ impl Default for Prefs {
             shape: "sharp".to_owned(),
             custom: String::new(),
             font: "mono".to_owned(),
+            file_store: false,
         }
     }
 }
@@ -100,6 +104,11 @@ pub fn default_theme_path() -> String {
         .unwrap_or_default()
 }
 
+/// Where the file store keeps its secrets, when the person chose that.
+pub fn file_store_path() -> Option<PathBuf> {
+    path().map(|file| file.with_file_name("secrets.kokofeed"))
+}
+
 /// Where the look is saved, when the system has somewhere to put it.
 pub fn path() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("KOKOFEED_CONFIG_DIR") {
@@ -159,6 +168,7 @@ mod tests {
             shape: "pill".to_owned(),
             custom: String::new(),
             font: "system".to_owned(),
+            file_store: false,
         };
         let text = serde_json::to_string(&prefs).unwrap_or_default();
         let back = Prefs::parse(&text);
@@ -177,6 +187,7 @@ mod tests {
             shape: "rounded".to_owned(),
             custom: String::new(),
             font: "mono".to_owned(),
+            file_store: false,
         };
         assert!(prefs.save_to(&file).is_ok());
         assert_eq!(Prefs::load_from(&file), prefs);

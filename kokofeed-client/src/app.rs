@@ -19,7 +19,7 @@ use crate::prefs::{default_theme_path, Prefs};
 use crate::signin::{self, Finished};
 use crate::theme::{color, iced_theme};
 
-type SharedHub = Arc<Hub<NativeTransport, Keystore>>;
+type SharedHub = Arc<Hub<NativeTransport, Box<dyn kokofeed_core::SecretStore>>>;
 
 struct OsEntropy;
 
@@ -107,6 +107,7 @@ pub enum Message {
     Input(String),
     SignIn,
     SignedIn(Result<Vec<Account>, SignInFailure>),
+    UseFileStore,
     AddAccount,
     Refresh,
     Older,
@@ -207,7 +208,7 @@ pub struct App {
     error_open: bool,
 }
 
-fn build_hub() -> Result<SharedHub, String> {
+fn build_hub(file_store: bool) -> Result<SharedHub, String> {
     let transport = NativeTransport::new().map_err(|e| e.to_string())?;
     // The Bluesky client id and redirect are set per sign-in. This one only names the app
     // when an old session needs refreshing.
@@ -215,9 +216,20 @@ fn build_hub() -> Result<SharedHub, String> {
         client_id: "https://kokofeed.pages.dev/oauth/client-metadata-desktop.json".to_owned(),
         redirect_uri: "http://127.0.0.1/oauth/callback".to_owned(),
     };
+    // A machine whose keystore does not answer cannot save a sign-in at all, so the one way out
+    // is a file the person chose to keep, in plain text, readable by anything running as them.
+    let book: AccountBook<Box<dyn kokofeed_core::SecretStore>> = if file_store {
+        let path = crate::prefs::file_store_path()
+            .ok_or_else(|| "there is nowhere on this machine to keep that file".to_owned())?;
+        AccountBook::new(Box::new(
+            kokofeed_core::FileSecrets::open(path).map_err(|e| e.to_string())?,
+        ))
+    } else {
+        AccountBook::new(Box::new(Keystore::new()))
+    };
     Ok(Arc::new(Hub::new(
         transport,
-        AccountBook::new(Keystore::new()),
+        book,
         Arc::new(OsEntropy),
         signin::USER_AGENT,
         app,
@@ -228,7 +240,7 @@ impl App {
     pub fn boot() -> (App, Task<Message>) {
         let prefs = Prefs::load();
         let theme = theme_for(&prefs);
-        let (hub, error) = match build_hub() {
+        let (hub, error) = match build_hub(prefs.file_store) {
             Ok(h) => (Some(h), None),
             Err(e) => (None, Some(e)),
         };
@@ -355,6 +367,27 @@ impl App {
             Message::Ready(Err(e)) | Message::Removed(Err(e)) => {
                 self.set_error(Some(e));
                 self.busy = false;
+                Task::none()
+            }
+            Message::UseFileStore => {
+                // The choice is written down before the hub is rebuilt, so a restart finds it.
+                self.prefs.file_store = true;
+                if let Err(e) = self.prefs.save() {
+                    self.set_error(Some(e));
+                    return Task::none();
+                }
+                match build_hub(true) {
+                    Ok(hub) => {
+                        self.hub = Some(hub);
+                        self.store.cleared();
+                        self.set_error(Some(
+                            "Sign-ins are kept in a file only you can read from now on. Try \
+signing in again."
+                                .to_owned(),
+                        ));
+                    }
+                    Err(e) => self.set_error(Some(e)),
+                }
                 Task::none()
             }
             Message::SignedIn(Err(failure)) => {
@@ -872,6 +905,29 @@ impl App {
                 self.words(sentence.to_owned())
                     .color(color(self.theme.colors.danger)),
             );
+            if !self.prefs.file_store {
+                // The trade is in the sentence, not in a tooltip: this is what a person agrees
+                // to when they press the button.
+                let where_it_goes = crate::prefs::file_store_path()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|| "your config folder".to_owned());
+                page = page.push(
+                    self.words(format!(
+                        "Or keep sign-ins in one file at {where_it_goes}, which only you can read. \
+The key sits in that file in plain text, so anyone who can read that file can read the key."
+                    ))
+                    .size(self.scaled(11))
+                    .color(dim),
+                );
+                page = page.push(
+                    button(
+                        self.words("Keep it in a file instead")
+                            .size(self.scaled(11)),
+                    )
+                    .style(button::text)
+                    .on_press(Message::UseFileStore),
+                );
+            }
         }
         if let Some(problem) = &self.error {
             let (sentence, detail) = split_problem(problem);
