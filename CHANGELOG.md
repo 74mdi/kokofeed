@@ -12,6 +12,8 @@ A private address is somewhere the client will go now, and a keystore that stops
 
 Not proven in this release:
 
+- **The spacing between the post actions.** The change is in this build, and no frame shows it: the published binary could not be driven to a signed-in timeline on the build host, so this one has no visual proof yet.
+
 - The keystore deadline has a test with a one-second deadline, but nobody has watched it fire against a real locked keystore.
 - A client connected to a private address on a network. The tests cover the parser, not a connection.
 
