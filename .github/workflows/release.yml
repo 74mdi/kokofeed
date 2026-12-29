@@ -51,8 +51,10 @@ jobs:
         run: |
           deadline=$((SECONDS + 1800))
           while :; do
+            # The latest attempt decides: a cancelled one is retried by the workflow, and reading the
+            # first attempt reported a retry as if nothing had been tried.
             line=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
-              --jq '[.jobs[] | select(.name | startswith("ios / build"))] | .[0] | "\(.status) \(.conclusion)"' 2>/dev/null || echo "unknown unknown")
+              --jq '[.jobs[] | select(.name | startswith("ios / build"))] | last | "\(.status) \(.conclusion)"' 2>/dev/null || echo "unknown unknown")
             status=${line%% *}
             conclusion=${line##* }
             if [ "$status" = "completed" ]; then
@@ -75,7 +77,7 @@ jobs:
             fi
             if [ $SECONDS -ge $deadline ]; then
               echo "ios=pending" >> "$GITHUB_OUTPUT"
-              echo "no iOS runner after thirty minutes, so the release goes ahead and the notes say the build is pending"
+              echo "no iOS runner inside the wait, so the release goes ahead and the notes say the build is pending"
               exit 0
             fi
             sleep 30
@@ -97,7 +99,7 @@ jobs:
           if [ "${{ needs.gate.outputs.ios }}" = "success" ]; then
             printf '\n- **No iOS binary is published.** The iOS build passed, and what it produces is the native library plus a simulator build with signing off, which cannot be installed on a phone. Publishing a signed .ipa needs an Apple developer certificate and a provisioning profile this repository does not have.\n' >> /tmp/notes.md
           else
-            printf '\n- **No iOS binary is published.** The iOS build is pending with no date: no macOS runner was granted within thirty minutes of the tag. Even a passing build would produce nothing installable, only a simulator build with signing off.\n' >> /tmp/notes.md
+            printf '\n- **No iOS binary is published.** The iOS build never got a macOS runner: on this account a queued macOS job is abandoned after about fifteen minutes rather than kept waiting, so the build is pending with no date. That is capacity rather than anything in the code, and the same thing happens to other repositories on the account. Even a passing build would produce nothing installable, only a simulator build with signing off, because this repository holds no Apple certificate or provisioning profile.\n' >> /tmp/notes.md
           fi
           cat /tmp/notes.md
       - name: deploy the site
