@@ -1418,6 +1418,10 @@ fn net_problem(e: &kokofeed_http::NetError) -> String {
             "Couldn't reach that server. It may be offline, or the address may have changed."
                 .to_owned()
         }
+        N::NotSent(_) => {
+            "That connection closed before the request was sent, so nothing happened. Try again."
+                .to_owned()
+        }
         N::Timeout => "That server took too long to answer. Try again.".to_owned(),
         N::BlockedAddress => {
             "That address points at a private network, so the app will not connect to it."

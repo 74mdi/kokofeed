@@ -93,6 +93,36 @@ async fn posts_are_not_repeated_after_a_server_error_unless_marked_safe() {
 }
 
 #[tokio::test]
+async fn a_request_that_never_left_is_repeated_even_when_it_cannot_repeat() {
+    let c = client(vec![
+        Err(NetError::NotSent("stale connection".into())),
+        resp(200, &[]),
+    ]);
+    assert_eq!(
+        c.execute(Request::post("https://a.example/", vec![1]))
+            .await
+            .unwrap()
+            .status,
+        200
+    );
+    assert_eq!(c.transport().requests().len(), 2);
+}
+
+#[tokio::test]
+async fn a_request_that_may_have_arrived_is_not_repeated() {
+    let c = client(vec![
+        Err(NetError::Unreachable("reset".into())),
+        resp(200, &[]),
+    ]);
+    assert_eq!(
+        c.execute(Request::post("https://a.example/", vec![1]))
+            .await,
+        Err(NetError::Unreachable("reset".into()))
+    );
+    assert_eq!(c.transport().requests().len(), 1);
+}
+
+#[tokio::test]
 async fn network_failures_retry_but_policy_failures_do_not() {
     let c = client(vec![
         Err(NetError::Timeout),

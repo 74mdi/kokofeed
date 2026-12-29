@@ -71,6 +71,12 @@ impl NativeTransport {
 fn map_error(e: reqwest::Error) -> NetError {
     if e.is_timeout() {
         NetError::Timeout
+    } else if e.is_connect() {
+        // The connection itself failed, so no part of the request was written and any method can
+        // be tried again. Whether a pooled connection the far end had already dropped reports
+        // here is up to the transport; when it does not, the request is treated as one that may
+        // have arrived, which is the safe reading.
+        NetError::NotSent(describe(e))
     } else {
         NetError::Unreachable(describe(e))
     }

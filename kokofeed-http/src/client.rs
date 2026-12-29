@@ -74,6 +74,11 @@ impl<T: Transport> Client<T> {
                     self.note_rate_limit(&host, &resp);
                     return Ok(resp);
                 }
+                Err(NetError::NotSent(_)) if !last => {
+                    self.transport
+                        .sleep(Duration::from_millis(self.backoff_ms(attempt)))
+                        .await;
+                }
                 Err(NetError::Unreachable(_) | NetError::Timeout) if may_repeat && !last => {
                     self.transport
                         .sleep(Duration::from_millis(self.backoff_ms(attempt)))

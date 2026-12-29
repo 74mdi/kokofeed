@@ -10,6 +10,10 @@ pub enum NetError {
     BlockedAddress,
     #[error("Could not reach the server: {0}")]
     Unreachable(String),
+    /// The connection closed before this request was written, so the server never saw it. Any
+    /// method can be tried again after this one.
+    #[error("The connection closed before the request was sent: {0}")]
+    NotSent(String),
     #[error("The server took too long to answer")]
     Timeout,
     #[error("The server's answer was larger than the {limit} byte limit")]
