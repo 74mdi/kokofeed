@@ -156,3 +156,13 @@ So the client registers, authorizes, exchanges the code and reads the account ba
 Where it stopped: the window stayed on "Signing in. Finish in your browser if it is open." and no timeline request followed, so the account was never saved and no frame of a post action row was taken. On this host the window had also shown "The secure store failed" earlier, so the likely wall is the account being written to the keyring rather than anything about the address. That is the next thing to settle, and until it is settled the action-row spacing claim has no frame from the published binary.
 
 What this means for the notes: a private address is followed, connected to, and taken through authorization and a token exchange. A whole session, meaning a saved account and a timeline drawn from a private server, is not proven.
+
+### 0.1.12, what the client does with no usable keystore
+
+The sign-in above stopped at the account write, so this is the answer to why, and whether that is the host or the product.
+
+The client keeps tokens and keys only in the operating system's keystore, and a keystore that does not answer is a failure rather than something it works around. In `kokofeed-client/src/app.rs`, a `CoreError::Secrets` becomes "The system keystore didn't answer, so this account can't be used right now.", and `kokofeed-client/src/keystore.rs` turns a call that runs past its deadline into "The system keystore did not answer within twenty seconds, so nothing was saved." The window also shows the store's own error as "The secure store failed" with a details line.
+
+So there is no fallback that writes a token to a file in the clear. On a machine with no Secret Service, on Linux, a sign-in reaches the end of OAuth and then cannot be saved, and the window says the keystore did not answer. That is a real limitation of the desktop client on such a machine, not a defect of the address or of the OAuth work, and it is the reason no frame of a drawn timeline exists here: this host has a keyring daemon running but the app's calls to it did not complete.
+
+This belongs in the next release's notes as a known limitation rather than being left in a message.
