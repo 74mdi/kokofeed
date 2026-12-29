@@ -5,8 +5,6 @@ use kokofeed_core::{SecretError, SecretStore};
 
 const SERVICE: &str = "dev.pages.kokofeed";
 const CHUNK: usize = 1000;
-/// What a keystore call reports when its thread stops without answering.
-const STOPPED: &str = "the keystore call stopped unexpectedly";
 /// How long a keystore call may take before the window says it did not answer.
 const DEADLINE: std::time::Duration = std::time::Duration::from_secs(20);
 /// What it reports when the deadline passes.
