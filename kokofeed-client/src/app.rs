@@ -910,36 +910,14 @@ signing in again."
         );
         page = page.push(self.display_view(dim));
         page = page.push(self.theme_file_view());
-        // A window with no hub could not reach its keystore at boot, so the offer belongs here
-        // as much as it does after a failed save.
+        // The standing line carries the fault and nothing else: the fact that the keystore did
+        // not answer is what a person has to weigh. The offer and its single button live in the
+        // sign-in panel, where the person is stuck.
         if self.store.words().is_some() || self.hub.is_none() {
             if let Some(sentence) = self.store.words() {
                 page = page.push(
                     self.words(sentence.to_owned())
                         .color(color(self.theme.colors.danger)),
-                );
-            }
-            if !self.prefs.file_store {
-                // The trade is in the sentence, not in a tooltip: this is what a person agrees
-                // to when they press the button.
-                let where_it_goes = crate::prefs::file_store_path()
-                    .map(|p| p.display().to_string())
-                    .unwrap_or_else(|| "your config folder".to_owned());
-                page = page.push(
-                    self.words(format!(
-                        "Or keep sign-ins in one file at {where_it_goes}, which only you can read. \
-The key sits in that file in plain text, so anyone who can read that file can read the key."
-                    ))
-                    .size(self.scaled(11))
-                    .color(dim),
-                );
-                page = page.push(
-                    button(
-                        self.words("Keep it in a file instead")
-                            .size(self.scaled(11)),
-                    )
-                    .style(button::text)
-                    .on_press(Message::UseFileStore),
                 );
             }
         }
@@ -1116,7 +1094,14 @@ The key sits in that file in plain text, so anyone who can read that file can re
         // The promise under the field has to match what the window knows. When the keystore has
         // already failed, promising that keys live there is false in the one moment it matters, so
         // the sentence becomes the way out instead.
-        let keys_words = if self.store.words().is_some() || self.hub.is_none() {
+        let keys_words = if self.prefs.file_store {
+            let where_it_goes = crate::prefs::file_store_path()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| "your config folder".to_owned());
+            format!(
+                "You approve access on your own server in the browser. Kokofeed never sees your password, and keeps your sign-ins in one file at {where_it_goes}, which only you can read. The key sits in that file in plain text, so anyone who can read that file can read the key."
+            )
+        } else if self.store.words().is_some() || self.hub.is_none() {
             let where_it_goes = crate::prefs::file_store_path()
                 .map(|p| p.display().to_string())
                 .unwrap_or_else(|| "your config folder".to_owned());
