@@ -8,6 +8,7 @@ A private address is somewhere the client will go now, and a keystore that stops
 - A saved sign-in is written beside the old one and the key is pointed at it in one write, so a refresh that fails partway leaves the account as it was rather than half-written.
 - Loopback, the three private ranges, link-local addresses and LAN names are accepted. What is still refused is an address that is not a host at all, anything that is not https, and an address carrying a name and password. Decision 053 has the reasoning.
 - The post actions have room between them now, so a click that misses one lands on nothing instead of on the one beside it.
+- A name that resolves to a private address is followed, loopback included. The client is one person's own program on their own machine, with no other tenant to protect, so a name that points at their own server is the answer they asked for. If a future version ever runs a server of its own, the rule comes back with it.
 
 Not proven in this release:
 

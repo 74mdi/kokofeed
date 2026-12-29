@@ -81,18 +81,26 @@ fn reads_a_recorded_did_document() {
 }
 
 #[test]
-fn did_documents_without_a_safe_pds_are_refused() {
+fn a_did_document_with_no_usable_pds_is_refused() {
     let doc = |endpoint: &str| {
         format!(
             r##"{{"id":"{DID}","alsoKnownAs":[],"service":[{{"id":"#atproto_pds","type":"AtprotoPersonalDataServer","serviceEndpoint":"{endpoint}"}}]}}"##
         )
     };
-    for bad in [
-        "http://pds.example",
+    // Decision 053: a private or loopback address is somewhere a person runs their own server, so
+    // it is a PDS like any other. What is refused is an endpoint that is not https or that carries
+    // a path.
+    for accepted in [
         "https://127.0.0.1",
-        "https://pds.example/path",
         "https://localhost",
+        "https://192.168.1.20",
     ] {
+        assert!(
+            parse_did_document(doc(accepted).as_bytes(), DID).is_ok(),
+            "{accepted}"
+        );
+    }
+    for bad in ["http://pds.example", "https://pds.example/path"] {
         assert_eq!(
             parse_did_document(doc(bad).as_bytes(), DID),
             Err(AtprotoError::NoPds),

@@ -25,7 +25,7 @@ pub use error::{advice_for, NetError};
 #[cfg(feature = "native")]
 pub use native::NativeTransport;
 pub use types::{BoxFuture, Limits, Method, Request, Response, Transport};
-pub use url_check::{is_public_ip, origin_from_input, parse_public_https};
+pub use url_check::{origin_from_input, parse_public_https};
 
 #[cfg(test)]
 mod tests;

@@ -1,5 +1,3 @@
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
-
 use url::{Host, Url};
 
 use crate::error::NetError;
@@ -39,43 +37,6 @@ pub fn origin_from_input(input: &str) -> Result<Url, NetError> {
     origin.set_query(None);
     origin.set_fragment(None);
     Ok(origin)
-}
-
-/// True when an address a name resolved to may be connected to.
-pub fn is_public_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => is_public_v4(v4),
-        IpAddr::V6(v6) => is_public_v6(v6),
-    }
-}
-
-fn is_public_v4(ip: Ipv4Addr) -> bool {
-    let [a, b, ..] = ip.octets();
-    !(ip.is_unspecified()
-        || ip.is_loopback()
-        || ip.is_private()
-        || ip.is_link_local()
-        || ip.is_broadcast()
-        || ip.is_multicast()
-        || ip.is_documentation()
-        || a == 0
-        || (a == 100 && (64..128).contains(&b))
-        || (a == 192 && b == 0)
-        || (a == 198 && (18..20).contains(&b))
-        || a >= 240)
-}
-
-fn is_public_v6(ip: Ipv6Addr) -> bool {
-    if let Some(v4) = ip.to_ipv4_mapped() {
-        return is_public_v4(v4);
-    }
-    let first = ip.segments()[0];
-    !(ip.is_unspecified()
-        || ip.is_loopback()
-        || ip.is_multicast()
-        || (first & 0xfe00) == 0xfc00
-        || (first & 0xffc0) == 0xfe80
-        || (first == 0x2001 && ip.segments()[1] == 0x0db8))
 }
 
 #[cfg(test)]
@@ -149,13 +110,5 @@ mod tests {
             Some("https://localhost/".to_owned())
         );
         assert!(origin_from_input("http://mastodon.social").is_err());
-    }
-
-    #[test]
-    fn resolved_addresses_are_checked_too() {
-        assert!(is_public_ip("1.1.1.1".parse().unwrap()));
-        assert!(!is_public_ip("192.0.0.1".parse().unwrap()));
-        assert!(!is_public_ip("198.18.0.1".parse().unwrap()));
-        assert!(!is_public_ip("::ffff:127.0.0.1".parse().unwrap()));
     }
 }
