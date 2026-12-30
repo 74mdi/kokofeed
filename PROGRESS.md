@@ -346,9 +346,11 @@ The desktop pair comes from the v0.1.17 linux binary, downloaded from the releas
 
 `docs/img/0.1.17-empty-timeline-back.png` is the fixture back up and Refresh pressed again. The three posts draw and the failure line is gone.
 
-The web frame is not taken, and here is why rather than a promise to try again. The page this release deploys carries the fix, but showing it needs a signed-in session, and the web client refuses a private address on purpose, so the fixture has to be reachable through a public tunnel. Two pinggy tunnels were opened and neither carried a request: the hostname resolves (A and AAAA), the tunnel accepts the connection and reports 336 bytes received, and nothing reaches the fixture, which logs no request at all (sent 0, active connections 0). The same tunnel carried the web walk earlier in the month, so this is the tunnel's side rather than the client's.
+The web frame took a second attempt, and the first reason recorded for not having it was wrong. The note said the web client refuses a private address, so a tunnel was the only route; that refusal was removed from `kokofeed-http` earlier, which the tests in `url_check.rs` say plainly (`accepts_private_and_lan_addresses`). The real walls were two: the fixture never sent CORS headers, because the desktop client does not need them, and a browser will not talk to another origin without them; and the page has to be served from a build, so the released bundle was unpacked into `web/dist` and served through `scripts/serve-dist.mjs`.
 
-What the web half has instead: svelte-check clean, 31 web tests, a build, and the desktop pair from the published binary showing the same rule on the same defect. The web empty-state line has no frame.
+With those two settled, `docs/img/0.1.17-web-empty-failed.png` is the released v0.1.17 web bundle in headless Chromium, signed in to the fixture as @koko@127.0.0.1, with the fixture then stopped and the page reloaded. The page says "@koko@127.0.0.1: Could not reach the server: Failed to fetch" and there is no "Nothing here yet." anywhere in it. The empty line is absent because the load failed, which is the fix.
+
+The tunnels were a dead end for a different reason than the note gave: both hostnames resolved, the tunnel reported bytes received, and nothing reached the fixture (sent 0, active connections 0). That is still the tunnel's side, and it is no longer on the path to this proof.
 
 ### The error line on macOS and Windows
 
