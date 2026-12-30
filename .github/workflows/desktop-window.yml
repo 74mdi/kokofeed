@@ -1,0 +1,161 @@
+name: desktop-window
+# Drives a published desktop binary on the platform it was built for, and photographs the error
+# line: the sentence a failed action puts on screen, and the same window after an action that
+# works, where that sentence is gone. It exists because "the error line on macOS and Windows" was
+# a line nobody could prove from the build host, which is Linux only.
+#
+# It never builds anything: it downloads the release's own asset for the platform, so the frame
+# is of the binary a person downloads. It never moves a tag and never edits a release.
+#
+# Dispatched with `--ref main` and the tag as an input, the same way macos.yml is, because the
+# checkout below is the tag and a workflow has to exist at the ref it is dispatched from.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: the published release tag to photograph, for example v0.1.17
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: windows window (${{ inputs.tag }})
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - name: the release asset for this platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$env:TAG" --repo "$env:GITHUB_REPOSITORY" --pattern "kokofeed-$env:TAG-windows-x86_64.zip"
+          Expand-Archive -Path "kokofeed-$env:TAG-windows-x86_64.zip" -DestinationPath app -Force
+          Get-ChildItem app -Recurse -Filter kokofeed.exe | ForEach-Object { $_.FullName }
+      - name: open it, press Import, photograph, press Export, photograph
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class Win {
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, int extra);
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+          }
+          "@
+          $cfg = Join-Path $env:RUNNER_TEMP "kfcfg"
+          New-Item -ItemType Directory -Force -Path $cfg | Out-Null
+          $env:KOKOFEED_CONFIG_DIR = $cfg
+          $exe = (Get-ChildItem app -Recurse -Filter kokofeed.exe | Select-Object -First 1).FullName
+          $proc = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 10
+          $proc.Refresh()
+          $h = $proc.MainWindowHandle
+          if ($h -eq [IntPtr]::Zero) { Write-Error "the window never appeared"; exit 1 }
+          [Win]::SetForegroundWindow($h) | Out-Null
+          Start-Sleep -Seconds 1
+          $rect = New-Object Win+RECT
+          [Win]::GetWindowRect($h, [ref]$rect) | Out-Null
+          $w = $rect.Right - $rect.Left
+          $hh = $rect.Bottom - $rect.Top
+          Write-Host "window at $($rect.Left),$($rect.Top) size ${w}x${hh}"
+          function Click($x, $y) {
+            [Win]::SetCursorPos($x, $y) | Out-Null
+            Start-Sleep -Milliseconds 250
+            [Win]::mouse_event(0x0002, 0, 0, 0, 0)
+            [Win]::mouse_event(0x0004, 0, 0, 0, 0)
+            Start-Sleep -Milliseconds 900
+          }
+          function Shot($path) {
+            $bmp = New-Object System.Drawing.Bitmap($w, $hh)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bmp.Size)
+            $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+            Write-Host "shot $path"
+          }
+          # The theme row sits at the same place in the window the Linux frames came from: the
+          # field at 297,207, Export at 541,207 and Import at 601,207 in a 900 wide window. The
+          # window here may be a different width, so the buttons are placed from the right edge.
+          $importX = $rect.Left + $w - 299
+          $exportX = $rect.Left + $w - 359
+          $rowY = $rect.Top + 207
+          Click $importX $rowY
+          Start-Sleep -Seconds 2
+          Shot "$env:RUNNER_TEMP\windows-error-line.png"
+          Click $exportX $rowY
+          Start-Sleep -Seconds 2
+          Shot "$env:RUNNER_TEMP\windows-line-cleared.png"
+          Stop-Process -Id $proc.Id -Force
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-window
+          path: |
+            ${{ runner.temp }}/windows-error-line.png
+            ${{ runner.temp }}/windows-line-cleared.png
+          if-no-files-found: warn
+  macos:
+    name: macos window (${{ inputs.tag }})
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - name: the release asset for this platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "kokofeed-$TAG-macos-arm64.tar.gz"
+          tar xzf "kokofeed-$TAG-macos-arm64.tar.gz"
+          find . -maxdepth 2 -name kokofeed -type f
+      - name: open it, press Import, photograph, press Export, photograph
+        run: |
+          set -u
+          brew install cliclick
+          cfg="$RUNNER_TEMP/kfcfg"
+          mkdir -p "$cfg"
+          exe=$(find . -maxdepth 2 -name kokofeed -type f | head -1)
+          chmod +x "$exe"
+          KOKOFEED_CONFIG_DIR="$cfg" "$exe" > "$RUNNER_TEMP/app.log" 2>&1 &
+          app=$!
+          sleep 12
+          if ! kill -0 "$app" 2>/dev/null; then
+            echo "::error::the window process exited on its own"; tail -20 "$RUNNER_TEMP/app.log"; exit 1
+          fi
+          # The window the app opens is the only one, so its position comes from the window list.
+          osascript -e 'tell application "System Events" to get position of window 1 of (first process whose name contains "kokofeed")' > "$RUNNER_TEMP/pos.txt" 2>&1 || true
+          cat "$RUNNER_TEMP/pos.txt"
+          pos=$(cat "$RUNNER_TEMP/pos.txt" | tr -d ' ')
+          x=$(printf '%s' "$pos" | cut -d, -f1)
+          y=$(printf '%s' "$pos" | cut -d, -f2)
+          if [ -z "${x:-}" ] || [ -z "${y:-}" ]; then
+            echo "::error::could not read the window position, so there is nothing to click"; exit 1
+          fi
+          # The theme row in the Linux frames: field at 297,207, Export at 541,207, Import at 601,207
+          # in a 900 wide window. The window here opens at the same size, so the offsets carry.
+          cliclick "c:$((x + 601)),$((y + 207))"
+          sleep 3
+          screencapture -x -R"$x,$y,900,1000" "$RUNNER_TEMP/macos-error-line.png" || screencapture -x "$RUNNER_TEMP/macos-error-line.png"
+          cliclick "c:$((x + 541)),$((y + 207))"
+          sleep 3
+          screencapture -x -R"$x,$y,900,1000" "$RUNNER_TEMP/macos-line-cleared.png" || screencapture -x "$RUNNER_TEMP/macos-line-cleared.png"
+          ls -l "$RUNNER_TEMP"/*.png
+          kill "$app" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-window
+          path: |
+            ${{ runner.temp }}/macos-error-line.png
+            ${{ runner.temp }}/macos-line-cleared.png
+          if-no-files-found: warn
