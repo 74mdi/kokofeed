@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.15
+
+The file that keeps sign-ins now says what is wrong with it, and the window shows that sentence instead of filing it behind a details button.
+
+- A file that exists and cannot be read is an error that names the file, gives the reason, and says Kokofeed will not replace a file it cannot read. It used to be treated as an empty store, so a permissions problem looked exactly like a fresh install with no accounts.
+- A file holding something Kokofeed did not write stops the open at the first such line, with the file and the line number: "line 1 is not something Kokofeed wrote. Move that file aside and sign in again." Lines without a tab used to be skipped, which made a foreign file look empty.
+- That sentence is now the one the window shows. It used to be cut at its first colon and pushed behind the details button, so the window said only "The secure store failed" at the moment the file was the whole story.
+- The choice of the file store is written down only once the file can actually be used. It used to be saved before the store was opened, so a file that could not be read or written left a preference that sent every later start down the same broken path, with no way back to the button.
+
+Not proven in this release:
+
+- **Windows and macOS behaviour of the file store.** The 0600 calls are `cfg(unix)`, so on Windows the file relies on the account's own folder permissions, and nothing here was run on Windows. The two new file states were proved on Linux.
+- **The file store under a real instance.** The session frames still come from a test server over a private address, not mastodon.social or bsky.app.
+- Everything the previous releases listed as not proven still stands.
+
 ## 0.1.14
 
 The file that keeps sign-ins now says what is wrong with it instead of looking empty.

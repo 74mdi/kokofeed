@@ -269,3 +269,11 @@ Found by running the published v0.1.14 binary against a config directory whose `
 Test: `a_file_store_sentence_is_not_hidden_behind_the_details`, on both the foreign-file and the cannot-be-read wordings.
 
 The published frame of the old behaviour is `docs/img/0.1.14-foreign-file-behind-details.png`; the frame of the fixed behaviour has to come from the next release, which is what makes it count.
+
+### A heuristic that reads prose as structure
+
+`split_problem` in the client decides what a person reads and what goes behind the details button by cutting a message at its first colon. That is right for the socket and HTTP sentences, which are one clause followed by the technical remainder, and it was wrong for the file store, whose sentence names the file and says what to do, all of it after the store's own colon. The published v0.1.14 binary showed it: a config directory whose `secrets.kokofeed` held a foreign line produced "The secure store failed" with the useful sentence inside the disclosure (`docs/img/0.1.14-foreign-file-behind-details.png`).
+
+The lesson, written down for the next person to touch it: decide the split from what kind of problem it is, not from where the punctuation falls. The current fix recognises the file-store sentences by their wording, which is a stopgap; the shape that will not need a third case is a problem that carries its kind with it, so the window asks "is this a file the person chose to keep?" rather than looking for a colon.
+
+v0.1.14 was tagged and released with the store-side fixes but not delivered, because in the state that matters the window hid the sentence. Its fixes and the display fix go out together in 0.1.15.
