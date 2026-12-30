@@ -321,3 +321,7 @@ Seen in a window on 2026-12-30, in a debug build on the build host, with a fresh
 Both frames come from a local debug build. No published desktop binary carries this fix yet, so a release frame is still owed the way every other release frame is.
 
 The build for those frames came after clearing the Rust target directory. The 20G volume had reached 100% during this batch, and a gate that fails for want of space looks exactly like a gate that fails for a code reason, so the space is now checked before a build that needs it rather than after one fails.
+
+### 0.1.16
+
+Cut with the desktop error-line fix (`c24de7b`, `1770b45`) and the iOS work from earlier the same day (`25ee1c8`, `32e2b08`, `8a581b1`). The notes say the pair of error-line frames comes from this release's own linux binary, so that pair is taken from the downloaded release asset and committed before this release is called delivered.

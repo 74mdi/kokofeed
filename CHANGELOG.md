@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.16
+
+The window's error line now knows what it is about, and a success clears only its own.
+
+- The desktop window kept one error line and no idea what it was about, so a request that succeeded could not clear it. A failure on a profile stayed on screen after the next request worked, and a successful save of the look left the failed one above it. Clearing on every success instead would have let a timeline refresh wipe the sentence about a post that did not publish.
+- The line now carries its kind, taken from the message that raised it, and a success clears the line only when the kind matches: the timeline and its paging, a like or a boost, a thread, a search, a profile and its older posts, the follow button, publishing, and the look. A failure from before the window opened has a kind of its own, so the sign-in form's success cannot clear it.
+- The pair of frames for it comes from this release's linux binary: `docs/img/desktop-error-line-failure.png` is an import from a theme file that is not there, and `docs/img/desktop-error-line-cleared.png` is the same window after an export that worked, with that line gone and the standing keystore line above it untouched.
+
+Not proven in this release:
+
+- **The error line on macOS and Windows.** The pair of frames was driven on linux. The rule itself is in shared code with unit tests, but nobody has watched a macOS or Windows window clear the line.
+- **iOS on a phone, and iOS sign-in anywhere.** The app runs on a simulator, and a simulator build with signing off has no keychain, so signing in on iOS is untested on every target.
+- **An accepted follow on a live server.** The fixture used for the desktop runs makes every account locked, so a follow becomes a request there and the accepted state has only a unit test.
+- Everything the previous releases listed as not proven still stands.
+
 ## 0.1.15
 
 The file that keeps sign-ins now says what is wrong with it, and the window shows that sentence instead of filing it behind a details button.
