@@ -338,4 +338,12 @@ The web timeline said "Nothing here yet." and the notifications tab said "No not
 
 The desktop had it on two surfaces: the timeline said "Nothing here yet." and an open profile said "No posts here yet." after the fetch that would have filled them failed (`a665458`). Both ask the error line what it is about, which is the same kind the failure was raised with, and stay quiet when the failure was theirs; the timeline also stays quiet when an account reported a problem.
 
-Checked: svelte-check clean, 31 web tests pass, the web build runs, 41 client tests pass with one new one for the question, and the gate is green. The frames come from the v0.1.17 binary and the page it deploys, taken after publishing.
+Checked: svelte-check clean, 31 web tests pass, the web build runs, 41 client tests pass with one new one for the question, and the gate is green.
+
+The desktop pair comes from the v0.1.17 linux binary, downloaded from the release page (`sha256sum` of the download `33ffefd510ef7a1de5f6492a93b2506064ffb7a23e5ede85500705554d0996fc`), run on a fresh config directory at `/tmp/kf17`, signed in against the fixture on `172.16.0.2:8443` through its own browser step:
+
+`docs/img/0.1.17-empty-timeline-failed.png` is the fixture stopped and Refresh pressed. The window says "That server refused the connection. It may be down, or the port may be wrong." and there is no "Nothing here yet." under it, which is the fix: before it, the empty line sat under the failure.
+
+`docs/img/0.1.17-empty-timeline-back.png` is the fixture back up and Refresh pressed again. The three posts draw and the failure line is gone.
+
+Still owed: the web frame. The page this release deploys carries the fix, but showing it needs a signed-in session against the fixture through a public tunnel, and that walk is the next thing in this batch rather than something done here.
