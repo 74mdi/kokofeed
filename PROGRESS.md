@@ -346,4 +346,6 @@ The desktop pair comes from the v0.1.17 linux binary, downloaded from the releas
 
 `docs/img/0.1.17-empty-timeline-back.png` is the fixture back up and Refresh pressed again. The three posts draw and the failure line is gone.
 
-Still owed: the web frame. The page this release deploys carries the fix, but showing it needs a signed-in session against the fixture through a public tunnel, and that walk is the next thing in this batch rather than something done here.
+The web frame is not taken, and here is why rather than a promise to try again. The page this release deploys carries the fix, but showing it needs a signed-in session, and the web client refuses a private address on purpose, so the fixture has to be reachable through a public tunnel. Two pinggy tunnels were opened and neither carried a request: the hostname resolves (A and AAAA), the tunnel accepts the connection and reports 336 bytes received, and nothing reaches the fixture, which logs no request at all (sent 0, active connections 0). The same tunnel carried the web walk earlier in the month, so this is the tunnel's side rather than the client's.
+
+What the web half has instead: svelte-check clean, 31 web tests, a build, and the desktop pair from the published binary showing the same rule on the same defect. The web empty-state line has no frame.
