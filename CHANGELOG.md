@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.19
+
+A follow keeps the relationship the press returned.
+
+- The refetch added in 0.1.18 asked the server for the profile again after a follow and then replaced the whole profile with that answer. A Mastodon account answer carries no relationship, so the button went back to reading "follow" beside a follower count that had just moved to 6. The refetched profile now keeps the relationship the press returned, so the count and the button agree with the server after the press.
+
+Seen in a window, on the published v0.1.18 binary: 5 followers with the action reading "follow", then 6 followers with the action still reading "follow" (`docs/img/0.1.18-follow-after-count-only.png`). That frame is the defect this release fixes. The stale count it replaced is `docs/img/0.1.17-follow-stale-count.png`, where v0.1.17 flipped the button and left the count at 5 with 6 on the server.
+
+Not proven in this release:
+
+- The button reading "unfollow" beside the new count on a published binary. The rule has a green gate; the frames follow.
+- Everything the previous releases listed as not proven still stands.
+
 ## 0.1.18
 
 A follow no longer leaves a count it knows is stale, and three failures that had no line have one.
