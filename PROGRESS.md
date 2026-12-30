@@ -91,7 +91,7 @@ Not yet verified: that a real Bluesky server accepts this client_id. That needs 
 
 1. **Desktop rich text: shipped 2026-12-29.** The code is in `2355dc4`, the frame is in `docs/img/desktop-rich-text.png`, and the entry above records the colours measured in it.
 2. **Desktop thread view: shipped 2026-12-29.** The code is in b2dac14 and the frame is in docs/img/desktop-thread.png.
-3. **Desktop follow: the accepted case, and the error line.** The press was never the problem: the client dropped the server's `requested` flag. That is fixed and the pending state is proven (`docs/img/desktop-follow-request.png`). Two things are open. An accepted follow has not been shown on a live server, because every account this fixture makes comes out locked and a follow became a request even after its `locked` column was cleared. And a failure leaves its error line in the window: a later request that succeeds does not clear it, so a stale error stays on screen until something else replaces it.
+3. **Desktop follow: the accepted case.** The press was never the problem: the client dropped the server's `requested` flag. That is fixed and the pending state is proven (`docs/img/desktop-follow-request.png`). One thing is open: an accepted follow has not been shown on a live server, because every account this fixture makes comes out locked and a follow became a request even after its `locked` column was cleared. The stale error line that outlived a later success is fixed (`c24de7b`), and the entry at the end says what that fix has and has not been shown to do.
 4. **The two release gaps that need a runner**, and are not work: the macOS archive attaching to a published release after the fact, and the release gate's deadline branch firing for real. Both are recorded above; the next tagged run that gets a macOS runner settles the first, and the next one that does not settles the second.
 5. Whatever the next release surfaces. The last three releases each found a defect that no local check could see, so this slot stays open on purpose.
 
@@ -303,3 +303,13 @@ The same log carried `securityd ... -34018 "Client has neither application-ident
 `RootViewController.init` called `fatalError` when the core could not be constructed, so a failure there was a window that vanished with no words. It now opens on the sentence the rest of the app uses (25ee1c8). No `fatalError` is left in the iOS app.
 
 Run 52702947829 on 25ee1c8 printed `the app is still running in the simulator (pid 8593)` and the artifact `ios-launch` is that screenshot.
+
+### The error line that outlived the failure
+
+The window kept one error string and no idea what it was about, so a request that succeeded could not clear it: a failure on a profile stayed on screen after the next request worked, and it only went away when a press happened to clear it first. Clearing on every success instead would have let a timeline refresh wipe the sentence about a post that did not publish.
+
+The line now carries its kind, taken from the message that raised it, and a success clears the line only when the kind matches: the timeline and its paging, a like or a boost, a thread, a search, a profile and its older posts, the follow button, publishing, and the look. A failure from before the window opened has a kind of its own, so the sign-in form's success cannot clear it.
+
+Four tests: a success clears its own line, a success leaves another line standing, a new failure folds the detail back up, and a startup failure keeps its own kind. 40 client tests pass and the gate is green.
+
+Not proved in a window: there is no frame of the cleared line yet. The desktop binary could not be built on the build host, whose 20G volume reached 100% while the iOS work and this change were building; what is free now is enough for the gate and not for the client binary. The frame is owed before this is called seen.
