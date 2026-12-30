@@ -126,7 +126,18 @@ impl<T: Transport, S: SecretStore + 'static> Hub<T, S> {
                 Network::Mastodon,
             ) => {
                 let api = self.mastodon(id, &origin, access_token)?;
-                Ok(api.account(who).await?)
+                let mut profile = api.account(who).await?;
+                // A Mastodon account answer carries no relationship, so a profile opened for
+                // someone this account already follows would put the button back to "follow".
+                // The relationship is a second answer and it is the one the button should read.
+                // If it cannot be read the profile still opens; the button then shows what the
+                // account answer alone says, which is the old behaviour rather than an error.
+                if let Ok(found) = api.relationships(std::slice::from_ref(who)).await {
+                    if let Some((_, viewer)) = found.into_iter().next() {
+                        profile.viewer = viewer;
+                    }
+                }
+                Ok(profile)
             }
             (Credentials::Bluesky { session, dpop_key }, Network::Bluesky) => {
                 let client = self.bluesky(id, *session, &dpop_key)?;

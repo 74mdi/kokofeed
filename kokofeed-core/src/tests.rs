@@ -256,7 +256,7 @@ mod hub_tests {
 
     use kokofeed_atproto::{AtprotoError, DpopKey, OAuthClient, Session};
     use kokofeed_http::testing::{json_ok, status, ScriptedTransport, Step};
-    use kokofeed_model::{Account, AccountId, FeedKind, Network, SessionState};
+    use kokofeed_model::{Account, AccountId, FeedKind, Network, RemoteId, SessionState};
 
     use crate::{
         AccountBook, CoreError, Credentials, Entropy, Hub, Interaction, MemorySecrets, Outgoing,
@@ -382,6 +382,30 @@ mod hub_tests {
         let page = h.fetch(&id("m"), &FeedKind::Home, None).await.unwrap();
         assert_eq!(page.posts.len(), 1);
         assert_eq!(page.next_cursor.as_deref(), Some("99"));
+    }
+
+    #[tokio::test]
+    async fn a_mastodon_profile_carries_the_relationship_the_account_answer_lacks() {
+        // The account answer on Mastodon has no relationship in it, so the button on a profile
+        // this account already follows used to read "follow". The relationship is a second
+        // request and its answer is the one the profile shows.
+        let who = r#"{"id":"2","username":"ana","acct":"ana","display_name":"Ana","locked":false,"bot":false,"created_at":"2026-12-01T00:00:00.000Z","note":"","url":"https://example.social/@ana","avatar":"","header":"","followers_count":6,"following_count":1,"statuses_count":1,"emojis":[],"fields":[]}"#;
+        let rel = r#"[{"id":"2","following":true,"showing_reblogs":true,"notifying":false,"followed_by":false,"blocking":false,"blocked_by":false,"muting":false,"muting_notifications":false,"requested":false,"domain_blocking":false,"endorsed":false,"note":"","languages":null}]"#;
+        let h = hub(
+            vec![Step::any(json_ok(who)), Step::any(json_ok(rel))],
+            MemorySecrets::default(),
+        );
+        h.book()
+            .add(account("m", Network::Mastodon), mastodon_creds())
+            .unwrap();
+        let profile = h
+            .profile(&id("m"), Network::Mastodon, &RemoteId("2".to_owned()))
+            .await
+            .unwrap();
+        assert!(
+            profile.viewer.following,
+            "the profile did not carry the relationship"
+        );
     }
 
     #[tokio::test]
