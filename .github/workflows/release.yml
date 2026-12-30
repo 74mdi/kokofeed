@@ -36,7 +36,10 @@ jobs:
           mkdir -p out
           cp -r web/dist "out/kokofeed-web"
           (cd out && zip -qr "kokofeed-web-${GITHUB_REF_NAME}.zip" kokofeed-web && rm -r kokofeed-web)
-          (cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+          # No sums file here on purpose: this job uploads first, so a file written now would
+          # cover one asset and sit next to the others for as long as the slowest platform
+          # takes. The checksums job is the only writer, and it refuses to upload unless it
+          # covers every asset on the release.
       - uses: actions/upload-artifact@v4
         with: { name: web, path: out }
   gate:

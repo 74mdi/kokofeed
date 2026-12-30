@@ -233,3 +233,17 @@ The file the app wrote, after that sign-in:
     -rw------- 1 user user 905 Dec 29 23:36 secrets.kokofeed
 
 0600 again, same size as before the port, written by the app itself. Linux desktop client only.
+
+### The published build, on screen
+
+Frames from the linux binary published in v0.1.13, downloaded from the release (`sha256sum` of that download: `77bc269bf77f92aa310613e62b1b811cfe18c8f62c6283be9a7f45cc8f1cb3d8`, which is the line the release's SHA256SUMS carries for it), run on a fresh config directory with no keyring reachable.
+
+`docs/img/0.1.13-offer.png` is the window in that state: the standing fault line, and the panel offer naming `/tmp/kfcfg4/secrets.kokofeed` with the plain-text consequence and the Windows sentence, one button under it.
+
+`docs/img/0.1.13-session.png` is the same binary after pressing the button and signing in against the test server over the private address: the account @koko@172.16.0.2, the timeline drawn. The file it wrote:
+
+    $ stat -c "%a %n" /tmp/kfcfg4/secrets.kokofeed
+    600 /tmp/kfcfg4/secrets.kokofeed
+    -rw------- 1 user user 905 Dec 30 02:18 secrets.kokofeed
+
+So the shipped linux build does what the notes say it does, on the platform the notes speak for.
