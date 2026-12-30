@@ -371,3 +371,13 @@ So the error line is now seen on all three desktop platforms, from published bin
 The third failure shape, a silence where a line belongs, found three on the web page: the notifications tab threw and left "Loading…" on screen for ever, removing an account threw and left the chip in place with no word, and saving the look threw after the look had already been applied, so the window looked changed while the file said otherwise. All three now say what happened in the page's own plain sentence (`1633f11`). The worst of the three is the first: a screen that pretends to still be waiting is a stronger claim than one that says it failed.
 
 The badge question is settled as a decision rather than a gap (`docs/decisions.md` 055): no client has a badge, an unread count or an indicator, none of them polls in the background, and a number drawn once and left on screen would be a claim about now that stopped being checked when it was drawn. Adding one means adding the background fetch, its failure line and a rule for a count with one unreachable account, which is a feature with a plan rather than a decoration.
+
+### The follow counts, in a window at last
+
+The follow counts had never been seen on screen, because the fixture had no account a follow could land on. It has one now: a second, unlocked account that answers a follow and moves its own follower count, with search, profile, statuses and relationships behind it. The walk is the published binary, a fresh config directory, the fixture on its private address, search for the person, open the profile, press follow.
+
+`docs/img/0.1.17-follow-stale-count.png` is the v0.1.17 binary right after the press: the action reads "unfollow", the header still says "5 followers", and the server holds 6. That is the stale count as a person would have seen it, and it is why `2958f5c` exists.
+
+`docs/img/0.1.18-follow-before.png` and `docs/img/0.1.18-follow-after-count-only.png` are the same walk on the published v0.1.18 binary: 5 followers with the action reading "follow", then 6 followers after the press. The count now moves, which is the fix working, and the fixture's request log shows the profile being asked for again after the follow.
+
+The same pair caught what the fix broke: in the after frame the count says 6 and the action still says "follow", because the refetch replaced the whole profile with the server's account answer, which carries no relationship, over the answer the press had just returned. Fixed in the commit after this one: the refetched profile keeps the relationship the press returned. That fix has not been seen on a published binary yet, so the frames here are the count fix and the button defect side by side, and a later release carries the picture of both being right.
