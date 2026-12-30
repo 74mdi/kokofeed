@@ -66,7 +66,8 @@ jobs:
           [Win]::GetWindowRect($h, [ref]$rect) | Out-Null
           $w = $rect.Right - $rect.Left
           $hh = $rect.Bottom - $rect.Top
-          Write-Host "window at $($rect.Left),$($rect.Top) size ${w}x${hh}"
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          Write-Host "window at $($rect.Left),$($rect.Top) size ${w}x${hh}; screen $($screen.Width)x$($screen.Height)"
           function Click($x, $y) {
             [Win]::SetCursorPos($x, $y) | Out-Null
             Start-Sleep -Milliseconds 250
@@ -75,26 +76,27 @@ jobs:
             Start-Sleep -Milliseconds 900
           }
           function Shot($path) {
-            $bmp = New-Object System.Drawing.Bitmap($w, $hh)
+            $bmp = New-Object System.Drawing.Bitmap($screen.Width, $screen.Height)
             $g = [System.Drawing.Graphics]::FromImage($bmp)
-            $g.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bmp.Size)
+            $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
             $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
             $g.Dispose(); $bmp.Dispose()
             Write-Host "shot $path"
           }
-          # The theme row sits at the same place in the window the Linux frames came from: the
-          # field at 297,207, Export at 541,207 and Import at 601,207 in a 900 wide window. The
-          # window here may be a different width, so the buttons are placed from the right edge.
-          $importX = $rect.Left + $w - 299
-          $exportX = $rect.Left + $w - 359
-          $rowY = $rect.Top + 207
-          Click $importX $rowY
-          Start-Sleep -Seconds 2
+          # Where the two buttons are, read off the first frame this workflow took: the window
+          # opens at the top left of the screen and the theme row is at y 220, Export at x 541 and
+          # Import at x 607. A wrong guess here clicks nothing and leaves two identical frames, so
+          # the frames are compared at the end and the job fails if the second is the first.
+          Click 607 220
+          Start-Sleep -Seconds 3
           Shot "$env:RUNNER_TEMP\windows-error-line.png"
-          Click $exportX $rowY
-          Start-Sleep -Seconds 2
+          Click 541 220
+          Start-Sleep -Seconds 3
           Shot "$env:RUNNER_TEMP\windows-line-cleared.png"
           Stop-Process -Id $proc.Id -Force
+          $a = (Get-FileHash "$env:RUNNER_TEMP\windows-error-line.png").Hash
+          $b = (Get-FileHash "$env:RUNNER_TEMP\windows-line-cleared.png").Hash
+          if ($a -eq $b) { Write-Error "the two frames are the same, so nothing was clicked"; exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
