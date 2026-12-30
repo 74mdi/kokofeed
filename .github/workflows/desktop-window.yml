@@ -115,6 +115,13 @@ jobs:
           [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
           Start-Sleep -Seconds 14
           Shot "$env:RUNNER_TEMP\windows-address-line.png"
+          # The third shape needs no typing: with no account signed in, Refresh has nothing to
+          # refresh, and whatever it says about that is a failure line on a published binary.
+          # Typing into the address field has not reached the app on this runner yet, so the
+          # address frame above is kept as evidence of the attempt, not as a claim.
+          Click ($rect.Left + 499) ($rect.Top + 20)
+          Start-Sleep -Seconds 5
+          Shot "$env:RUNNER_TEMP\windows-refresh-line.png"
           Stop-Process -Id $proc.Id -Force
           $a = (Get-FileHash "$env:RUNNER_TEMP\windows-error-line.png").Hash
           $b = (Get-FileHash "$env:RUNNER_TEMP\windows-line-cleared.png").Hash
@@ -127,6 +134,7 @@ jobs:
             ${{ runner.temp }}/windows-error-line.png
             ${{ runner.temp }}/windows-line-cleared.png
             ${{ runner.temp }}/windows-address-line.png
+            ${{ runner.temp }}/windows-refresh-line.png
           if-no-files-found: warn
   macos:
     name: macos window (${{ inputs.tag }})
