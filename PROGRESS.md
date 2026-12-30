@@ -329,3 +329,13 @@ Cut with the desktop error-line fix (`c24de7b`, `1770b45`) and the iOS work from
 The page needed one sentence added by hand, and it is the only hand edit to a v0.1.16 page. The release's own iOS call was cancelled twice for want of a runner, so the generated sentence said the build is pending with no date, while the separate ios run for the same tag (52726045977) built, installed and drew the app on a simulator and passed. The page now says so, in one sentence pointing at that run, and keeps the part that matters: even a passing build produces nothing installable, because a simulator build with signing off and no Apple certificate in this repository is not something a person can put on a phone.
 
 The template was fixed in the same batch, so the hand edit is not needed again. The notes step in `release.yml` used to print a fixed sentence whenever its own iOS call did not pass, which is a page that goes back to claiming the build never ran while the run sits there green. It now asks the API what the tag's own ios run did and says that: a run that passed gets the sentence pointing at its id, a run that failed says the iOS build of this tag is broken rather than unlucky in the queue, and only when there is no such run does the old sentence stand. Checked against v0.1.16's own commit, where the lookup picks run 52726045977 with conclusion success.
+
+### Surfaces that claimed to know the list was empty
+
+The sweep this batch was for: a surface asserting something it has not confirmed. The last batch fixed the error line that outlived its failure; the same shape turned up on the surfaces that show a result.
+
+The web timeline said "Nothing here yet." and the notifications tab said "No notifications." whenever a load finished, including one that failed. So an error line and a claim of an empty list sat on the same screen, and the page was saying it knew the list was empty when all it knew was that the request did not work (`03b1cae`). Both now say it only after a load came back with no failures.
+
+The desktop had it on two surfaces: the timeline said "Nothing here yet." and an open profile said "No posts here yet." after the fetch that would have filled them failed (`a665458`). Both ask the error line what it is about, which is the same kind the failure was raised with, and stay quiet when the failure was theirs; the timeline also stays quiet when an account reported a problem.
+
+Checked: svelte-check clean, 31 web tests pass, the web build runs, 41 client tests pass with one new one for the question, and the gate is green. The frames come from the v0.1.17 binary and the page it deploys, taken after publishing.

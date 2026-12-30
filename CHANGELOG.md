@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.17
+
+Surfaces that show a result no longer claim to know something they do not.
+
+- The web timeline said "Nothing here yet." and the notifications tab said "No notifications." whenever a load finished, including a load that failed. An error line and a claim that the list was empty sat on the same screen. Both now say it only after a load came back with no failures, so a failed load leaves its own sentence standing alone.
+- The desktop did the same on two surfaces. The timeline said "Nothing here yet." and an open profile said "No posts here yet." after the fetch that would have filled them failed. Both ask the error line what it is about and stay quiet when the failure was theirs, and the timeline stays quiet when an account reported a problem as well.
+- The pair of frames for the desktop side comes from this release's linux binary: a timeline whose fetch failed shows the failure and no empty line.
+
+Not proven in this release:
+
+- **The empty states, in a window.** The rule is proved by unit tests, and the web build, its type check and its 31 tests pass, but the frames for the web side come from the page this release deploys and the desktop pair from its own binary, both taken after publishing rather than before it.
+- Everything the previous releases listed as not proven still stands.
+
 ## 0.1.16
 
 The window's error line now knows what it is about, and a success clears only its own.
