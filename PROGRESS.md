@@ -318,7 +318,7 @@ Seen in a window on 2026-12-30, in a debug build on the build host, with a fresh
 
 `docs/img/desktop-error-line-cleared.png` is the same window after an export that worked. That line is gone, and in its place is the passing line "Theme written to /tmp/kfproblem/kokofeed.kokotheme.json". The standing keystore line above it is untouched, which is the two lines staying separate: the look's success cleared the look's line and nothing else.
 
-Both frames come from a local debug build. No published desktop binary carries this fix yet, so a release frame is still owed the way every other release frame is.
+Both frames were then taken again from the published binary. The pair in the repository now comes from the linux asset of the v0.1.16 release, downloaded from the release page (`sha256sum` of the download `745ec13a4ef2ebc1f52d40eea55f51dcb859cbc667aebfbb368b7183cc646743`, the line the release's SHA256SUMS carries for it), run on a fresh config directory at `/tmp/kfrel` with no keyring reachable. The two states are the same two: an import from `/tmp/kfrel/nope.kokotheme.json`, and the same window after an export that worked, which says "Theme written to /tmp/kfrel/kokofeed.kokotheme.json" where the failure was.
 
 The build for those frames came after clearing the Rust target directory. The 20G volume had reached 100% during this batch, and a gate that fails for want of space looks exactly like a gate that fails for a code reason, so the space is now checked before a build that needs it rather than after one fails.
 
