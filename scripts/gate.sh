@@ -47,6 +47,20 @@ if grep -q "^test result: FAILED" /tmp/kokofeed-gate-test.log 2>/dev/null; then
     failed=1
 fi
 
+# The release workflow's first step is scripts/release-notes.py against the tag being cut, and it
+# is not one of the commands ci runs, so a tag could be cut without a section and the release died
+# at that step instead of here. The newest section is the one the next tag will ask for.
+newest=$(sed -n 's/^## \([0-9][0-9.]*\)$/\1/p' CHANGELOG.md | head -1)
+if [ -z "$newest" ]; then
+    echo "FAIL  CHANGELOG.md has no version section"
+    failed=1
+elif python3 scripts/release-notes.py "v$newest" > /tmp/kokofeed-gate-notes.log 2>&1; then
+    echo "ok    notes ($newest)"
+else
+    echo "FAIL  the newest CHANGELOG section ($newest) does not print, output in /tmp/kokofeed-gate-notes.log"
+    failed=1
+fi
+
 if [ "$failed" -ne 0 ]; then
     echo "gate red"
     exit 1
