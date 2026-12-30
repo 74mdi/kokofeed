@@ -71,12 +71,23 @@ jobs:
           # does not match is a launch that fails for the wrong reason.
           bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
           echo "bundle id: $bundle"
-          xcrun simctl launch "$device" "$bundle" | tee /tmp/launch.txt
+          launch=$(xcrun simctl launch "$device" "$bundle")
+          printf '%s\n' "$launch" | tee /tmp/launch.txt
+          pid=$(printf '%s\n' "$launch" | sed -n 's/^.*: \([0-9][0-9]*\)$/\1/p')
+          if [ -z "$pid" ]; then
+            echo "::error::The launch printed no process id, so there is nothing to look for."
+            exit 1
+          fi
           sleep 6
           xcrun simctl io "$device" screenshot /tmp/ios-launch.png
-          # Still running is the claim. A process that exited leaves no row here.
-          if xcrun simctl spawn "$device" launchctl list | grep -q Kokofeed; then
-            echo "the app is still running in the simulator"
+          # Still running is the claim, and the process id the launch printed is what proves it.
+          # The app's name is not a usable test: launchd lists a simulator app under its bundle id,
+          # so a search for "Kokofeed" matched no row at all and reported a running app as exited.
+          rows=$(xcrun simctl spawn "$device" launchctl list)
+          echo "launchctl rows naming the app:"
+          printf '%s\n' "$rows" | grep -i "$bundle" || echo "(none)"
+          if printf '%s\n' "$rows" | awk -v p="$pid" '$1 == p { found = 1 } END { exit !found }'; then
+            echo "the app is still running in the simulator (pid $pid)"
             echo "ran=yes" >> "$GITHUB_OUTPUT"
           else
             echo "::error::The app launched and then exited; the screenshot shows whatever was left."
@@ -87,17 +98,27 @@ jobs:
             xcrun simctl spawn "$device" log show --last 3m --style compact \
               --predicate 'process == "Kokofeed" OR eventMessage CONTAINS "Kokofeed"' 2>/dev/null | tail -60 || true
             echo "--- crash reports:"
-            ls -t ~/Library/Logs/DiagnosticReports/ 2>/dev/null | head -5 || true
+            # A report takes a few seconds to appear, and a simulator app's report can land in
+            # the device's own directory rather than in the runner's.
+            sleep 3
+            for dir in ~/Library/Logs/DiagnosticReports \
+              "$HOME/Library/Developer/CoreSimulator/Devices/$device/data/Library/Logs/CrashReporter"; do
+              echo "in $dir:"
+              ls -t "$dir" 2>/dev/null | head -5 || true
+            done
             latest=$(ls -t ~/Library/Logs/DiagnosticReports/Kokofeed* 2>/dev/null | head -1)
             if [ -n "$latest" ]; then tail -80 "$latest" || true; fi
             exit 1
           fi
+      # Kept whatever the launch step decided: a run that says the app exited is the one where
+      # the screen matters most, and it was being thrown away exactly then.
       - name: keep the screenshot
-        if: always() && steps.launch.outputs.ran == 'yes'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ios-launch
           path: /tmp/ios-launch.png
+          if-no-files-found: ignore
 
   build-again:
     name: build (second attempt)
