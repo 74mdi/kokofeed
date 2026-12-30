@@ -13,7 +13,8 @@ Pre-release (`0.1.0-alpha.4`). Read [PROGRESS.md](PROGRESS.md) for the exact sta
 - **Run against a real account:** Bluesky sign-in, home timeline and paging, token refresh, like and unlike, search, profile lookup and notifications, through the Rust core in a scripted run. Nothing else has touched a live account.
 - **Tested with scripted responses only:** posting, follow, mute and block, threads, Mastodon end to end. No Mastodon account has been used.
 - **Launched, against a test server:** the Linux desktop app and the Android app. The desktop app signs in through the system browser, draws the timeline, and keeps the account in the system keystore or, if you choose it, in the opt-in file. The Android app was installed and launched on a redroid emulator, signed in there and posted. Neither has been used against bsky.app or mastodon.social, and the Android app has not been run on a physical device.
-- **Compiles on CI, never launched:** the desktop app on macOS and Windows, and the iOS app. iOS has not run on a simulator or a phone, so its sign-in and Keychain code is untested.
+- **Launched, on a simulator:** the iOS app. The simulator build installs, launches, and draws its sign-in screen (`docs/img/ios-first-launch.png`); the CI step now fails only when the process it launched is gone. It has not run on a phone, and an unsigned simulator build has no keychain, so signing in on iOS is untested.
+- **Compiles on CI, never launched:** the desktop app on macOS and Windows.
 - **Web client:** deployed at https://kokofeed.pages.dev/app/. Run in headless Chromium: the page loads, wasm starts, the sign-in screen draws, and one session against a test server signed in, posted and drew the timeline. Not tried: a real Bluesky or Mastodon account, a mobile browser, Firefox or Safari, and the parts that are only type-checked and built (compose and reply, thread view, notifications, search with follow and mute).
 
 ## What is in it

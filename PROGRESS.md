@@ -287,3 +287,19 @@ All three frames come from the linux binary downloaded from the v0.1.15 release 
 `docs/img/0.1.15-unreadable-file.png`: the file chmod 000. The window says "/tmp/kfperm/secrets.kokofeed cannot be read: Permission denied (os error 13). Kokofeed will not replace a file it cannot read." whole, again with no disclosure. This is the state that used to look like a fresh install with no accounts.
 
 `docs/img/0.1.15-offer.png`: a fresh config directory with no keyring. The standing fault line, the panel offer naming the file, the plain-text consequence, the Windows sentence and one button, unchanged from v0.1.13.
+
+### The iOS app, running
+
+The iOS app had compiled and never started. `docs/img/ios-first-launch.png` is the iPhone 16 Pro simulator on a macOS runner, photographed by the workflow six seconds after `xcrun simctl launch`: the Kokofeed title, the Bluesky and Mastodon choice, the handle field and Continue, and the sentence about approving access in the browser. It is a simulator, not a phone, and it is the first frame of this app running anywhere.
+
+Three runs got there, and the first two were red for reasons that were not the app.
+
+The first (52697904254) built, installed and launched, and the check after the launch said the app had exited. The framework was linked but not embedded (`embed: false` in `ios/project.yml`), so the process could not have survived launch. Fixed in 603c4fa.
+
+The second (52699727438) failed the same check on both attempts, and its log says the app was fine: UIKit took the scene and the key window at 07:15:30 and the runner wrote no Kokofeed crash report. The check searched `launchctl list` for "Kokofeed", and launchd lists a simulator app under its bundle id. The row for the running app reads `8593 0 UIKitApplication:dev.pages.kokofeed[de90][rb-legacy]`, which holds no "Kokofeed" at all, so the check could never pass, whatever the app did. Fixed in 32e2b08: the process id `simctl launch` prints is what proves the app is up, the rows that name the app are printed so the log shows them, and the screenshot is kept when the step fails too, which is the run where the screen matters most.
+
+The same log carried `securityd ... -34018 "Client has neither application-identifier nor keychain-access-groups entitlements"`. That is the keychain in an unsigned simulator build: reads and writes fail there. The app opens anyway because a failed account list reads as no accounts, which is why the frame is the sign-in screen. So the frame proves the app opens and draws, not that it can keep a token: signing in on iOS is still untested, and a phone with a signed build is where that gets answered.
+
+`RootViewController.init` called `fatalError` when the core could not be constructed, so a failure there was a window that vanished with no words. It now opens on the sentence the rest of the app uses (25ee1c8). No `fatalError` is left in the iOS app.
+
+Run 52702947829 on 25ee1c8 printed `the app is still running in the simulator (pid 8593)` and the artifact `ios-launch` is that screenshot.
