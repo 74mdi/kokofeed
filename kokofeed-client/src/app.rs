@@ -800,10 +800,40 @@ signing in again.",
             Message::Related(result) => {
                 match result {
                     Ok(viewer) => {
-                        if let Some(open) = &mut self.profile {
-                            open.profile.viewer = viewer;
+                        // The follower count on screen is the server's answer from before this
+                        // press, and the press has just changed it: following someone turns
+                        // "0 followers" into a number the window knows is out of date. Asking
+                        // again is the only honest way to show a count rather than a stale one.
+                        let (Some(hub), Some(open)) = (self.hub.clone(), self.profile.clone())
+                        else {
+                            return Task::none();
+                        };
+                        let account = open.account;
+                        let network = open.profile.network;
+                        let who = open.profile.remote_id;
+                        if let Some(live) = &mut self.profile {
+                            live.profile.viewer = viewer;
+                            live.loading = true;
                         }
                         self.problem.clear(ProblemKind::Profile);
+                        return Task::perform(
+                            async move {
+                                let fresh = hub
+                                    .profile(&account, network, &who)
+                                    .await
+                                    .map_err(|e| e.to_string())?;
+                                let page = hub
+                                    .fetch(&account, &FeedKind::Profile { id: who }, None)
+                                    .await
+                                    .map_err(|e| e.to_string())?;
+                                Ok(Box::new(LoadedProfile {
+                                    profile: fresh,
+                                    posts: page.posts,
+                                    cursor: page.next_cursor,
+                                }))
+                            },
+                            Message::ProfileLoaded,
+                        );
                     }
                     Err(e) => self.problem.raise(ProblemKind::Profile, e),
                 }
