@@ -150,6 +150,11 @@ jobs:
           - { os: windows-latest, target: x86_64-pc-windows-msvc, label: windows-x86_64, bin: kokofeed.exe }
           - { os: macos-15, target: aarch64-apple-darwin, label: macos-arm64, bin: kokofeed }
     runs-on: ${{ matrix.os }}
+    # Bounded on purpose. The checksums job waits for this one, and a macOS leg refused a runner
+    # queued for ever, so the release never got a SHA256SUMS at all and every asset on the page
+    # was unverifiable because one optional platform did not arrive. Ending here, cancelled, lets
+    # the sums cover what exists and lets the page say which platform is missing.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -285,3 +290,19 @@ jobs:
             exit 1
           fi
           gh release upload "$GITHUB_REF_NAME" SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+
+          # A platform that did not arrive is a sentence on the page, not a reason to leave every
+          # other file without a hash. Written once: a second checksum run must not add it again.
+          names=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          missing=""
+          for platform in macos-arm64; do
+            if ! printf '%s\n' "$names" | grep -q "kokofeed-$GITHUB_REF_NAME-$platform"; then
+              missing="$missing $platform"
+            fi
+          done
+          if [ -n "$missing" ] && ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq .body | grep -q "The macOS desktop build is not on this release"; then
+            gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq .body > /tmp/body.md
+            printf '\n- **The macOS desktop build is not on this release.** No macOS runner was granted for it on this account, where a queued macOS job is abandoned rather than kept waiting, so the arm64 archive is missing while every other platform is here. The sums file covers the assets that are on this page and nothing else.\n' >> /tmp/body.md
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file /tmp/body.md
+            echo "the page now says macOS is missing"
+          fi
