@@ -1,0 +1,25 @@
+name: macos-later
+# The tag run asks for one macOS attempt itself (the macos-retry job in release.yml), and if that
+# attempt is refused as well the release keeps its gap: nothing else was watching. This asks for a
+# single second attempt about an hour after a release published, and only while exactly one attempt
+# exists for its tag, so a tag is never asked for a third time and no older release is retro-fitted.
+# The macos workflow attaches the pair to the release page itself.
+on:
+  schedule:
+    # Every half hour, which is as close to "an hour later" as a cron gets without a job sitting and
+    # waiting for one. The script decides which releases are due; this only wakes it up.
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+jobs:
+  later:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: ask once more for the pair, an hour after the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/macos-later.sh

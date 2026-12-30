@@ -1,0 +1,88 @@
+name: macos
+# A macOS runner can be refused on a tag run, and the release then publishes without the macOS
+# pair. This workflow builds that pair for a tag that has already published and attaches it to the
+# same release page. It is dispatched by the tag run itself (the macos-retry job in release.yml)
+# and again by scripts/macos-later.sh about an hour later if that first ask was refused too. It
+# never moves a tag, rewrites history, or edits anything by hand.
+#
+# It is dispatched with `--ref main` and the tag as an input, not with `--ref <tag>`: the workflow
+# has to exist at the ref it is dispatched from, and the releases that need backfilling were tagged
+# before this file did. The checkout below is the tag, so the build is the tag's tree.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: the published release tag to build the macOS pair for, for example v0.1.15
+        required: true
+        type: string
+
+jobs:
+  macos:
+    # macos-15, not macos-latest: a moving image behind "latest" is not a gate. Same reason as the
+    # desktop matrix in release.yml.
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-apple-darwin" }
+      - uses: Swatinem/rust-cache@v2
+      # The tree is checked out at the tag, so the build has to be the tag's. A pair built from
+      # another tree would carry a file name that lies about which release it belongs to.
+      - name: the tree is the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: test "$(git describe --tags --exact-match)" = "$TAG"
+      - name: build
+        run: cargo build --release --locked -p kokofeed-client --target aarch64-apple-darwin
+      - name: package
+        env:
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          name="kokofeed-$TAG-macos-arm64"
+          mkdir "$name"
+          cp target/aarch64-apple-darwin/release/kokofeed "$name/"
+          cp LICENSE README.md "$name/" 2>/dev/null || true
+          tar czf "$name.tar.gz" "$name"
+          mkdir -p dist
+          mv "$name.tar.gz" dist/
+          ls -l dist
+      - name: checksum the payload
+        run: |
+          cd dist
+          # Only the payload: a sums file that lists itself carries the empty-file hash for its
+          # own name, and a merged SHA256SUMS that carries that line fails to verify.
+          shasum -a 256 ./*.tar.gz > SHA256SUMS-macos-arm64.txt
+          cat SHA256SUMS-macos-arm64.txt
+      - name: attach the pair to the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release upload "$TAG" dist/*.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
+          mkdir -p sums
+          gh release download "$TAG" --pattern SHA256SUMS --dir sums --clobber --repo "$GITHUB_REPOSITORY"
+          line=$(cat dist/SHA256SUMS-macos-arm64.txt)
+          if grep -qxF "$line" sums/SHA256SUMS; then
+            echo "SHA256SUMS already carries the macOS line, nothing to add"
+          else
+            printf '%s\n' "$line" >> sums/SHA256SUMS
+            echo "appended to SHA256SUMS: $line"
+          fi
+          gh release upload "$TAG" sums/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+          # One line per payload, or this job fails: a list that does not mention the pair is the
+          # defect this workflow exists to fix. It reads the release after the upload above, so it
+          # stays after it.
+          payloads=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name | select(startswith("SHA256SUMS") | not)] | length')
+          lines=$(wc -l < sums/SHA256SUMS | tr -d ' ')
+          echo "SHA256SUMS: $lines lines for $payloads payloads"
+          test "$lines" -eq "$payloads"
+      - name: the page says the pair is here
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: scripts/release-macos-line.sh "$TAG"

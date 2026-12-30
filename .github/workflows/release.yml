@@ -215,6 +215,34 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk "kokofeed-${GITHUB_REF_NAME}-android.apk"
           gh release upload "$GITHUB_REF_NAME" "kokofeed-${GITHUB_REF_NAME}-android.apk"
+  macos-retry:
+    needs: [publish, desktop]
+    # A macOS runner refused on the tag run leaves the page without the pair, and nothing else would
+    # ask again. This asks once, here, and macos-later.yml asks a second time about an hour later if
+    # this one is refused as well. It runs after the desktop matrix settles, whatever it settled as.
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: ask for the macOS pair when the page has none
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          have=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '[.assets[].name | select(contains("macos"))] | length' 2>/dev/null || echo 0)
+          if [ "${have:-0}" != "0" ]; then
+            echo "$tag already carries the macOS pair, nothing to ask for"
+            exit 0
+          fi
+          # Dispatched from main rather than from the tag: a workflow has to exist at the ref it is
+          # dispatched from, and the releases that need this were tagged before macos.yml did.
+          gh workflow run macos.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$tag"
+          echo "asked macos.yml for $tag"
+
   checksums:
     needs: [desktop, android]
     # A desktop job that never got a runner used to skip this, which left the published release with
