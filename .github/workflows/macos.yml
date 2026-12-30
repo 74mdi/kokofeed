@@ -27,6 +27,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag }}
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: tools
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: "aarch64-apple-darwin" }
       - uses: Swatinem/rust-cache@v2
@@ -85,4 +89,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-        run: scripts/release-macos-line.sh "$TAG"
+        # The tree above is the tag, and the tags this backfills were cut before this script
+        # existed: running it from there failed with "No such file or directory" on the first
+        # live run, after the pair had already uploaded. So main is checked out beside it and the
+        # script is taken from there.
+        run: bash tools/scripts/release-macos-line.sh "$TAG"
