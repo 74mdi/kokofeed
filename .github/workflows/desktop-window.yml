@@ -94,19 +94,19 @@ jobs:
           Start-Sleep -Seconds 3
           Shot "$env:RUNNER_TEMP\windows-line-cleared.png"
           # The second failure shape: a server name that does not exist, asked for on the Mastodon
-          # tab. Import is pressed again first so the line on screen is the two-line failure the
-          # offsets below were measured with; after Export the block sits 30px higher and the
-          # clicks would land on the wrong row.
-          Click ($rect.Left + 607) ($rect.Top + 210)
-          Start-Sleep -Seconds 3
-          Click ($rect.Left + 154) ($rect.Top + 347)
-          Start-Sleep -Seconds 1
-          Click ($rect.Left + 332) ($rect.Top + 386)
+          # tab. After the Export press the status line is one line, so the sign-in block sits
+          # higher than it did for the Import press: the tab row is at y 305 in that layout, and
+          # switching tabs may clear the line and lift the block again, so the field is clicked at
+          # both heights and the form is submitted with Enter rather than a button press.
+          Click ($rect.Left + 154) ($rect.Top + 305)
+          Start-Sleep -Seconds 2
+          Click ($rect.Left + 332) ($rect.Top + 340)
+          Click ($rect.Left + 332) ($rect.Top + 314)
           Start-Sleep -Milliseconds 500
           [System.Windows.Forms.SendKeys]::SendWait("no-such-host.invalid")
           Start-Sleep -Milliseconds 700
-          Click ($rect.Left + 64) ($rect.Top + 422)
-          Start-Sleep -Seconds 12
+          [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+          Start-Sleep -Seconds 14
           Shot "$env:RUNNER_TEMP\windows-address-line.png"
           Stop-Process -Id $proc.Id -Force
           $a = (Get-FileHash "$env:RUNNER_TEMP\windows-error-line.png").Hash
