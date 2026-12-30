@@ -24,6 +24,11 @@ jobs:
     name: build
     continue-on-error: true
     runs-on: macos-15
+    # This job's own status, written by a step that always runs. `needs.build.outcome` arrived
+    # empty on a dispatch as well as from release.yml, so the second attempt was asked for even
+    # when the first had passed, spending a scarce macOS runner to prove nothing.
+    outputs:
+      result: ${{ steps.state.outputs.result }}
     steps: &ios-steps
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -119,13 +124,19 @@ jobs:
           name: ios-launch
           path: /tmp/ios-launch.png
           if-no-files-found: ignore
+      - name: say how this attempt ended
+        id: state
+        if: always()
+        run: echo "result=${{ job.status }}" >> "$GITHUB_OUTPUT"
 
   build-again:
     name: build (second attempt)
     needs: build
-    # `outcome` is the job's own result; `result` is what continue-on-error makes of it, and a
-    # cancelled first attempt reads as success there, which skipped this job entirely on 6b52caa.
-    if: always() && needs.build.outcome != 'success'
+    # Read from the status the build job writes itself. `result` is what continue-on-error makes of
+    # the outcome, so a cancelled first attempt reads as success there, which skipped this job
+    # entirely on 6b52caa; `outcome` arrived empty here and on a dispatch, which asked for a second
+    # build after a passing first one.
+    if: always() && needs.build.outputs.result != 'success'
     runs-on: macos-15
     steps: *ios-steps
 
@@ -151,26 +162,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          line=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
-            --jq '[.jobs[] | select((.name | startswith("ios / build")) or (.name | startswith("build"))) | select(.name | contains("verdict") | not)] | last | "\(.status) \(.conclusion)"')
-          echo "the last iOS build job: $line"
-          status=${line%% *}
-          conclusion=${line##* }
+          # Every build job, not the last one. Reading the last job meant a run whose first
+          # attempt was lost to the runner queue and whose second passed printed the cancelled
+          # first as its answer, and a passing first attempt followed by a cancelled second said
+          # no runner was granted when one had been.
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select((.name | startswith("ios / build")) or (.name | startswith("build"))) | select(.name | contains("verdict") | not) | "\(.name): \(.conclusion)"')
+          echo "the iOS build jobs:"
+          printf '%s\n' "$jobs" | sed 's/^/  /'
+          passed=$(printf '%s\n' "$jobs" | grep -c ' success$' || true)
+          failed=$(printf '%s\n' "$jobs" | grep -c ' failure$' || true)
           {
             echo "## iOS build"
             echo ""
-            echo "Last build job: \`$status $conclusion\`."
+            printf '%s\n' "$jobs" | sed 's/^\(.*\)$/- \1/'
           } >> "$GITHUB_STEP_SUMMARY"
-          case "$conclusion" in
-            success)
-              echo "the iOS build ran and passed"
-              ;;
-            cancelled|skipped|"")
-              echo "::notice::No macOS runner was granted for the iOS build. This run says nothing about iOS, and the release notes say so."
-              echo "No macOS runner was granted, so no iOS build ran. That is a fact about the runner queue, not about the code." >> "$GITHUB_STEP_SUMMARY"
-              ;;
-            *)
-              echo "::error::The iOS build ran and failed ($conclusion)."
-              exit 1
-              ;;
-          esac
+          if [ "${passed:-0}" -gt 0 ]; then
+            echo "the iOS build ran and passed"
+          elif [ "${failed:-0}" -gt 0 ]; then
+            echo "::error::An iOS build ran and failed."
+            exit 1
+          else
+            echo "::notice::No macOS runner was granted for the iOS build. This run says nothing about iOS, and the release notes say so."
+            echo "No macOS runner was granted, so no iOS build ran. That is a fact about the runner queue, not about the code." >> "$GITHUB_STEP_SUMMARY"
+          fi
