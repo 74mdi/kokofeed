@@ -312,4 +312,12 @@ The line now carries its kind, taken from the message that raised it, and a succ
 
 Four tests: a success clears its own line, a success leaves another line standing, a new failure folds the detail back up, and a startup failure keeps its own kind. 40 client tests pass and the gate is green.
 
-Not proved in a window: there is no frame of the cleared line yet. The desktop binary could not be built on the build host, whose 20G volume reached 100% while the iOS work and this change were building; what is free now is enough for the gate and not for the client binary. The frame is owed before this is called seen.
+Seen in a window on 2026-12-30, in a debug build on the build host, with a fresh config directory (`KOKOFEED_CONFIG_DIR=/tmp/kfproblem`) on the X display the other desktop frames came from:
+
+`docs/img/desktop-error-line-failure.png` is an import from `/tmp/kfproblem/nope.kokotheme.json`, a file that is not there. The window says "Could not read /tmp/kfproblem/nope.kokotheme.json" and keeps the rest behind its details button.
+
+`docs/img/desktop-error-line-cleared.png` is the same window after an export that worked. That line is gone, and in its place is the passing line "Theme written to /tmp/kfproblem/kokofeed.kokotheme.json". The standing keystore line above it is untouched, which is the two lines staying separate: the look's success cleared the look's line and nothing else.
+
+Both frames come from a local debug build. No published desktop binary carries this fix yet, so a release frame is still owed the way every other release frame is.
+
+The build for those frames came after clearing the Rust target directory. The 20G volume had reached 100% during this batch, and a gate that fails for want of space looks exactly like a gate that fails for a code reason, so the space is now checked before a build that needs it rather than after one fails.
