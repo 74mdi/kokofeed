@@ -6,6 +6,9 @@
   let items = $state<Notification[]>([]);
   let failures = $state<string[]>([]);
   let loading = $state(true);
+  // Only a call that came back with no failures can say there is nothing to show. One account
+  // that failed is not the same as no notifications.
+  let loaded = $state(false);
 
   const verbs: Record<string, string> = {
     mention: "mentioned you",
@@ -33,6 +36,7 @@
     const result = await notifications();
     items = result.items;
     failures = result.failures;
+    loaded = result.failures.length === 0;
     loading = false;
   });
 </script>
@@ -49,5 +53,5 @@
     {#if preview(n)}<p class="dim small">{preview(n)}</p>{/if}
   </article>
 {:else}
-  {#if !loading}<p class="dim pad">No notifications.</p>{/if}
+  {#if loaded && !loading}<p class="dim pad">No notifications.</p>{/if}
 {/each}

@@ -44,6 +44,10 @@
   let cursors = $state<Record<string, string>>({});
   let problems = $state<string[]>([]);
   let loading = $state(false);
+  // Whether a load finished without failing. The page may only say there is nothing to show when
+  // one did: a load that failed says nothing about whether the list is empty, and "Nothing here
+  // yet." under an error is the page claiming to know something it does not.
+  let loaded = $state(false);
   let adding = $state(false);
   let error = $state("");
   let appearance = $state<Appearance>(DEFAULT_APPEARANCE);
@@ -69,8 +73,10 @@
         return `${who ? `@${who.handle}` : "An account"}: ${sentence}`;
       });
       accounts = core.accounts();
+      loaded = page.failures.length === 0;
     } catch (e) {
       error = plainProblem(e);
+      loaded = false;
     }
     loading = false;
   }
@@ -208,7 +214,7 @@
       {#each items as item (item.account + item.post.id)}
         <PostCard post={item.post} onact={(a) => act(item, a)} onreply={() => (composing = { account: item.account, post: item.post })} onopen={() => openThread(item)} />
       {:else}
-        {#if !loading}<p class="dim pad">Nothing here yet.</p>{/if}
+        {#if loaded && !loading}<p class="dim pad">Nothing here yet.</p>{/if}
       {/each}
       {#if loading}<p class="dim pad">Loading…</p>{/if}
       {#if Object.keys(cursors).length > 0 && !loading}
