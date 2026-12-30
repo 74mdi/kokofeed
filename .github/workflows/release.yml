@@ -93,6 +93,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: web, path: out }
       - name: notes, with the iOS state in them
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/release-notes.py "$GITHUB_REF_NAME" > /tmp/notes.md
           # No iOS asset is attached either way, for two different reasons, and the notes say which.
@@ -102,7 +104,21 @@ jobs:
           if [ "${{ needs.gate.outputs.ios }}" = "success" ]; then
             printf '\n- **No iOS binary is published.** The iOS build passed, and what it produces is the native library plus a simulator build with signing off, which cannot be installed on a phone. Publishing a signed .ipa needs an Apple developer certificate and a provisioning profile this repository does not have.\n' >> /tmp/notes.md
           else
-            printf '\n- **No iOS binary is published.** The iOS build never got a macOS runner: on this account a queued macOS job is abandoned after about fifteen minutes rather than kept waiting, so the build is pending with no date. Some macOS jobs on this account are granted and some are not, and the same happens to other repositories on it, so this is the queue rather than anything in the code. Even a passing build would produce nothing installable, only a simulator build with signing off, because this repository holds no Apple certificate or provisioning profile.\n' >> /tmp/notes.md
+            # The tag push also starts the ios workflow on its own, and that run can get the runner
+            # this job's call did not. A fixed sentence saying the build never ran was wrong on
+            # v0.1.16: the page claimed the build was pending while the tag's own ios run sat green.
+            # Ask what that run actually did, and say that.
+            sibling=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=30" \
+              --jq "[.workflow_runs[] | select(.name == \"ios\" and .head_sha == \"$GITHUB_SHA\")] | sort_by(.created_at) | last | \"\(.id) \(.conclusion // .status)\"" 2>/dev/null || echo "none none")
+            run_id=${sibling%% *}
+            run_state=${sibling##* }
+            if [ "$run_state" = "success" ]; then
+              printf '\n- **No iOS binary is published.** The iOS build this release waited for never got a macOS runner: on this account a queued macOS job is abandoned after about fifteen minutes rather than kept waiting, so that build is pending with no date. The separate ios run for this tag (run %s) did build, install and draw the app on a simulator, and it passed, so what is missing here is an attached artifact rather than a build. Even a passing build produces nothing installable, only a simulator build with signing off, because this repository holds no Apple certificate or provisioning profile.\n' "$run_id" >> /tmp/notes.md
+            elif [ "$run_state" = "failure" ]; then
+              printf '\n- **No iOS binary is published.** The iOS build this release waited for never got a macOS runner, and the separate ios run for this tag (run %s) ran and failed, so the iOS build of this tag is broken rather than unlucky in the queue. Even a passing build would produce nothing installable, only a simulator build with signing off, because this repository holds no Apple certificate or provisioning profile.\n' "$run_id" >> /tmp/notes.md
+            else
+              printf '\n- **No iOS binary is published.** The iOS build never got a macOS runner: on this account a queued macOS job is abandoned after about fifteen minutes rather than kept waiting, so the build is pending with no date. Some macOS jobs on this account are granted and some are not, and the same happens to other repositories on it, so this is the queue rather than anything in the code. Even a passing build would produce nothing installable, only a simulator build with signing off, because this repository holds no Apple certificate or provisioning profile.\n' >> /tmp/notes.md
+            fi
           fi
           cat /tmp/notes.md
       - name: deploy the site
