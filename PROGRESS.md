@@ -247,3 +247,15 @@ Frames from the linux binary published in v0.1.13, downloaded from the release (
     -rw------- 1 user user 905 Dec 30 02:18 secrets.kokofeed
 
 So the shipped linux build does what the notes say it does, on the platform the notes speak for.
+
+### The file store when the file is not usable
+
+Two states a person reaches right after trusting the file store, and what the window does with each.
+
+A file that is there and cannot be read used to be treated as an empty store, because every read error was swallowed by `if let Ok(text)`. That made a permissions problem look like a fresh install: no accounts, no message, and the next save would try to write over a file it had never read. `FileSecrets::open` now tells a missing file (an empty store, the first save creates it) apart from a file it cannot read, and the sentence names the file, gives the reason, and says it will not replace a file it cannot read.
+
+A file holding something Kokofeed did not write used to have its lines skipped if they had no tab in them, so a foreign file looked empty. Now the first such line stops the open with the file and the line number: "/path line 1 is not something Kokofeed wrote. Move that file aside and sign in again."
+
+On the client side the choice is now written down only after the file can actually be used. It used to be saved before the hub was rebuilt, so a file that could not be read or written left a preference that sent every later start down the same broken path, with no way back to the button that would let the person try again once they moved the file aside.
+
+Tests: `a_file_it_did_not_write_is_named_by_line` and `a_file_it_cannot_read_is_an_error_not_an_empty_store` (the second skips itself when the tests run as root, where the mode does not stop a read), plus the four that were already there.

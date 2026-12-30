@@ -85,25 +85,45 @@ impl FileSecrets {
     pub fn open(path: impl Into<std::path::PathBuf>) -> Result<Self, SecretError> {
         let path = path.into();
         let mut items = HashMap::new();
-        if let Ok(text) = std::fs::read_to_string(&path) {
-            for line in text.lines() {
-                let Some((key, value)) = line.split_once('\t') else {
-                    continue;
-                };
-                if key.is_empty() {
-                    continue;
-                }
-                match hex_to_bytes(value) {
-                    Some(bytes) => {
-                        items.insert(key.to_owned(), bytes);
+        match std::fs::read_to_string(&path) {
+            Ok(text) => {
+                for (index, line) in text.lines().enumerate() {
+                    if line.is_empty() {
+                        continue;
                     }
-                    None => {
+                    let Some((key, value)) = line.split_once('\t') else {
                         return Err(SecretError(format!(
-                            "{} has a line that is not a secret",
-                            path.display()
+                            "{} line {} is not something Kokofeed wrote. Move that file aside and sign in again.",
+                            path.display(),
+                            index + 1
                         )));
+                    };
+                    if key.is_empty() {
+                        continue;
+                    }
+                    match hex_to_bytes(value) {
+                        Some(bytes) => {
+                            items.insert(key.to_owned(), bytes);
+                        }
+                        None => {
+                            return Err(SecretError(format!(
+                                "{} line {} is not something Kokofeed wrote. Move that file aside and sign in again.",
+                                path.display(),
+                                index + 1
+                            )));
+                        }
                     }
                 }
+            }
+            // A file that is not there yet is an empty store: the first save creates it. A file
+            // that is there and cannot be read is not empty, and treating it as empty would hide
+            // every saved sign-in behind a window that looks like a fresh install.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                return Err(SecretError(format!(
+                    "{} cannot be read: {e}. Kokofeed will not replace a file it cannot read.",
+                    path.display()
+                )));
             }
         }
         Ok(Self {
@@ -297,6 +317,48 @@ mod file_secrets_tests {
             Some(b"first value".to_vec()),
             "the old file should be intact after a failed write"
         );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_file_it_did_not_write_is_named_by_line() {
+        let path = temp("foreign");
+        std::fs::write(&path, "not a line kokofeed wrote\n").expect("write");
+        let error = FileSecrets::open(&path).expect_err("a foreign file is not an empty store");
+        let words = error.to_string();
+        assert!(words.contains("line 1"), "the sentence was {words}");
+        assert!(
+            words.contains("Move that file aside"),
+            "the sentence should say what to do, and it was {words}"
+        );
+        // The file is left exactly as it was: a store that cannot read a file never rewrites it.
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("read back"),
+            "not a line kokofeed wrote\n"
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_it_cannot_read_is_an_error_not_an_empty_store() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let path = temp("unreadable");
+        std::fs::write(&path, "token\t00ff\n").expect("write");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).expect("chmod");
+        if std::fs::read_to_string(&path).is_ok() {
+            // Running as root, where the mode does not stop a read. Nothing to prove here.
+            let _ = std::fs::remove_file(&path);
+            return;
+        }
+        let error = FileSecrets::open(&path).expect_err("an unreadable file is not empty");
+        let words = error.to_string();
+        assert!(words.contains("cannot be read"), "the sentence was {words}");
+        assert!(
+            words.contains("will not replace"),
+            "the sentence should promise not to overwrite it, and it was {words}"
+        );
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
         let _ = std::fs::remove_file(&path);
     }
 

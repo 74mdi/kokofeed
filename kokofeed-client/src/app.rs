@@ -380,14 +380,17 @@ impl App {
                 Task::none()
             }
             Message::UseFileStore => {
-                // The choice is written down before the hub is rebuilt, so a restart finds it.
-                self.prefs.file_store = true;
-                if let Err(e) = self.prefs.save() {
-                    self.set_error(Some(e));
-                    return Task::none();
-                }
+                // The choice is written down only once the file can actually be used. Writing it
+                // first would leave a person whose file is unreadable or unwritable with a
+                // preference that sends every later start down the same broken path, and no way
+                // back to the button that would let them try again after moving the file aside.
                 match build_hub(true) {
                     Ok(hub) => {
+                        self.prefs.file_store = true;
+                        if let Err(e) = self.prefs.save() {
+                            self.set_error(Some(e));
+                            return Task::none();
+                        }
                         self.hub = Some(hub);
                         self.store.cleared();
                         self.set_error(Some(
