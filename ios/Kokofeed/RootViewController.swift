@@ -54,16 +54,26 @@ func jsonText(_ object: Any) throws -> String {
 /// Shows the sign-in form when there are no accounts, and the home timeline otherwise.
 @MainActor
 final class RootViewController: UIViewController {
-    private let app: Kokofeed
+    private let app: Kokofeed?
+    private let startProblem: String?
     private var child: UIViewController?
 
     init() {
-        // The keychain adapter and the generated class cannot fail on a working device. If they
-        // do, nothing in the app can run, so stopping is the honest outcome.
-        guard let app = try? Kokofeed(keystore: KeychainSecrets(), blueskyClientId: blueskyClientId, redirectUri: redirect) else {
-            fatalError("Kokofeed could not start")
+        // Starting the core can fail, and when it does there is nothing the app can do without it.
+        // Stopping was the old answer, which left a window that vanished and said nothing. The
+        // reason is kept and put on the screen instead, so the person looking at the phone has a
+        // sentence and the log has the whole error.
+        do {
+            app = try Kokofeed(
+                keystore: KeychainSecrets(),
+                blueskyClientId: blueskyClientId,
+                redirectUri: redirect
+            )
+            startProblem = nil
+        } catch {
+            app = nil
+            startProblem = plainProblem(error)
         }
-        self.app = app
         super.init(nibName: nil, bundle: nil)
         title = "Kokofeed"
     }
@@ -74,10 +84,32 @@ final class RootViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        refresh()
+        if let startProblem {
+            showStartProblem(startProblem)
+        } else {
+            refresh()
+        }
+    }
+
+    /// The app is open and says why it cannot do anything yet.
+    private func showStartProblem(_ problem: String) {
+        let label = UILabel()
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        label.font = .preferredFont(forTextStyle: .body)
+        label.textColor = .label
+        label.text = "Kokofeed could not start. \(problem)"
+        label.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            label.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
+            label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+        ])
     }
 
     func refresh() {
+        guard let app = app else { return }
         let accounts = (try? jsonArray(app.accounts())) ?? []
         if let child {
             child.willMove(toParent: nil)
