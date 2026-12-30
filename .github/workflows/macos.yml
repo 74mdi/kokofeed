@@ -18,6 +18,11 @@ on:
 
 jobs:
   macos:
+    # The tag is in the job name on purpose: a dispatched run's head branch is the ref it was
+    # dispatched from (main), so the tag is not on the run anywhere else. scripts/macos-later.sh
+    # counts a tag's attempts by reading job names, which is how it knows whether it has already
+    # asked once.
+    name: macos (${{ inputs.tag }})
     # macos-15, not macos-latest: a moving image behind "latest" is not a gate. Same reason as the
     # desktop matrix in release.yml.
     runs-on: macos-15

@@ -48,10 +48,25 @@ while IFS=$'\t' read -r tag published; do
     echo "$tag: the page already carries the pair"
     continue
   fi
-  statuses=$("$GH" run list --repo "$REPO" --workflow macos.yml --limit 50 \
-    --json headBranch,status --jq ".[] | select(.headBranch == \"$tag\") | .status")
-  total=$(printf '%s' "$statuses" | grep -c . || true)
-  live=$(printf '%s' "$statuses" | grep -cE '^(queued|in_progress|requested|waiting|pending)$' || true)
+  # The tag is in the macos job's name, not on the run: a dispatched run's head branch is the ref it
+  # was dispatched from, which is main for every one of these, so counting by headBranch counted
+  # nothing and the first dry run read "v0.1.15: 0 attempts already" for a tag that had one.
+  total=0
+  live=0
+  runs=$("$GH" api "repos/$REPO/actions/workflows/macos.yml/runs?per_page=30" \
+    --jq '.workflow_runs[] | "\(.id) \(.status)"')
+  while read -r run_id run_status; do
+    [ -n "${run_id:-}" ] || continue
+    names=$("$GH" api "repos/$REPO/actions/runs/$run_id/jobs" --jq '[.jobs[].name] | join(",")' 2>/dev/null || echo "")
+    case "$names" in
+      *"$tag"*)
+        total=$((total + 1))
+        case "$run_status" in
+          queued|in_progress|requested|waiting|pending) live=$((live + 1)) ;;
+        esac
+        ;;
+    esac
+  done <<< "$runs"
   if [ "$live" != "0" ]; then
     echo "$tag: $total attempt(s), one still waiting for a runner, leaving it"
     continue
