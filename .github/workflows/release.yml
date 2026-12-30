@@ -54,29 +54,31 @@ jobs:
         run: |
           deadline=$((SECONDS + 1800))
           while :; do
-            # The latest attempt decides: a cancelled one is retried by the workflow, and reading the
-            # first attempt reported a retry as if nothing had been tried.
-            line=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
-              --jq '[.jobs[] | select(.name | startswith("ios / build"))] | last | "\(.status) \(.conclusion)"' 2>/dev/null || echo "unknown unknown")
-            status=${line%% *}
-            conclusion=${line##* }
-            if [ "$status" = "completed" ]; then
-              case "$conclusion" in
-                success)
-                  echo "ios=success" >> "$GITHUB_OUTPUT"
-                  echo "the iOS build passed"
-                  exit 0
-                  ;;
-                cancelled|skipped)
-                  echo "ios=pending" >> "$GITHUB_OUTPUT"
-                  echo "no macOS runner was granted, so the iOS build is pending with no date"
-                  exit 0
-                  ;;
-                *)
-                  echo "the iOS build concluded $conclusion, so nothing ships"
-                  exit 1
-                  ;;
-              esac
+            # Every build job, not the last one. The second attempt is skipped when the first
+            # passed, so reading the last job called a passing build "skipped" and the release
+            # went out saying the iOS build never ran: v0.1.17's page said exactly that while the
+            # build had installed, launched and drawn the app on a simulator. A success anywhere
+            # is a pass, a failure anywhere is a stop, and only a run where nothing passed and
+            # nothing failed is the runner queue's fault.
+            counts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.name | startswith("ios / build"))] | "\([.[] | select(.status != "completed")] | length) \([.[] | select(.conclusion == "success")] | length) \([.[] | select(.conclusion == "failure")] | length)"' 2>/dev/null || echo "1 0 0")
+            set -- $counts
+            unfinished=${1:-1}
+            passed=${2:-0}
+            failed=${3:-0}
+            if [ "$passed" -gt 0 ]; then
+              echo "ios=success" >> "$GITHUB_OUTPUT"
+              echo "the iOS build passed"
+              exit 0
+            fi
+            if [ "$failed" -gt 0 ]; then
+              echo "an iOS build ran and failed, so nothing ships"
+              exit 1
+            fi
+            if [ "$unfinished" -eq 0 ]; then
+              echo "ios=pending" >> "$GITHUB_OUTPUT"
+              echo "no macOS runner was granted, so the iOS build is pending with no date"
+              exit 0
             fi
             if [ $SECONDS -ge $deadline ]; then
               echo "ios=pending" >> "$GITHUB_OUTPUT"
