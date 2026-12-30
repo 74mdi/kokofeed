@@ -888,7 +888,10 @@ signing in again.",
                             .map_err(|e| format!("Could not write {path}: {e}"))
                     });
                 match written {
-                    Ok(()) => self.notice = Some(format!("Theme written to {path}")),
+                    Ok(()) => {
+                        self.notice = Some(format!("Theme written to {path}"));
+                        self.problem.clear(ProblemKind::Settings);
+                    }
                     Err(e) => self.problem.raise(ProblemKind::Settings, e),
                 }
                 Task::none()
@@ -902,8 +905,9 @@ signing in again.",
                             self.prefs.custom = text;
                             self.theme = theme;
                             self.notice = Some(format!("Using the theme in {path}"));
-                            if let Err(e) = self.prefs.save() {
-                                self.problem.raise(ProblemKind::Settings, e);
+                            match self.prefs.save() {
+                                Ok(()) => self.problem.clear(ProblemKind::Settings),
+                                Err(e) => self.problem.raise(ProblemKind::Settings, e),
                             }
                         }
                         Err(e) => {
@@ -989,8 +993,9 @@ signing in again.",
     /// Applies the saved look to the window, then writes it back for the next run.
     fn restyle(&mut self) -> Task<Message> {
         self.theme = theme_for(&self.prefs);
-        if let Err(e) = self.prefs.save() {
-            self.problem.raise(ProblemKind::Settings, e);
+        match self.prefs.save() {
+            Ok(()) => self.problem.clear(ProblemKind::Settings),
+            Err(e) => self.problem.raise(ProblemKind::Settings, e),
         }
         Task::none()
     }
