@@ -324,4 +324,6 @@ The build for those frames came after clearing the Rust target directory. The 20
 
 ### 0.1.16
 
-Cut with the desktop error-line fix (`c24de7b`, `1770b45`) and the iOS work from earlier the same day (`25ee1c8`, `32e2b08`, `8a581b1`). The notes say the pair of error-line frames comes from this release's own linux binary, so that pair is taken from the downloaded release asset and committed before this release is called delivered.
+Cut with the desktop error-line fix (`c24de7b`, `1770b45`) and the iOS work from earlier the same day (`25ee1c8`, `32e2b08`, `8a581b1`). The notes say the pair of error-line frames comes from this release's own linux binary, and that pair was taken from the downloaded release asset (`8cb0e44`).
+
+The page needed one sentence added by hand, and this is the only hand edit to a v0.1.16 page. The release's own iOS call was cancelled twice for want of a runner, so the generated sentence says the build is pending with no date, while the separate ios run for the same tag (52726045977) built, installed and drew the app on a simulator and passed. The page now says so, in one sentence pointing at that run, and keeps the part that matters: even a passing build produces nothing installable, because a simulator build with signing off and no Apple certificate in this repository is not something a person can put on a phone. The workflow's own sentence was not changed, so the next release regenerates as before.
