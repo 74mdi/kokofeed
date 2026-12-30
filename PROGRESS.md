@@ -277,3 +277,13 @@ The published frame of the old behaviour is `docs/img/0.1.14-foreign-file-behind
 The lesson, written down for the next person to touch it: decide the split from what kind of problem it is, not from where the punctuation falls. The current fix recognises the file-store sentences by their wording, which is a stopgap; the shape that will not need a third case is a problem that carries its kind with it, so the window asks "is this a file the person chose to keep?" rather than looking for a colon.
 
 v0.1.14 was tagged and released with the store-side fixes but not delivered, because in the state that matters the window hid the sentence. Its fixes and the display fix go out together in 0.1.15.
+
+### The file-store sentences, on the published v0.1.15 build
+
+All three frames come from the linux binary downloaded from the v0.1.15 release (`sha256sum`: `3dc89a6a8e499c64ab7e59f67167d9e6013825c07cfa7c7024dbf9210579c486`, the line the release's SHA256SUMS carries).
+
+`docs/img/0.1.15-foreign-file.png`: a config directory whose `secrets.kokofeed` holds a line Kokofeed never wrote. The window says "/tmp/kfbad/secrets.kokofeed line 1 is not something Kokofeed wrote. Move that file aside and sign in again." as its own sentence, with no details button. In v0.1.14 the same state said only "The secure store failed" and put that sentence behind the button (`docs/img/0.1.14-foreign-file-behind-details.png`).
+
+`docs/img/0.1.15-unreadable-file.png`: the file chmod 000. The window says "/tmp/kfperm/secrets.kokofeed cannot be read: Permission denied (os error 13). Kokofeed will not replace a file it cannot read." whole, again with no disclosure. This is the state that used to look like a fresh install with no accounts.
+
+`docs/img/0.1.15-offer.png`: a fresh config directory with no keyring. The standing fault line, the panel offer naming the file, the plain-text consequence, the Windows sentence and one button, unchanged from v0.1.13.
