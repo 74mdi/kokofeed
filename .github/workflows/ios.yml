@@ -38,6 +38,57 @@ jobs:
           xcodegen generate
           xcodebuild build -project Kokofeed.xcodeproj -scheme Kokofeed -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO
+      # "Compiles" and "runs" are different claims, and this app had only ever had the first. The
+      # simulator is the one place a macOS runner can show the second without a device or a
+      # signing identity: boot it, install the app, launch it, photograph it, and fail if it is
+      # not still running a few seconds later.
+      - name: launch it in a simulator and photograph it
+        id: launch
+        working-directory: ios
+        run: |
+          set -o pipefail
+          device=$(xcrun simctl list devices available --json \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next((x["udid"] for k in d for x in d[k] if x["name"].startswith("iPhone")), ""))')
+          if [ -z "$device" ]; then
+            echo "::notice::No iPhone simulator is available on this runner, so the app was not launched."
+            echo "ran=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "booting $device"
+          xcrun simctl boot "$device" || true
+          xcrun simctl bootstatus "$device" -b || {
+            echo "::notice::The simulator did not finish booting, so the app was not launched."
+            echo "ran=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          app=$(find "$(xcodebuild -project Kokofeed.xcodeproj -scheme Kokofeed -sdk iphonesimulator -showBuildSettings 2>/dev/null | sed -n 's/^ *BUILT_PRODUCTS_DIR = //p' | head -1)" -maxdepth 1 -name 'Kokofeed.app' | head -1)
+          if [ -z "$app" ]; then
+            echo "::error::The simulator build produced no Kokofeed.app to install."
+            exit 1
+          fi
+          xcrun simctl install "$device" "$app"
+          # The bundle id is read from the built app rather than typed here: a guessed id that
+          # does not match is a launch that fails for the wrong reason.
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          echo "bundle id: $bundle"
+          xcrun simctl launch "$device" "$bundle" | tee /tmp/launch.txt
+          sleep 6
+          xcrun simctl io "$device" screenshot /tmp/ios-launch.png
+          # Still running is the claim. A process that exited leaves no row here.
+          if xcrun simctl spawn "$device" launchctl list | grep -q Kokofeed; then
+            echo "the app is still running in the simulator"
+            echo "ran=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::The app launched and then exited; the screenshot shows whatever was left."
+            echo "ran=exited" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+      - name: keep the screenshot
+        if: always() && steps.launch.outputs.ran == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-launch
+          path: /tmp/ios-launch.png
 
   build-again:
     name: build (second attempt)
