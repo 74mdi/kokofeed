@@ -98,11 +98,18 @@ jobs:
           # higher than it did for the Import press: the tab row is at y 305 in that layout, and
           # switching tabs may clear the line and lift the block again, so the field is clicked at
           # both heights and the form is submitted with Enter rather than a button press.
+          [Win]::SetForegroundWindow($h) | Out-Null
+          Start-Sleep -Milliseconds 500
           Click ($rect.Left + 154) ($rect.Top + 305)
           Start-Sleep -Seconds 2
           Click ($rect.Left + 332) ($rect.Top + 340)
           Click ($rect.Left + 332) ($rect.Top + 314)
           Start-Sleep -Milliseconds 500
+          # The window has to be the foreground window for keystrokes to reach it, and the field
+          # has to have focus; a click alone has not been enough on this runner.
+          [Win]::SetForegroundWindow($h) | Out-Null
+          Start-Sleep -Milliseconds 500
+          [System.Windows.Forms.SendKeys]::SendWait("^a")
           [System.Windows.Forms.SendKeys]::SendWait("no-such-host.invalid")
           Start-Sleep -Milliseconds 700
           [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
