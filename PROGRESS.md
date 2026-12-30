@@ -393,3 +393,13 @@ The after-frame exists, from the published v0.1.20 linux binary on the fixture: 
 Read beside the earlier frames, the three tell the whole story: `0.1.17-follow-stale-count.png` is the button flipping while the count stayed at 5, `0.1.18-follow-after-count-only.png` is the count moving while the button went back to "follow", and `0.1.20-follow-after.png` is both agreeing with the server after one press.
 
 v0.1.20's page needed no correction on the iOS line: it says the build passed and that what it produces is a simulator build with signing off that cannot be installed on a phone, which is what the run did.
+
+### The reopen case, on the published binary
+
+One walk on the published v0.1.21 linux binary, both directions, with the fixture's own answers printed at each step.
+
+`docs/img/0.1.21-reopen-after-follow.png`: Ana followed (server `following: true`, 6 followers), Back, then opened again from the search results. The header reads "6 followers" and the action reads "unfollow". Before 9e5f23b this frame was the defect: 6 followers and "follow".
+
+`docs/img/0.1.21-reopen-after-unfollow.png`: unfollowed (server `following: false`, 5 followers), Back, opened again. The header reads "5 followers" and the action reads "follow".
+
+The fixture's request log for those opens shows `GET /api/v1/accounts/relationships?id[]=2` before `GET /api/v1/accounts/2` on each one, which is the request that was missing before the fix.
