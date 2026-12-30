@@ -81,6 +81,15 @@ jobs:
           else
             echo "::error::The app launched and then exited; the screenshot shows whatever was left."
             echo "ran=exited" >> "$GITHUB_OUTPUT"
+            # Why it exited, in the log rather than in a person's guess: the app's own lines from
+            # the simulator's log, and any crash report the runner wrote.
+            echo "--- the app's log:"
+            xcrun simctl spawn "$device" log show --last 3m --style compact \
+              --predicate 'process == "Kokofeed" OR eventMessage CONTAINS "Kokofeed"' 2>/dev/null | tail -60 || true
+            echo "--- crash reports:"
+            ls -t ~/Library/Logs/DiagnosticReports/ 2>/dev/null | head -5 || true
+            latest=$(ls -t ~/Library/Logs/DiagnosticReports/Kokofeed* 2>/dev/null | head -1)
+            if [ -n "$latest" ]; then tail -80 "$latest" || true; fi
             exit 1
           fi
       - name: keep the screenshot

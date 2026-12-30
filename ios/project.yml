@@ -18,8 +18,11 @@ targets:
       - path: Generated
         optional: true
     dependencies:
+      # Embedded, not just linked: with embed false the framework is not copied into the app, so
+      # the app builds and then dies at launch with a dyld error. The first simulator run found
+      # exactly that - the process started and was gone six seconds later.
       - framework: Frameworks/KokofeedFFI.xcframework
-        embed: false
+        embed: true
     info:
       path: Kokofeed/Info.plist
       properties:
