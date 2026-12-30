@@ -811,17 +811,22 @@ signing in again.",
                         let account = open.account;
                         let network = open.profile.network;
                         let who = open.profile.remote_id;
+                        // The account answer the refetch below brings back carries no
+                        // relationship, so on its own it would put the button back to what it
+                        // said before the press. The press's own answer is the newer one.
+                        let known = viewer;
                         if let Some(live) = &mut self.profile {
-                            live.profile.viewer = viewer;
+                            live.profile.viewer = known;
                             live.loading = true;
                         }
                         self.problem.clear(ProblemKind::Profile);
                         return Task::perform(
                             async move {
-                                let fresh = hub
+                                let mut fresh = hub
                                     .profile(&account, network, &who)
                                     .await
                                     .map_err(|e| e.to_string())?;
+                                fresh.viewer = known;
                                 let page = hub
                                     .fetch(&account, &FeedKind::Profile { id: who }, None)
                                     .await
