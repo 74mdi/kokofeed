@@ -265,6 +265,14 @@ impl ProblemLine {
         self.problem.as_ref().map(|problem| problem.text.as_str())
     }
 
+    /// Whether the line standing is about this kind. The window asks this before it says a list
+    /// is empty: a load that failed says nothing about whether there was anything to show.
+    fn about(&self, kind: ProblemKind) -> bool {
+        self.problem
+            .as_ref()
+            .is_some_and(|problem| problem.kind == kind)
+    }
+
     fn is_open(&self) -> bool {
         self.open
     }
@@ -1358,7 +1366,12 @@ signing in again.",
             for (index, (_, post)) in self.items.iter().enumerate() {
                 list = list.push(self.post_view(Slot::Home(index), post, dim));
             }
-            if self.items.is_empty() {
+            // A timeline that failed to load is not an empty timeline. The line above already
+            // says what happened, and a per-account failure is a reason too.
+            if self.items.is_empty()
+                && self.problems.is_empty()
+                && !self.problem.about(ProblemKind::Timeline)
+            {
                 list = list.push(self.words("Nothing here yet.").color(dim));
             }
             if !self.cursors.is_empty() {
@@ -1427,7 +1440,8 @@ signing in again.",
         for (index, post) in open.posts.iter().enumerate() {
             list = list.push(self.post_view(Slot::Profile(index), post, dim));
         }
-        if open.posts.is_empty() && !open.loading {
+        // Same rule as the timeline: a profile that did not load has no claim to being empty.
+        if open.posts.is_empty() && !open.loading && !self.problem.about(ProblemKind::Profile) {
             list = list.push(self.words("No posts here yet.").color(dim));
         }
         if open.cursor.is_some() {
@@ -2337,6 +2351,17 @@ mod problem_line_tests {
         line.raise(ProblemKind::Search, "second: detail");
         assert!(!line.is_open());
         assert_eq!(line.words(), Some("second: detail"));
+    }
+
+    #[test]
+    fn a_line_is_about_the_kind_that_raised_it() {
+        let mut line = ProblemLine::default();
+        assert!(!line.about(ProblemKind::Timeline));
+        line.raise(ProblemKind::Timeline, "could not reach the server: reset");
+        assert!(line.about(ProblemKind::Timeline));
+        assert!(!line.about(ProblemKind::Profile));
+        line.clear(ProblemKind::Timeline);
+        assert!(!line.about(ProblemKind::Timeline));
     }
 
     #[test]
