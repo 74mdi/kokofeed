@@ -349,3 +349,17 @@ The desktop pair comes from the v0.1.17 linux binary, downloaded from the releas
 The web frame is not taken, and here is why rather than a promise to try again. The page this release deploys carries the fix, but showing it needs a signed-in session, and the web client refuses a private address on purpose, so the fixture has to be reachable through a public tunnel. Two pinggy tunnels were opened and neither carried a request: the hostname resolves (A and AAAA), the tunnel accepts the connection and reports 336 bytes received, and nothing reaches the fixture, which logs no request at all (sent 0, active connections 0). The same tunnel carried the web walk earlier in the month, so this is the tunnel's side rather than the client's.
 
 What the web half has instead: svelte-check clean, 31 web tests, a build, and the desktop pair from the published binary showing the same rule on the same defect. The web empty-state line has no frame.
+
+### The error line on macOS and Windows
+
+The oldest unproven sentence on this project was "the error line on macOS and Windows": the build host is Linux only, so those windows had only ever been built, never seen. It is closed by a workflow rather than by a claim.
+
+`.github/workflows/desktop-window.yml` takes a tag, downloads that release's own asset for each platform, opens it on a fresh config directory, presses Import on a theme file that is not there, photographs the failure sentence, presses Export, and photographs the same window with the sentence gone. It builds nothing, so the frame is of the binary a person downloads. The clicks come from the window's own position, and the job fails if the two frames come out identical, which is what a click that missed produces.
+
+Run 52777991086 on v0.1.17, both jobs green:
+
+`docs/img/0.1.17-windows-error-line.png` is the Windows binary on windows-latest: "Could not read D:\a\_temp\kfcfg\kokofeed.kokotheme.json" with its details button, and `docs/img/0.1.17-windows-line-cleared.png` is the same window after Export, which says "Theme written to D:\a\_temp\kfcfg\kokofeed.kokotheme.json" where the failure was.
+
+`docs/img/0.1.17-macos-error-line.png` is the macOS arm64 binary on macos-15: "Could not read /Users/runner/work/_temp/kfcfg/kokofeed.kokotheme.json" with its details button, and `docs/img/0.1.17-macos-line-cleared.png` is the same window after Export, with the passing line in its place.
+
+So the error line is now seen on all three desktop platforms, from published binaries. What this does not prove: that the sentence is right for every kind of failure on those platforms, only the file-not-there kind; and nothing here touches signing in, the timeline or the network on macOS and Windows, which stay where they were.
