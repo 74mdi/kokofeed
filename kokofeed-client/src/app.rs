@@ -1586,8 +1586,26 @@ fn plain_problem(e: &kokofeed_core::CoreError) -> String {
 ///
 /// Failures are written with the sentence first and the detail after a colon, so the window shows
 /// the sentence and keeps the rest one click away. A failure with no colon has nothing to hide.
+/// The sentence a person reads, and the technical rest behind the details button.
+///
+/// A file the person chose to keep, which cannot be read or written, is not a technical detail:
+/// the sentence names the file and says what to do about it, so it is shown whole rather than
+/// filed behind a disclosure. The store's own wording puts that sentence after its colon, and
+/// hiding it there left the window saying only "The secure store failed" at the moment the file
+/// was the whole story.
 fn split_problem(problem: &str) -> (&str, Option<&str>) {
     let text = problem.trim();
+    const FILE_STORE: &str = "The secure store failed: ";
+    if let Some(rest) = text.strip_prefix(FILE_STORE) {
+        let file_sentence = rest.contains("Move that file aside")
+            || rest.contains("cannot be read")
+            || rest.contains("cannot be written")
+            || rest.contains("cannot be replaced")
+            || rest.contains("cannot be made private");
+        if file_sentence {
+            return (rest.trim(), None);
+        }
+    }
     match text.find(": ") {
         Some(at) => {
             let sentence = text[..at].trim();
@@ -2111,6 +2129,26 @@ mod problem_tests {
                 "Could not reach https://example.social",
                 Some("the server refused")
             )
+        );
+    }
+
+    #[test]
+    fn a_file_store_sentence_is_not_hidden_behind_the_details() {
+        let (sentence, detail) = split_problem(
+            "The secure store failed: /home/x/secrets.kokofeed line 1 is not something Kokofeed wrote. Move that file aside and sign in again.",
+        );
+        assert_eq!(detail, None, "the file sentence should be the sentence");
+        assert!(
+            sentence.contains("line 1") && sentence.contains("Move that file aside"),
+            "the sentence was {sentence}"
+        );
+        let (sentence, detail) = split_problem(
+            "The secure store failed: /home/x/secrets.kokofeed cannot be read: Permission denied (os error 13). Kokofeed will not replace a file it cannot read.",
+        );
+        assert_eq!(detail, None, "the file sentence should be the sentence");
+        assert!(
+            sentence.contains("cannot be read") && sentence.contains("will not replace"),
+            "the sentence was {sentence}"
         );
     }
 

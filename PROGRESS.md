@@ -259,3 +259,13 @@ A file holding something Kokofeed did not write used to have its lines skipped i
 On the client side the choice is now written down only after the file can actually be used. It used to be saved before the hub was rebuilt, so a file that could not be read or written left a preference that sent every later start down the same broken path, with no way back to the button that would let the person try again once they moved the file aside.
 
 Tests: `a_file_it_did_not_write_is_named_by_line` and `a_file_it_cannot_read_is_an_error_not_an_empty_store` (the second skips itself when the tests run as root, where the mode does not stop a read), plus the four that were already there.
+
+### The file sentence was behind the details button
+
+Found by running the published v0.1.14 binary against a config directory whose `secrets.kokofeed` held a line Kokofeed never wrote. The window said "The secure store failed" with a details button, and the sentence that names the file and the line and tells the person to move it aside was inside the disclosure. That is the same fault as the ones 2e50a1e fixed, one layer up: the store had the right words and the window hid them.
+
+`split_problem` cuts a message at its first colon and files the rest behind the button, which is right for a socket error and wrong for a file the person chose to keep. It now passes a file-store sentence through whole when it names a file problem: a line Kokofeed did not write, a file that cannot be read, written, replaced or made private.
+
+Test: `a_file_store_sentence_is_not_hidden_behind_the_details`, on both the foreign-file and the cannot-be-read wordings.
+
+The published frame of the old behaviour is `docs/img/0.1.14-foreign-file-behind-details.png`; the frame of the fixed behaviour has to come from the next release, which is what makes it count.
