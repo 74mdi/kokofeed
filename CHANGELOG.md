@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.21
+
+A profile you already follow opens saying so.
+
+- A Mastodon account answer carries no relationship, so opening a profile this account already followed put the button back to "follow" beside a follower count that said otherwise. The profile now reads the relationship as well and shows what it says, the same rule the press has followed since 0.1.19.
+- Seen on the published v0.1.20 binary before this: following a person, pressing Back and opening them again showed "6 followers" with the action reading "follow". The frames for this release are taken after it publishes, on the published binary.
+
+Not proven in this release:
+
+- The reopen case in a window, until the published binary is walked.
+- Everything the previous releases listed as not proven still stands.
+
 ## 0.1.20
 
 A follow keeps the relationship the press returned, and this release carries the notes it needs.
