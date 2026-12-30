@@ -385,3 +385,11 @@ The same pair caught what the fix broke: in the after frame the count says 6 and
 ### A tag cut without its changelog section
 
 v0.1.19 was tagged on 7d5ab5d and pushed before a `## 0.1.19` section existed in CHANGELOG.md, so the release run's first step (`scripts/release-notes.py`) failed on the web job and the publish job would have failed the same way. The tag is not moved or deleted, so that run was cancelled and the release carries on the next tag. The local gate does not run that script, which is how a tag can be cut without notes: worth adding a CHANGELOG check for the workspace version to `scripts/gate.sh` so the gate catches what the release workflow requires.
+
+### The follow pair, both right
+
+The after-frame exists, from the published v0.1.20 linux binary on the fixture: `docs/img/0.1.20-follow-before.png` is 5 followers with the action reading "follow", and `docs/img/0.1.20-follow-after.png` is 6 followers with the action reading "unfollow", with the fixture holding `following: true` and a follower count of 6 at the same moment.
+
+Read beside the earlier frames, the three tell the whole story: `0.1.17-follow-stale-count.png` is the button flipping while the count stayed at 5, `0.1.18-follow-after-count-only.png` is the count moving while the button went back to "follow", and `0.1.20-follow-after.png` is both agreeing with the server after one press.
+
+v0.1.20's page needed no correction on the iOS line: it says the build passed and that what it produces is a simulator build with signing off that cannot be installed on a phone, which is what the run did.
