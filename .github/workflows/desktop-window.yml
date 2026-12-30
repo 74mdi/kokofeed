@@ -87,10 +87,10 @@ jobs:
           # opens at the top left of the screen and the theme row is at y 220, Export at x 541 and
           # Import at x 607. A wrong guess here clicks nothing and leaves two identical frames, so
           # the frames are compared at the end and the job fails if the second is the first.
-          Click 607 220
+          Click ($rect.Left + 607) ($rect.Top + 210)
           Start-Sleep -Seconds 3
           Shot "$env:RUNNER_TEMP\windows-error-line.png"
-          Click 541 220
+          Click ($rect.Left + 541) ($rect.Top + 210)
           Start-Sleep -Seconds 3
           Shot "$env:RUNNER_TEMP\windows-line-cleared.png"
           Stop-Process -Id $proc.Id -Force
