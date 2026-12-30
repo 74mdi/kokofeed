@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.18
+
+A follow no longer leaves a count it knows is stale, and three failures that had no line have one.
+
+- Pressing follow on a profile updated the button from the server's answer and left the follower and following counts as they were before the press, so the window showed "unfollow" beside a number it knew the press had just changed. A successful follow now asks the server for the profile again, with the status line saying it is loading while that happens.
+- The web page had three places that could fail without saying anything: the notifications tab threw and left the tab saying "Loading…" for ever, removing an account threw and left the chip in place with no word, and saving the look threw after the look had already been applied, so the window looked changed while the file said otherwise. Each now says what happened in the same plain sentence the rest of the page uses.
+
+Decided, not built: no client has a notification badge or an unread count, and that is now written down as deliberate (decision 055) rather than left as a gap. A count that is only true at load time is a number the client cannot keep true, and none of the clients polls in the background.
+
+Not proven in this release:
+
+- **The follow counts in a window.** The rule is in shared code and compiles, but nobody has watched the counts change after a press on a published binary yet; the frames follow.
+- Everything the previous releases listed as not proven still stands.
+
 ## 0.1.17
 
 Surfaces that show a result no longer claim to know something they do not.

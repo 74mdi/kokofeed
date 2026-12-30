@@ -365,3 +365,9 @@ Run 52777991086 on v0.1.17, both jobs green:
 `docs/img/0.1.17-macos-error-line.png` is the macOS arm64 binary on macos-15: "Could not read /Users/runner/work/_temp/kfcfg/kokofeed.kokotheme.json" with its details button, and `docs/img/0.1.17-macos-line-cleared.png` is the same window after Export, with the passing line in its place.
 
 So the error line is now seen on all three desktop platforms, from published binaries. What this does not prove: that the sentence is right for every kind of failure on those platforms, only the file-not-there kind; and nothing here touches signing in, the timeline or the network on macOS and Windows, which stay where they were.
+
+### The silences, and the badge that is not there
+
+The third failure shape, a silence where a line belongs, found three on the web page: the notifications tab threw and left "Loading…" on screen for ever, removing an account threw and left the chip in place with no word, and saving the look threw after the look had already been applied, so the window looked changed while the file said otherwise. All three now say what happened in the page's own plain sentence (`1633f11`). The worst of the three is the first: a screen that pretends to still be waiting is a stronger claim than one that says it failed.
+
+The badge question is settled as a decision rather than a gap (`docs/decisions.md` 055): no client has a badge, an unread count or an indicator, none of them polls in the background, and a number drawn once and left on screen would be a claim about now that stopped being checked when it was drawn. Adding one means adding the background fetch, its failure line and a rule for a count with one unreachable account, which is a feature with a plan rather than a decoration.

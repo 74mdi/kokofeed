@@ -653,3 +653,11 @@ What was wrong was not the refusal, it was the telling. The keystore failure sha
 The standing failure now has its own line above the message line, out of reach of every other message, cleared the moment a keystore call answers rather than when everything else also goes right. Its words name what to start. Its detail goes to stderr with the other failures.
 
 **The fallback is opt-in, and it is the next change rather than this one.** A single file with 0600 permissions, off by default, offered by the standing line itself with the warning in the words rather than in a tooltip. It is a separate change because it moves where secrets are written, and that deserves its own tests (the permissions, and that it is off unless chosen) rather than riding along with a display fix. Until it lands, a machine whose keyring does not answer cannot use the desktop client, and the window says so in words that make that plain.
+
+## 055: No notification badge, and that is the shape rather than a gap
+
+Decided 2026-12-30, after a sweep of every client's status surfaces found that none of them has a badge, an unread count or a notification indicator of any kind.
+
+A badge is a number the client has to keep true between loads. None of these clients polls in the background: the desktop fetches when the person asks, the web fetches on a tab, and the Android and iOS apps fetch when they open. A count drawn once and left on screen would be a claim about now that the client stopped checking the moment it drew it, which is the same defect this project keeps hunting: a surface asserting something it does not know.
+
+So there is no badge, and adding one means first adding a background fetch with its own refresh interval, its own failure line for when the refresh stops working, and a decision about what a count means when one account is unreachable and another is not. That is a feature with a plan behind it, not a decoration to hang on the header. Until then the notifications surface says what it fetched and when it failed, and nothing pretends to know how many arrived since.
