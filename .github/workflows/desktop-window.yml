@@ -94,8 +94,11 @@ jobs:
           Start-Sleep -Seconds 3
           Shot "$env:RUNNER_TEMP\windows-line-cleared.png"
           # The second failure shape: a server name that does not exist, asked for on the Mastodon
-          # tab. The offsets are the ones the frames above were taken at, with one status line on
-          # screen, so the sign-in block sits where it sat for the Import press.
+          # tab. Import is pressed again first so the line on screen is the two-line failure the
+          # offsets below were measured with; after Export the block sits 30px higher and the
+          # clicks would land on the wrong row.
+          Click ($rect.Left + 607) ($rect.Top + 210)
+          Start-Sleep -Seconds 3
           Click ($rect.Left + 154) ($rect.Top + 347)
           Start-Sleep -Seconds 1
           Click ($rect.Left + 332) ($rect.Top + 386)
@@ -165,8 +168,11 @@ jobs:
           sleep 3
           screencapture -x -R"$x,$y,900,1000" "$RUNNER_TEMP/macos-line-cleared.png" || screencapture -x "$RUNNER_TEMP/macos-line-cleared.png"
           # The second failure shape: a server name that does not exist, asked for on the
-          # Mastodon tab. The offsets are the ones the frames above were taken at, with the
-          # status line on screen, so the sign-in block sits where it sat for the Import press.
+          # Mastodon tab. Import is pressed again first so the line on screen is the two-line
+          # failure the offsets below were measured with; after Export the block sits higher and
+          # the clicks would land on the wrong row.
+          cliclick "c:$((x + 601)),$((y + 207))"
+          sleep 3
           cliclick "c:$((x + 154)),$((y + 378))"
           sleep 1
           cliclick "c:$((x + 319)),$((y + 414))"
