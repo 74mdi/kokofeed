@@ -12,8 +12,9 @@ Pre-release (`0.1.0-alpha.4`). Read [PROGRESS.md](PROGRESS.md) for the exact sta
 
 - **Run against a real account:** Bluesky sign-in, home timeline and paging, token refresh, like and unlike, search, profile lookup and notifications, through the Rust core in a scripted run. Nothing else has touched a live account.
 - **Tested with scripted responses only:** posting, follow, mute and block, threads, Mastodon end to end. No Mastodon account has been used.
-- **Compiles on CI, never launched:** the desktop app (Linux, macOS, Windows), the Android app, the iOS app. The Android APK is debug-signed.
-- **Web client:** deployed at https://kokofeed.pages.dev/app/. Sign-in screen checked in headless Chromium; the signed-in screens have only been type-checked.
+- **Launched, against a test server:** the Linux desktop app and the Android app. The desktop app signs in through the system browser, draws the timeline, and keeps the account in the system keystore or, if you choose it, in the opt-in file. The Android app was installed and launched on a redroid emulator, signed in there and posted. Neither has been used against bsky.app or mastodon.social, and the Android app has not been run on a physical device.
+- **Compiles on CI, never launched:** the desktop app on macOS and Windows, and the iOS app. iOS has not run on a simulator or a phone, so its sign-in and Keychain code is untested.
+- **Web client:** deployed at https://kokofeed.pages.dev/app/. Run in headless Chromium: the page loads, wasm starts, the sign-in screen draws, and one session against a test server signed in, posted and drew the timeline. Not tried: a real Bluesky or Mastodon account, a mobile browser, Firefox or Safari, and the parts that are only type-checked and built (compose and reply, thread view, notifications, search with follow and mute).
 
 ## What is in it
 
@@ -33,7 +34,7 @@ Builds for each release are on the [releases page](https://github.com/74mdi/koko
 sha256sum -c SHA256SUMS
 ```
 
-The Android APK is signed with a debug key, so Android will warn you. There is no iOS installer yet; it needs Apple signing.
+The Android APK is signed with this project's own release key, not a debug key: the certificate in the v0.1.15 APK reads `CN=Kokofeed, O=Kokofeed, C=MA` with SHA-256 `59654b000cf64293974c05722b3a212c80bb9433b987717d651c122b0cbf9218`, so Android will not warn you about a debug certificate. Installing it still means allowing installs from outside Play. There is no iOS installer yet; it needs Apple signing.
 
 ## Build
 
@@ -46,7 +47,7 @@ Rust 1.89 or newer. Android and iOS builds are described in `scripts/build-andro
 
 ## Checks
 
-`scripts/gate.sh` runs the four commands ci runs, in the same order and with the same flags: `cargo fmt --all --check`, clippy over the workspace with every target and feature and `-D warnings`, the workspace tests with every feature, and `scripts/prose-check.py`. Each step writes its own output to `/tmp/kokofeed-gate-<step>.log` and keeps its own exit code, and the script fails if any of them failed or if the test step ran no suites at all. Run it before pushing; a pass here is meant to mean what a pass there means.
+`scripts/gate.sh` runs the five commands ci runs, in the same order and with the same flags: `cargo fmt --all --check`, clippy over the workspace with every target and feature and `-D warnings`, the workspace tests with every feature, `cargo deny check`, and `scripts/prose-check.py`. Each step writes its own output to `/tmp/kokofeed-gate-<step>.log` and keeps its own exit code, and the script fails if any of them failed or if the test step ran no suites at all. Run it before pushing; a pass here is meant to mean what a pass there means.
 
 ## Licence
 
