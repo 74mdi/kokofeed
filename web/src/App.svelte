@@ -56,7 +56,13 @@
   async function chooseAppearance(next: Appearance) {
     appearance = next;
     applyAppearance(next);
-    await saveAppearance(next);
+    // The look is applied before it is written, so a save that fails used to leave the person
+    // with a window that looks changed and a file that says otherwise, and no word about it.
+    try {
+      await saveAppearance(next);
+    } catch (e) {
+      error = plainProblem(e);
+    }
   }
 
   async function load(more: boolean) {
@@ -91,7 +97,14 @@
   }
 
   async function signOut(id: string) {
-    await core.removeAccount(id);
+    // Removing an account can fail, and it used to fail silently: the chip stayed, nothing was
+    // said, and the person pressed it again.
+    try {
+      await core.removeAccount(id);
+    } catch (e) {
+      error = plainProblem(e);
+      return;
+    }
     accounts = core.accounts();
     await load(false);
   }

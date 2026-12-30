@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { notifications } from "./core";
+  import { plainProblem } from "../lib/problem";
   import type { Notification } from "../types";
 
   let items = $state<Notification[]>([]);
@@ -33,11 +34,19 @@
   }
 
   onMount(async () => {
-    const result = await notifications();
-    items = result.items;
-    failures = result.failures;
-    loaded = result.failures.length === 0;
-    loading = false;
+    // A call that throws used to leave the tab saying "Loading…" for ever with no word about
+    // why: the one state worse than a failure line is a screen that pretends to still be waiting.
+    try {
+      const result = await notifications();
+      items = result.items;
+      failures = result.failures;
+      loaded = result.failures.length === 0;
+    } catch (e) {
+      failures = [plainProblem(e)];
+      loaded = false;
+    } finally {
+      loading = false;
+    }
   });
 </script>
 
