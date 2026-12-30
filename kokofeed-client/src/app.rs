@@ -182,6 +182,98 @@ struct OpenThread {
     loading: bool,
 }
 
+/// What a problem is about.
+///
+/// A success clears the line it belongs to and leaves every other line alone: a timeline that
+/// loads must not wipe the sentence about a post that did not publish. The kind comes from the
+/// message that carried the failure, never from what the sentence happens to say.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ProblemKind {
+    /// Starting up: no hub, or a store that would not open.
+    Startup,
+    /// Reading, removing or writing the account list.
+    Accounts,
+    /// The sign-in form, and the way out to a file the person keeps.
+    SignIn,
+    /// The home timeline and its paging.
+    Timeline,
+    /// A like or a boost on a post.
+    Action,
+    /// A thread and the posts in it.
+    Thread,
+    /// A search and the results it returns.
+    Search,
+    /// A profile, its posts, and the follow button on it.
+    Profile,
+    /// Publishing a post.
+    Publish,
+    /// The look: a theme file, the appearance settings.
+    Settings,
+}
+
+struct Problem {
+    kind: ProblemKind,
+    text: String,
+}
+
+/// The one line the window complains with, and what it is about.
+#[derive(Default)]
+struct ProblemLine {
+    problem: Option<Problem>,
+    /// Whether the technical detail under the sentence is showing.
+    open: bool,
+}
+
+impl ProblemLine {
+    /// The line for a failure that happened before the window could draw.
+    fn at_start(text: Option<String>) -> ProblemLine {
+        match text {
+            Some(text) => ProblemLine {
+                problem: Some(Problem {
+                    kind: ProblemKind::Startup,
+                    text,
+                }),
+                open: false,
+            },
+            None => ProblemLine::default(),
+        }
+    }
+
+    /// Replaces what the window is complaining about, and folds the detail back up so a new
+    /// failure never arrives with the last one's detail already open.
+    fn raise(&mut self, kind: ProblemKind, text: impl Into<String>) {
+        self.problem = Some(Problem {
+            kind,
+            text: text.into(),
+        });
+        self.open = false;
+    }
+
+    /// Clears the line when it belongs to this kind, and leaves any other line standing.
+    fn clear(&mut self, kind: ProblemKind) {
+        if self
+            .problem
+            .as_ref()
+            .is_some_and(|problem| problem.kind == kind)
+        {
+            self.problem = None;
+            self.open = false;
+        }
+    }
+
+    fn words(&self) -> Option<&str> {
+        self.problem.as_ref().map(|problem| problem.text.as_str())
+    }
+
+    fn is_open(&self) -> bool {
+        self.open
+    }
+
+    fn toggle(&mut self) {
+        self.open = !self.open;
+    }
+}
+
 pub struct App {
     hub: Option<SharedHub>,
     prefs: Prefs,
@@ -202,10 +294,8 @@ pub struct App {
     search: String,
     results: Option<SearchPage>,
     profile: Option<OpenProfile>,
-    error: Option<String>,
+    problem: ProblemLine,
     store: StoreNotice,
-    /// Whether the technical detail under the error sentence is showing.
-    error_open: bool,
 }
 
 fn build_hub(file_store: bool) -> Result<SharedHub, String> {
@@ -275,8 +365,7 @@ impl App {
                 search: String::new(),
                 results: None,
                 profile: None,
-                error,
-                error_open: false,
+                problem: ProblemLine::at_start(error),
                 store: StoreNotice::default(),
             },
             task,
@@ -370,12 +459,12 @@ impl App {
                 if failure.store {
                     self.store.raised();
                 } else {
-                    self.set_error(Some(failure.message));
+                    self.problem.raise(ProblemKind::Accounts, failure.message);
                 }
                 Task::none()
             }
             Message::Removed(Err(e)) => {
-                self.set_error(Some(e));
+                self.problem.raise(ProblemKind::Accounts, e);
                 self.busy = false;
                 Task::none()
             }
@@ -388,18 +477,18 @@ impl App {
                     Ok(hub) => {
                         self.prefs.file_store = true;
                         if let Err(e) = self.prefs.save() {
-                            self.set_error(Some(e));
+                            self.problem.raise(ProblemKind::SignIn, e);
                             return Task::none();
                         }
                         self.hub = Some(hub);
                         self.store.cleared();
-                        self.set_error(Some(
+                        self.problem.raise(
+                            ProblemKind::SignIn,
                             "Sign-ins are kept in a file only you can read from now on. Try \
-signing in again."
-                                .to_owned(),
-                        ));
+signing in again.",
+                        );
                     }
-                    Err(e) => self.set_error(Some(e)),
+                    Err(e) => self.problem.raise(ProblemKind::SignIn, e),
                 }
                 Task::none()
             }
@@ -410,7 +499,7 @@ signing in again."
                     // happened and what to do, and passing news must not be able to bury it.
                     self.store.raised();
                 } else {
-                    self.set_error(Some(failure.message));
+                    self.problem.raise(ProblemKind::SignIn, failure.message);
                 }
                 Task::none()
             }
@@ -438,7 +527,7 @@ signing in again."
                     return Task::none();
                 };
                 self.busy = true;
-                self.set_error(None);
+                self.problem.clear(ProblemKind::SignIn);
                 let network = self.network;
                 let input = self.input.trim().to_owned();
                 Task::perform(
@@ -460,16 +549,17 @@ signing in again."
                 // With no account there is nothing to fetch, and clearing the message first would
                 // take away the only explanation on screen and put nothing in its place.
                 if self.accounts.is_empty() {
-                    self.set_error(Some(
-                        "There is no account to refresh yet. Sign in first.".to_owned(),
-                    ));
+                    self.problem.raise(
+                        ProblemKind::Timeline,
+                        "There is no account to refresh yet. Sign in first.",
+                    );
                     return Task::none();
                 }
-                self.set_error(None);
+                self.problem.clear(ProblemKind::Timeline);
                 self.fetch(false)
             }
             Message::Older => {
-                self.set_error(None);
+                self.problem.clear(ProblemKind::Timeline);
                 self.fetch(true)
             }
             Message::Home(Ok(data), more) => {
@@ -480,10 +570,11 @@ signing in again."
                 }
                 self.cursors = data.cursors;
                 self.problems = data.problems;
+                self.problem.clear(ProblemKind::Timeline);
                 Task::none()
             }
             Message::Home(Err(e), _) => {
-                self.set_error(Some(e));
+                self.problem.raise(ProblemKind::Timeline, e);
                 Task::none()
             }
             Message::Act(slot, action) => {
@@ -505,10 +596,11 @@ signing in again."
             }
             Message::Acted(slot, Ok(post)) => {
                 self.replace_post(slot, *post);
+                self.problem.clear(ProblemKind::Action);
                 Task::none()
             }
             Message::Acted(_, Err(e)) => {
-                self.set_error(Some(e));
+                self.problem.raise(ProblemKind::Action, e);
                 Task::none()
             }
             Message::OpenThread(index) => {
@@ -517,7 +609,7 @@ signing in again."
                 else {
                     return Task::none();
                 };
-                self.set_error(None);
+                self.problem.clear(ProblemKind::Thread);
                 self.thread = Some(OpenThread {
                     account: account.clone(),
                     focus: post.clone(),
@@ -539,13 +631,14 @@ signing in again."
                     open.flat = flatten_thread(&thread);
                     open.loading = false;
                 }
+                self.problem.clear(ProblemKind::Thread);
                 Task::none()
             }
             Message::Thread(Err(e)) => {
                 if let Some(open) = &mut self.thread {
                     open.loading = false;
                 }
-                self.set_error(Some(e));
+                self.problem.raise(ProblemKind::Thread, e);
                 Task::none()
             }
             Message::CloseThread => {
@@ -567,7 +660,7 @@ signing in again."
                 if query.is_empty() {
                     return Task::none();
                 }
-                self.set_error(None);
+                self.problem.clear(ProblemKind::Search);
                 self.busy = true;
                 Task::perform(
                     async move {
@@ -582,8 +675,11 @@ signing in again."
             Message::Searched(result) => {
                 self.busy = false;
                 match result {
-                    Ok(page) => self.results = Some(*page),
-                    Err(e) => self.set_error(Some(e)),
+                    Ok(page) => {
+                        self.results = Some(*page);
+                        self.problem.clear(ProblemKind::Search);
+                    }
+                    Err(e) => self.problem.raise(ProblemKind::Search, e),
                 }
                 Task::none()
             }
@@ -594,7 +690,7 @@ signing in again."
                 ) else {
                     return Task::none();
                 };
-                self.set_error(None);
+                self.problem.clear(ProblemKind::Profile);
                 let profile = *profile;
                 let network = profile.network;
                 let who = profile.remote_id.clone();
@@ -633,12 +729,13 @@ signing in again."
                             open.cursor = loaded.cursor;
                             open.loading = false;
                         }
+                        self.problem.clear(ProblemKind::Profile);
                     }
                     Err(e) => {
                         if let Some(open) = &mut self.profile {
                             open.loading = false;
                         }
-                        self.set_error(Some(e));
+                        self.problem.raise(ProblemKind::Profile, e);
                     }
                 }
                 Task::none()
@@ -652,6 +749,7 @@ signing in again."
                 };
                 let account = open.account;
                 let who = open.profile.remote_id;
+                self.problem.clear(ProblemKind::Profile);
                 Task::perform(
                     async move {
                         hub.fetch(&account, &FeedKind::Profile { id: who }, Some(&cursor))
@@ -669,8 +767,9 @@ signing in again."
                             open.posts.extend(page.posts);
                             open.cursor = page.next_cursor;
                         }
+                        self.problem.clear(ProblemKind::Profile);
                     }
-                    Err(e) => self.set_error(Some(e)),
+                    Err(e) => self.problem.raise(ProblemKind::Profile, e),
                 }
                 Task::none()
             }
@@ -678,7 +777,7 @@ signing in again."
                 let (Some(hub), Some(open)) = (self.hub.clone(), self.profile.clone()) else {
                     return Task::none();
                 };
-                self.set_error(None);
+                self.problem.clear(ProblemKind::Profile);
                 let account = open.account;
                 let target = open.profile;
                 Task::perform(
@@ -696,8 +795,9 @@ signing in again."
                         if let Some(open) = &mut self.profile {
                             open.profile.viewer = viewer;
                         }
+                        self.problem.clear(ProblemKind::Profile);
                     }
-                    Err(e) => self.set_error(Some(e)),
+                    Err(e) => self.problem.raise(ProblemKind::Profile, e),
                 }
                 Task::none()
             }
@@ -706,7 +806,7 @@ signing in again."
                 Task::none()
             }
             Message::ToggleErrorDetails => {
-                self.error_open = !self.error_open;
+                self.problem.toggle();
                 Task::none()
             }
             Message::Draft(value) => {
@@ -725,7 +825,7 @@ signing in again."
                     return Task::none();
                 }
                 self.posting = true;
-                self.set_error(None);
+                self.problem.clear(ProblemKind::Publish);
                 let stamp = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map_or(0, |d| d.as_nanos());
@@ -743,11 +843,12 @@ signing in again."
             Message::Published(Ok(_)) => {
                 self.posting = false;
                 self.draft.clear();
+                self.problem.clear(ProblemKind::Publish);
                 self.fetch(false)
             }
             Message::Published(Err(e)) => {
                 self.posting = false;
-                self.set_error(Some(e));
+                self.problem.raise(ProblemKind::Publish, e);
                 Task::none()
             }
             Message::Theme(key) => {
@@ -788,7 +889,7 @@ signing in again."
                     });
                 match written {
                     Ok(()) => self.notice = Some(format!("Theme written to {path}")),
-                    Err(e) => self.set_error(Some(e)),
+                    Err(e) => self.problem.raise(ProblemKind::Settings, e),
                 }
                 Task::none()
             }
@@ -802,14 +903,19 @@ signing in again."
                             self.theme = theme;
                             self.notice = Some(format!("Using the theme in {path}"));
                             if let Err(e) = self.prefs.save() {
-                                self.set_error(Some(e));
+                                self.problem.raise(ProblemKind::Settings, e);
                             }
                         }
                         Err(e) => {
-                            self.set_error(Some(format!("That file is not a theme: {e}")));
+                            self.problem.raise(
+                                ProblemKind::Settings,
+                                format!("That file is not a theme: {e}"),
+                            );
                         }
                     },
-                    Err(e) => self.set_error(Some(format!("Could not read {path}: {e}"))),
+                    Err(e) => self
+                        .problem
+                        .raise(ProblemKind::Settings, format!("Could not read {path}: {e}")),
                 }
                 Task::none()
             }
@@ -880,18 +986,11 @@ signing in again."
         f32::from(base) * factor
     }
 
-    /// Replaces what the window is complaining about, and folds the detail back up so a new
-    /// failure never arrives with the last one's detail already open.
-    fn set_error(&mut self, text: Option<String>) {
-        self.error = text;
-        self.error_open = false;
-    }
-
     /// Applies the saved look to the window, then writes it back for the next run.
     fn restyle(&mut self) -> Task<Message> {
         self.theme = theme_for(&self.prefs);
         if let Err(e) = self.prefs.save() {
-            self.set_error(Some(e));
+            self.problem.raise(ProblemKind::Settings, e);
         }
         Task::none()
     }
@@ -924,7 +1023,7 @@ signing in again."
                 );
             }
         }
-        if let Some(problem) = &self.error {
+        if let Some(problem) = self.problem.words() {
             let (sentence, detail) = split_problem(problem);
             page = page.push(
                 self.words(sentence.to_owned())
@@ -933,7 +1032,7 @@ signing in again."
             if let Some(detail) = detail {
                 page = page.push(
                     button(
-                        self.words(if self.error_open {
+                        self.words(if self.problem.is_open() {
                             "hide details"
                         } else {
                             "details"
@@ -943,7 +1042,7 @@ signing in again."
                     .style(button::text)
                     .on_press(Message::ToggleErrorDetails),
                 );
-                if self.error_open {
+                if self.problem.is_open() {
                     page = page.push(
                         self.words(detail.to_owned())
                             .size(self.scaled(11))
@@ -2198,4 +2297,50 @@ fn advised(e: &kokofeed_http::NetError) -> String {
     e.advice()
         .map(str::to_owned)
         .unwrap_or_else(|| e.to_string())
+}
+
+#[cfg(test)]
+mod problem_line_tests {
+    use super::{ProblemKind, ProblemLine};
+
+    #[test]
+    fn a_success_clears_the_line_it_belongs_to() {
+        let mut line = ProblemLine::default();
+        line.raise(ProblemKind::Profile, "could not reach the server: reset");
+        line.toggle();
+        assert_eq!(line.words(), Some("could not reach the server: reset"));
+        line.clear(ProblemKind::Profile);
+        assert_eq!(line.words(), None);
+        assert!(!line.is_open());
+    }
+
+    #[test]
+    fn a_success_leaves_another_line_standing() {
+        let mut line = ProblemLine::default();
+        line.raise(ProblemKind::Publish, "could not reach the server: reset");
+        line.clear(ProblemKind::Timeline);
+        line.clear(ProblemKind::Profile);
+        assert_eq!(line.words(), Some("could not reach the server: reset"));
+    }
+
+    #[test]
+    fn a_new_failure_folds_the_detail_back_up() {
+        let mut line = ProblemLine::default();
+        line.raise(ProblemKind::Search, "first: detail");
+        line.toggle();
+        assert!(line.is_open());
+        line.raise(ProblemKind::Search, "second: detail");
+        assert!(!line.is_open());
+        assert_eq!(line.words(), Some("second: detail"));
+    }
+
+    #[test]
+    fn a_failure_before_the_window_has_a_line_of_its_own() {
+        let mut line = ProblemLine::at_start(Some("the keystore did not answer".to_owned()));
+        assert_eq!(line.words(), Some("the keystore did not answer"));
+        line.clear(ProblemKind::SignIn);
+        assert_eq!(line.words(), Some("the keystore did not answer"));
+        line.clear(ProblemKind::Startup);
+        assert_eq!(line.words(), None);
+    }
 }
