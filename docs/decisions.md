@@ -661,3 +661,35 @@ Decided 2026-12-30, after a sweep of every client's status surfaces found that n
 A badge is a number the client has to keep true between loads. None of these clients polls in the background: the desktop fetches when the person asks, the web fetches on a tab, and the Android and iOS apps fetch when they open. A count drawn once and left on screen would be a claim about now that the client stopped checking the moment it drew it, which is the same defect this project keeps hunting: a surface asserting something it does not know.
 
 So there is no badge, and adding one means first adding a background fetch with its own refresh interval, its own failure line for when the refresh stops working, and a decision about what a count means when one account is unreachable and another is not. That is a feature with a plan behind it, not a decoration to hang on the header. Until then the notifications surface says what it fetched and when it failed, and nothing pretends to know how many arrived since.
+
+## 056: A certificate a person has accepted for their own server
+
+A self-hosted instance can present a certificate the device will not take. The client refuses it and, since 01cf8c8, says so. That sentence still leaves the person nowhere to go: their server's certificate is fine to them and the client has no way to hear it. On Android the platform verifier makes it worse than it needs to be, because it labels any PKIX revocation throw as Revoked, so a leaf with no OCSP responder is reported as revoked when it is not.
+
+Trust here is a stored decision about one host and one certificate, made by the person. It is never a setting that turns verification off.
+
+What a person sees when a certificate is refused: the host, the certificate's subject, its issuer, its validity dates, and its SHA-256 fingerprint in groups of four characters. Two actions, "Trust this certificate" and "Cancel". The fingerprint is on the screen before the button, so nothing is trusted by pressing through a dialog.
+
+The refusal has two headlines, decided by the failure kind the client already carries.
+
+- "This device does not trust this certificate." The chain did not reach a root the device knows. The offer to trust follows, because that is usually a self-hosted server whose certificate the person issued themselves.
+- "This certificate has been reported as revoked." The platform's revocation check refused it. The offer is still there, because it is still their server, but the paragraph under the headline says plainly that a revoked certificate is usually withdrawn because something went wrong, and that accepting it should be a decision about a server they know is being put right. The detail line carries the platform's own words rather than a summary of them, which on Android can read "Certificate does not specify OCSP responder", so a person reading it is not misled by us either.
+
+What is stored, per host and port, in the app's own config directory beside the preferences, one file: the host and port, the leaf certificate's SHA-256 fingerprint, the subject and issuer as they were shown, the moment it was trusted, and the build that stored it. It holds no secret. It is readable and removable, and every entry has "forget this certificate" beside it.
+
+How a connection is decided, in one function so there is one answer:
+
+1. No stored entry for the host: the platform verifier decides, exactly as before. A refusal is the sentence above, with the offer to look at the certificate.
+2. A stored entry whose fingerprint matches the leaf the server presents: accepted, and the hostname is still checked against the certificate.
+3. A stored entry that does not match: refused, loudly, and named as a change. The screen shows both fingerprints, the stored one and the presented one, and says the certificate changed since it was trusted. Trusting the new one is a separate, explicit act; the old entry is replaced only then.
+4. Public issuers keep the platform's revocation check. An entry exists only for a leaf the platform refused, so a normal public certificate never takes this path.
+
+What this does not do: no global "ignore certificate problems", no trusting a CA by name, no wildcard for subdomains, no inheritance from a parent host, nothing that applies to a second server.
+
+The limit, stated here so it is not discovered later: only the leaf is pinned. The rest of the chain is whatever the device trusts at that moment, so a changed intermediate is not detected by a stored entry; it is caught only if the device's own trust or revocation check refuses it. A stored entry answers exactly one question, whether the certificate this host presents is the one the person accepted. That is why the changed-leaf sentence sits here beside it.
+
+The trust file does not travel. No backup, no export, no sync, so a restore onto a new device starts with no stored trust, because a decision made on one phone is not a decision made on another. The export action in the appearance panel does not include it. If a full app backup is added later, this note gets a line then; until then the answer is "not carried".
+
+Tests this needs, over the decision function and without a network: no entry refuses; a matching entry accepts; a different fingerprint refuses and reports a change with both prints; an entry for another port or host does not apply; a removed entry refuses again; the file round-trips and an entry with a malformed fingerprint is refused rather than accepted; and a public certificate's path is untouched by an entry for a different host.
+
+The release note line, when it ships: "A certificate your device refuses can now be trusted for that one server, with its fingerprint shown first; a server whose certificate changes after that is refused until you look again."
