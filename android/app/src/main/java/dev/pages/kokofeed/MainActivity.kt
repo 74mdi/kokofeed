@@ -190,6 +190,10 @@ class MainActivity : ComponentActivity() {
         var input by remember { mutableStateOf("") }
         var draft by remember { mutableStateOf("") }
         var mastodon by remember { mutableStateOf(false) }
+        // Which core this screen is running, asked once. A stale library under fresh UI is the one
+        // thing a build reuses without saying so; the appearance panel is where the app's own
+        // facts live, so that is where this one is said.
+        val coreId = remember { runCatching { app.coreBuildId() }.getOrDefault("unknown") }
 
         suspend fun load(more: Boolean) {
             val id = active ?: return
@@ -320,13 +324,7 @@ class MainActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("Kokofeed", style = MaterialTheme.typography.titleMedium)
-            // Which core this screen is running. A stale library under fresh UI is the one thing
-            // a build reuses without saying so, and this is where it says so.
-            Text(
-                "core " + runCatching { app.coreBuildId() }.getOrDefault("unknown"),
-                style = MaterialTheme.typography.labelSmall,
-            )
-            AppearanceRow(appearance) { next ->
+            AppearanceRow(appearance, coreId) { next ->
                 appearance = next
                 saveAppearance(context, next)
             }
@@ -489,7 +487,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun AppearanceRow(appearance: Appearance, onPick: (Appearance) -> Unit) {
+    private fun AppearanceRow(appearance: Appearance, coreId: String, onPick: (Appearance) -> Unit) {
         val small = MaterialTheme.typography.labelSmall
         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -558,6 +556,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            Text(
+                "core $coreId",
+                style = small,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 
