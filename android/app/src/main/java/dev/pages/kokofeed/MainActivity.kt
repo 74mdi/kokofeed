@@ -76,14 +76,18 @@ private fun plainDetail(raw: String): String? {
 private fun plainProblem(raw: String, where: String): String {
     Log.w("kokofeed", "problem: $where: ${redactedForLog(raw)}")
     val text = raw.removePrefix("reason=").trim()
+    // The core writes these sentences with a capital, and the checks below are in lower case, so
+    // matching on the text as it arrives never fired: every failure fell through to the last line,
+    // which happens to print the same words for a certificate refusal and so hid it.
+    val lower = text.lowercase()
     return when {
-        text.startsWith("could not reach the server") -> "Could not reach that server. Check the address, or try again in a moment."
-        text.startsWith("that server address is not allowed") -> "That address points at a private network, so the app will not connect to it."
-        text.startsWith("that server's certificate was refused") -> "That server's certificate was refused. If you run that server yourself, check its certificate; otherwise there is nothing to retry."
-        text.startsWith("that address is not a valid web address") -> "That does not look like a web address."
-        text.startsWith("the server took too long") -> "That server took too long to answer. Try again."
-        text.startsWith("the server redirected") -> "That server redirected somewhere this app will not follow."
-        text.startsWith("the server is rate limiting") -> text.replaceFirstChar { it.uppercase() }
+        lower.startsWith("could not reach the server") -> "Could not reach that server. Check the address, or try again in a moment."
+        lower.startsWith("that server address is not allowed") -> "That address points at a private network, so the app will not connect to it."
+        lower.startsWith("that server's certificate was refused") -> "That server's certificate was refused. If you run that server yourself, check its certificate; otherwise there is nothing to retry."
+        lower.startsWith("that address is not a valid web address") -> "That does not look like a web address."
+        lower.startsWith("the server took too long") -> "That server took too long to answer. Try again."
+        lower.startsWith("the server redirected") -> "That server redirected somewhere this app will not follow."
+        lower.startsWith("the server is rate limiting") -> text.replaceFirstChar { it.uppercase() }
         text.isEmpty() -> "Something went wrong. The log has the detail."
         else -> text.substringBefore(": ").replaceFirstChar { it.uppercase() }
     }
@@ -212,6 +216,10 @@ class MainActivity : ComponentActivity() {
         // The platform's own words for a failure, shown under the sentence. Decision 056 asks for
         // them: a person told the refusal and its reason can act, one told only a summary cannot.
         var errorDetail by remember { mutableStateOf<String?>(null) }
+        // True while the last failure was the server's certificate. The refusal then governs the
+        // screen rather than sitting above it: a composer that invites a post to a server the app
+        // has just refused to talk to is the same defect as a button that cannot work.
+        var refused by remember { mutableStateOf(false) }
         var input by remember { mutableStateOf("") }
         var draft by remember { mutableStateOf("") }
         var mastodon by remember { mutableStateOf(false) }
@@ -227,6 +235,10 @@ class MainActivity : ComponentActivity() {
             if (!more) items.clear()
             for (i in 0 until fresh.length()) items.add(Item(id, fresh.getJSONObject(i)))
             cursor = if (page.isNull("next_cursor")) "" else page.getString("next_cursor")
+            // A page that arrived is the refusal being over, so the screen stops saying it is.
+            refused = false
+            error = null
+            errorDetail = null
         }
 
         fun guarded(where: String = "request", block: suspend () -> Unit) {
@@ -239,6 +251,8 @@ class MainActivity : ComponentActivity() {
                     val raw = e.message ?: e.toString()
                     error = plainProblem(raw, where)
                     errorDetail = plainDetail(raw)
+                    refused = raw.removePrefix("reason=").trim().lowercase()
+                        .startsWith("that server's certificate was refused")
                 }
             }
         }
@@ -451,16 +465,22 @@ class MainActivity : ComponentActivity() {
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
+                    enabled = !refused,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("What's happening?") },
                 )
                 Text(
-                    "Posting as " + (handleOf(accounts, active)?.let { "@$it" } ?: "no account"),
+                    if (refused) {
+                        // The reason is in the banner above; this line only says what it means here.
+                        "Posting is paused until the connection to this server works."
+                    } else {
+                        "Posting as " + (handleOf(accounts, active)?.let { "@$it" } ?: "no account")
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        enabled = draft.isNotBlank() && active != null,
+                        enabled = draft.isNotBlank() && active != null && !refused,
                         onClick = {
                             val id = active ?: return@Button
                             guarded("post") {
