@@ -157,6 +157,16 @@ fn jtis() -> impl FnMut() -> String {
 }
 
 /// A post as plain text, for apps that do not draw the rich text tree yet.
+/// The failure text as it may be written to a log: the same sentence, with anything shaped like a
+/// credential replaced by `<redacted>`.
+///
+/// This lives in the core rather than in each client because it is text logic, and because a test
+/// in the core runs in the gate on every change instead of needing a device or a network.
+#[uniffi::export]
+pub fn redacted_for_log(raw: String) -> String {
+    kokofeed_core::redacted_for_log(&raw)
+}
+
 #[uniffi::export]
 pub fn post_plain_text(post: String) -> Result<String, FfiError> {
     let post: Post = parse(&post, "the post")?;

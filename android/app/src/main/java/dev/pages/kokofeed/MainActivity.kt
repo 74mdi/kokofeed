@@ -53,6 +53,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.kokofeed_ffi.Kokofeed
 import uniffi.kokofeed_ffi.postPlainText
+import uniffi.kokofeed_ffi.redactedForLog
 
 private const val BLUESKY_CLIENT_ID = "https://kokofeed.pages.dev/oauth/client-metadata-android.json"
 private const val REDIRECT = "dev.pages.kokofeed:/oauth/callback"
@@ -62,23 +63,6 @@ private const val REDIRECT = "dev.pages.kokofeed:/oauth/callback"
  * The core writes in plain words, so the sentence is the part before the first colon; everything
  * after it, and anything unexpected, goes to the log where the detail belongs.
  */
-/**
- * The failure text as it may be written to the log: the same sentence, with anything that looks
- * like a credential taken out first. The core's own words are what makes this line useful, and a
- * line that carried a token would be worse than no line at all, so the shape decides rather than
- * the intent of whoever wrote the message.
- */
-internal fun redactedForLog(raw: String): String {
-    var text = raw
-    text = text.replace(Regex("(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]{8,}"), "$1<redacted>")
-    text = text.replace(
-        Regex("(?i)((?:access|refresh|id)_token|token|code|secret|password|authorization)([=:]\\s*)[^\\s&,;\"]{6,}"),
-        "$1$2<redacted>",
-    )
-    text = text.replace(Regex("[A-Za-z0-9._~+/=-]{40,}"), "<redacted>")
-    return text
-}
-
 private fun plainProblem(raw: String, where: String): String {
     Log.w("kokofeed", "problem: $where: ${redactedForLog(raw)}")
     val text = raw.removePrefix("reason=").trim()
