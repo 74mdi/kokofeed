@@ -75,6 +75,15 @@ private fun plainDetail(raw: String): String? {
 
 private fun plainProblem(raw: String, where: String): String {
     Log.w("kokofeed", "problem: $where: ${redactedForLog(raw)}")
+    return adviceSentence(raw)
+}
+
+/**
+ * The sentence for a failure, without the log call, so a test can hold every branch to its own
+ * words. Decision 057: a branch that never fires is invisible when a plausible fallback prints
+ * something close, so each branch is tested for something only it produces.
+ */
+internal fun adviceSentence(raw: String): String {
     val text = raw.removePrefix("reason=").trim()
     // The core writes these sentences with a capital, and the checks below are in lower case, so
     // matching on the text as it arrives never fired: every failure fell through to the last line,
