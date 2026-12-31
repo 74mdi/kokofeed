@@ -14,28 +14,57 @@ pub struct NativeTransport {
 }
 
 fn build(policy: Policy) -> Result<reqwest::Client, NetError> {
+    builder(policy).build().map_err(unreachable)
+}
+
+fn builder(policy: Policy) -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .redirect(policy)
         .https_only(true)
         .connect_timeout(Duration::from_secs(10))
         .no_proxy()
-        .build()
-        .map_err(|e| NetError::Unreachable(e.to_string()))
+}
+
+fn unreachable(e: reqwest::Error) -> NetError {
+    NetError::Unreachable(e.to_string())
+}
+
+/// The redirect policy both constructors use: five hops, and never to an address this app would
+/// refuse to call directly.
+fn follow_policy() -> Policy {
+    Policy::custom(|attempt| {
+        if attempt.previous().len() >= 5 || parse_public_https(attempt.url().as_str()).is_err() {
+            attempt.stop()
+        } else {
+            attempt.follow()
+        }
+    })
 }
 
 impl NativeTransport {
+    /// A transport whose TLS is decided by a config built somewhere else.
+    ///
+    /// The config is built where the trust decision lives, not here, and it is cloned because the
+    /// two clients this transport keeps differ only in their redirect policy. Taking it as a value
+    /// rather than a path keeps this crate out of the certificate business.
+    pub fn with_tls(config: impl std::any::Any + Clone) -> Result<NativeTransport, NetError> {
+        let follow = follow_policy();
+        Ok(NativeTransport {
+            no_redirects: builder(Policy::none())
+                .tls_backend_preconfigured(config.clone())
+                .build()
+                .map_err(unreachable)?,
+            follows: builder(follow)
+                .tls_backend_preconfigured(config)
+                .build()
+                .map_err(unreachable)?,
+        })
+    }
+
     pub fn new() -> Result<NativeTransport, NetError> {
-        let follow = Policy::custom(|attempt| {
-            if attempt.previous().len() >= 5 || parse_public_https(attempt.url().as_str()).is_err()
-            {
-                attempt.stop()
-            } else {
-                attempt.follow()
-            }
-        });
         Ok(NativeTransport {
             no_redirects: build(Policy::none())?,
-            follows: build(follow)?,
+            follows: build(follow_policy())?,
         })
     }
 }
