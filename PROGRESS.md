@@ -435,3 +435,19 @@ The v0.1.22 linux asset was walked against a GoToSocial 0.22.6 server on the bui
 Then the walk stopped on a defect in this build. After one search the home timeline never came back. `docs/img/0.1.22-real-server-timeline-empty.png` is the window with an empty search field, both chips, "Posting as @koko@172.16.0.2", the stale People result and no posts. The server's own answer at that moment was 3 entries in koko's home timeline, the newest ana's post (id 01MB51V1RKX1JT5Q4NVTRNDV12), so the client had the posts and did not draw them. The cause is in `kokofeed-client/src/app.rs`: the search page was kept in `results` and drawn whenever it was there, the home timeline only in the other branch, and nothing ever set it back to none. One search hid the timeline for the rest of the session, and only a restart brought it back.
 
 44bd9ac answers that and the account defect the same walk found. The window now decides once which page to draw: the search results only while the field still holds the query that produced them, the timeline otherwise. An account chip's label chooses the account instead of removing it, removal has its own control with a confirm, the timeline and the composer follow the chosen account, and a switch takes the old account's page, timeline, open thread, profile and unposted draft with it. The draft waits for the account it was written for, so switching back returns it. Not framed yet: this change has not been through a window, and its frame comes from the build of its own release.
+
+### The switch, the confirm and the search, on the published 0.1.23 binary
+
+Six frames from the published v0.1.23 linux asset, tarball sha256 `5998d51c05d79e67686d93bcdb03d7f9b018934ffb9aa0d64fe092d72e4dad40`, against the GoToSocial server with koko and ana signed in, both held in the same window.
+
+`docs/img/0.1.23-koko-timeline-ana-post.png`: koko's home timeline with ana's post at the top, the composer reading "Posting as @koko@172.16.0.2", and koko's chip drawn in the primary style with ana's beside it. This is the frame the 0.1.22 walk could not take, because one search had hidden the timeline for the rest of that session.
+
+`docs/img/0.1.23-switch-to-ana.png`: a draft typed in the composer, then ana's label pressed. The timeline is ana's, the composer reads "Posting as @ana@172.16.0.2" and is empty, and ana's chip is the primary one. The draft did not follow the account.
+
+`docs/img/0.1.23-switch-back-koko-draft.png`: koko's label pressed again. koko's timeline is back with ana's post in it, and the draft "draft written as koko" is back in the composer, which reads "Posting as @koko@172.16.0.2".
+
+`docs/img/0.1.23-remove-confirm.png`: ana's own "x" pressed. The row reads "Remove @ana@172.16.0.2 from this window?" with Remove and Keep, and both accounts are still held. Keep was pressed afterwards and both chips stayed.
+
+`docs/img/0.1.23-search-results.png` and `docs/img/0.1.23-search-cleared-timeline-back.png`: the search "ana" answered with the person, and then the field emptied with the same window showing the home timeline again, no Refresh and no restart. That is the defect of 0.1.22 answered in a window.
+
+Not proved by these frames: a restart returning the chosen account, though the choice is written to the preferences file, and anything about the three clients that still have no switch.
