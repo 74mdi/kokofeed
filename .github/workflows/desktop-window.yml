@@ -198,7 +198,10 @@ jobs:
           sleep 1
           cliclick "t:no-such-host.invalid"
           sleep 1
-          cliclick kp:return
+          # Enter did not submit on this runner; the frame showed the text in the field and the
+          # button enabled, so the press goes on the button itself, at the row the text frame
+          # showed it on.
+          cliclick "c:$((x + 57)),$((y + 386))"
           sleep 14
           screencapture -x -R"$x,$y,900,1000" "$RUNNER_TEMP/macos-address-line.png" || screencapture -x "$RUNNER_TEMP/macos-address-line.png"
           if cmp -s "$RUNNER_TEMP/macos-address-line.png" "$RUNNER_TEMP/macos-line-cleared.png"; then
