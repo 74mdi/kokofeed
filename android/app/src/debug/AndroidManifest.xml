@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug builds only. The Android walk runs against a fixture whose certificate is installed
+         as a user certificate, and an app targeting a modern API does not trust user certificates
+         unless it says so here. A release build has no such file, so it trusts the system store
+         and nothing else. -->
+    <application android:networkSecurityConfig="@xml/network_security_config" />
+</manifest>

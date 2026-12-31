@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only, and this file replaces the one the rustls-platform-verifier dependency ships:
+  a build has one network security config, and the app's own wins over the library's. That is the
+  point here (the walk trusts a user certificate, which a release build never does), and it costs
+  the dependency's cleartext exceptions for public certificate revocation lists, which only matter
+  when a public certificate is being checked. A debug build against a public server that needs a
+  cleartext CRL fetch would notice; nothing else does.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
