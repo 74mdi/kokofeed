@@ -17,6 +17,7 @@ mod merge;
 mod people;
 mod redact;
 mod secrets;
+mod trust;
 
 pub use accounts::{AccountBook, CoreError, Credentials};
 pub use hub::{Entropy, Hub, Interaction, Outgoing, UnifiedHome};
@@ -24,6 +25,10 @@ pub use merge::{merge_home, MergedItem, MergedPage};
 pub use people::{Relation, SearchPage};
 pub use redact::redacted_for_log;
 pub use secrets::{FileSecrets, MemorySecrets, SecretError, SecretStore};
+pub use trust::{
+    decide, grouped, is_fingerprint, Decision, Presented, TrustError, TrustFile, TrustedCert,
+    FINGERPRINT_HEX,
+};
 
 #[cfg(test)]
 mod tests;
