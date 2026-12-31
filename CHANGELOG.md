@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.23
+
+An account chip switches accounts, and a search no longer hides the timeline.
+
+- The label on an account chip was the delete target: every chip was one button whose whole surface removed that account, so pressing a name to use it dropped the sign-in. The label now chooses the account, the chosen chip draws in the primary style so the active account is visible without a press, and removal has its own control beside it that asks before it acts.
+- The timeline, the composer and every request follow the chosen account instead of always the first one held. A switch takes the old account's page, timeline, open thread and profile with it, and an unposted draft waits for the account it was written for, so switching back returns it and switching away cannot post it as someone else.
+- The choice is written to the preferences file and survives a restart.
+- After one search the home timeline never came back: the search page was drawn whenever one was held, the timeline only in the other branch, and nothing ever cleared it. The window now draws the search page only while the field still holds the query that produced it, so emptying the field brings the timeline back.
+
+Not proven in this release:
+
+- The switch, the confirm and the frames for both, until the published binary is walked.
+- Android, iOS and the web client still act as their first account and have no switch. They are next in that order: Android, then the web, then iOS when it can be built.
+- Everything the previous releases listed as not proven still stands.
+
 ## 0.1.22
 
 A follow that is waiting to be approved says so.
