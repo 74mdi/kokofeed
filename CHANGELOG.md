@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.24
+
+A second account can be added on Android, and the composer is what the app opens on.
+
+- The sign-in form was drawn only when no account was signed in, so on a phone holding one account the only way to reach another was to remove the first. The chips, the switch and the per-account draft were all built for more than one account and the way in was missing. An `Add account` control beside the chips now opens the same form beside the account that is already signed in, and a finished sign-in or `Cancel` closes it.
+- The theme tokens took the whole top of a phone screen, which put the composer, the `Post` button and the `Posting as` line below the fold: the app opened looking like a theme editor. On a phone the panel now sits behind an `Appearance` control that is itself in the first screenful, and opening it shows every token at full size with `Hide appearance` under it. Nothing was removed and nothing was squeezed. A window 600dp or wider keeps the panel visible, because the reason to fold it is space.
+- The address the sign-in opens is no longer written to the log. It was there so a harness could drive a sign-in by hand, and the harness reads the started intent instead.
+- The one line the app still writes about a failure now names the operation it happened in and cannot carry a credential: anything shaped like a token, a `Bearer` value, or a keyed value for `token`, `code`, `secret`, `password` or `authorization` is replaced before the line is written, and the decision is made by the shape rather than by whoever wrote the message. The function lives in the core with tests, so it runs in the gate on every change instead of needing a device.
+- Debug builds trust a certificate installed as a user certificate, and release builds do not. That is what makes a server on a private address walkable on a device at all; the release-side trust decision is still to come.
+
+Not proven in this release:
+
+- The walk of the published binary: the frames for the opening screen, the open appearance panel, and two accounts with the per-account draft are taken after it publishes, on the released build.
+- The web and iOS clients still act as one account. Android now adds and switches; those two are next.
+- Everything the previous releases listed as not proven still stands.
+
 ## 0.1.23
 
 An account chip switches accounts, and a search no longer hides the timeline.
