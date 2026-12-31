@@ -11,6 +11,7 @@
     )
 )]
 
+mod cert;
 mod client;
 mod error;
 #[cfg(feature = "native")]
@@ -20,6 +21,7 @@ pub mod testing;
 mod types;
 mod url_check;
 
+pub use cert::{classify, RefusalClass};
 pub use client::{Client, MAX_ATTEMPTS};
 pub use error::{advice_for, NetError};
 #[cfg(feature = "native")]
