@@ -265,6 +265,78 @@ impl TrustFile {
     }
 }
 
+/// Why a certificate could not be read.
+///
+/// The bytes arrive from whoever answered the connection, so every failure here is a refusal: no
+/// panic, no unwrap, and nothing read past what the parser accepted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeafError {
+    pub reason: String,
+}
+
+impl std::fmt::Display for LeafError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "this certificate could not be read: {}", self.reason)
+    }
+}
+
+impl std::error::Error for LeafError {}
+
+/// A certificate's own validity window, in seconds since the Unix epoch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Validity {
+    pub not_before: i64,
+    pub not_after: i64,
+}
+
+impl Validity {
+    pub fn contains(&self, now: i64) -> bool {
+        self.not_before <= now && now <= self.not_after
+    }
+}
+
+fn read(der: &[u8]) -> Result<x509_parser::certificate::X509Certificate<'_>, LeafError> {
+    use x509_parser::prelude::FromDer;
+    let (_, cert) =
+        x509_parser::certificate::X509Certificate::from_der(der).map_err(|error| LeafError {
+            reason: error.to_string(),
+        })?;
+    Ok(cert)
+}
+
+impl Presented {
+    /// The certificate a server presented, in the words the screen shows before anyone decides.
+    ///
+    /// The fingerprint is SHA-256 over the DER bytes, which is what a person compares and what a
+    /// stored entry holds. The names and dates are the parser's reading of the same bytes.
+    pub fn from_der(host: &str, port: u16, der: &[u8]) -> Result<Presented, LeafError> {
+        use sha2::{Digest, Sha256};
+        let cert = read(der)?;
+        let fingerprint = Sha256::digest(der)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+        Ok(Presented {
+            host: host.to_owned(),
+            port,
+            fingerprint,
+            subject: cert.subject().to_string(),
+            issuer: cert.issuer().to_string(),
+            not_before: cert.validity().not_before.to_string(),
+            not_after: cert.validity().not_after.to_string(),
+        })
+    }
+}
+
+/// The validity window of a certificate, for the checks the pin path does itself.
+pub fn validity_from_der(der: &[u8]) -> Result<Validity, LeafError> {
+    let cert = read(der)?;
+    Ok(Validity {
+        not_before: cert.validity().not_before.timestamp(),
+        not_after: cert.validity().not_after.timestamp(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -518,5 +590,52 @@ mod tests {
         assert!(is_fingerprint(PRINT));
         assert!(!is_fingerprint("dfd5"));
         assert!(!is_fingerprint(&"z".repeat(FINGERPRINT_HEX)));
+    }
+
+    /// The fixture CA's own DER, 817 bytes, exactly as the host holds it. Its SHA-256 is asserted
+    /// below and was taken with sha256sum over those same bytes, so a parser that reads the wrong
+    /// part of the certificate fails here rather than on a screen.
+    const FIXTURE_CA_DER: &[u8] = include_bytes!("../tests/fixtures/fixture-ca.der");
+
+    #[test]
+    fn a_real_certificate_is_read_into_the_words_the_screen_shows() {
+        assert_eq!(
+            FIXTURE_CA_DER.len(),
+            817,
+            "the fixture file is not the one named"
+        );
+        let shown =
+            Presented::from_der("172.16.0.2", 8443, FIXTURE_CA_DER).expect("read the fixture");
+        assert_eq!(
+            shown.fingerprint,
+            "61440233107919e4059314127296c8feac18328402de0a19c476a270cd727809"
+        );
+        assert!(
+            shown.subject.contains("Kokofeed Private Fixture CA"),
+            "{}",
+            shown.subject
+        );
+        assert_eq!(shown.subject, shown.issuer, "the fixture is self-signed");
+        assert!(shown.not_after.contains("2036"), "{}", shown.not_after);
+        assert_eq!(shown.host, "172.16.0.2");
+        assert_eq!(shown.port, 8443);
+    }
+
+    #[test]
+    fn the_validity_window_is_read_in_seconds() {
+        let window = validity_from_der(FIXTURE_CA_DER).expect("read the fixture");
+        assert!(window.contains(1_800_000_000), "{window:?}");
+        assert!(!window.contains(0), "{window:?}");
+        assert!(!window.contains(window.not_after + 1), "{window:?}");
+        assert!(window.not_after > window.not_before);
+    }
+
+    #[test]
+    fn bytes_that_are_not_a_certificate_are_refused_and_do_not_panic() {
+        assert!(Presented::from_der("172.16.0.2", 8443, &[]).is_err());
+        assert!(Presented::from_der("172.16.0.2", 8443, &[0x30, 0x82, 0xff, 0xff]).is_err());
+        let mut truncated = FIXTURE_CA_DER.to_vec();
+        truncated.truncate(200);
+        assert!(Presented::from_der("172.16.0.2", 8443, &truncated).is_err());
     }
 }

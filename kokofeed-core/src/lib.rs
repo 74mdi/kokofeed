@@ -26,8 +26,8 @@ pub use people::{Relation, SearchPage};
 pub use redact::redacted_for_log;
 pub use secrets::{FileSecrets, MemorySecrets, SecretError, SecretStore};
 pub use trust::{
-    decide, grouped, is_fingerprint, Decision, Presented, TrustError, TrustFile, TrustedCert,
-    FINGERPRINT_HEX,
+    decide, grouped, is_fingerprint, validity_from_der, Decision, LeafError, Presented, TrustError,
+    TrustFile, TrustedCert, Validity, FINGERPRINT_HEX,
 };
 
 #[cfg(test)]
