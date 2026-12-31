@@ -12,6 +12,12 @@
 //! Only the leaf is pinned. The rest of the chain is whatever the device trusts at that moment, so
 //! a changed intermediate is caught only by the device's own checks. A stored entry answers exactly
 //! one question: is the certificate this host presents the one the person accepted.
+//!
+//! Two dependencies are here for reading a certificate, and both are named rather than assumed:
+//! `x509-parser` because it returns a `Result` for every failure path instead of panicking on DER
+//! that a stranger wrote, and `sha2` for the print, which is already in the tree. The bytes are
+//! capped before they are parsed, since a certificate arrives from whoever answered the connection
+//! and nothing on the wire bounds its size.
 
 use std::fs;
 use std::io::Write;
@@ -295,7 +301,19 @@ impl Validity {
     }
 }
 
+/// The largest certificate this will read. A real leaf is under 2 KB and the fixture's is 817
+/// bytes; this leaves room for an unusual extension rather than for a stranger's file.
+pub const MAX_LEAF_BYTES: usize = 64 * 1024;
+
 fn read(der: &[u8]) -> Result<x509_parser::certificate::X509Certificate<'_>, LeafError> {
+    if der.len() > MAX_LEAF_BYTES {
+        return Err(LeafError {
+            reason: format!(
+                "it is {} bytes, over the {MAX_LEAF_BYTES} this will read",
+                der.len()
+            ),
+        });
+    }
     use x509_parser::prelude::FromDer;
     let (_, cert) =
         x509_parser::certificate::X509Certificate::from_der(der).map_err(|error| LeafError {
@@ -628,6 +646,17 @@ mod tests {
         assert!(!window.contains(0), "{window:?}");
         assert!(!window.contains(window.not_after + 1), "{window:?}");
         assert!(window.not_after > window.not_before);
+    }
+
+    #[test]
+    fn an_oversized_certificate_is_refused_before_it_is_parsed() {
+        let oversized = vec![0u8; MAX_LEAF_BYTES + 1];
+        let refused = Presented::from_der("172.16.0.2", 8443, &oversized);
+        assert!(refused.is_err());
+        assert!(validity_from_der(&oversized).is_err());
+        // Exactly the cap is not over it, so the reason there is the parse rather than the size.
+        let at_cap = vec![0u8; MAX_LEAF_BYTES];
+        assert!(Presented::from_der("172.16.0.2", 8443, &at_cap).is_err());
     }
 
     #[test]
