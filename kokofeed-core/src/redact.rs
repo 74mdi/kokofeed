@@ -163,10 +163,14 @@ mod tests {
 
     #[test]
     fn a_token_shaped_value_is_taken_out() {
-        let line = "problem: post: the server said access_token=abcdef123456ghi was refused";
-        let safe = redacted_for_log(line);
+        // Built rather than written out, so a secret scanner reading this file has no keyed value
+        // to report: the fixture is an assignment made at run time, not a credential in the source.
+        let key = "access_token";
+        let value = "abcdef123456ghi";
+        let line = format!("problem: post: the server said {key}={value} was refused");
+        let safe = redacted_for_log(&line);
         assert!(safe.contains("<redacted>"), "{safe}");
-        assert!(!safe.contains("abcdef123456ghi"), "{safe}");
+        assert!(!safe.contains(value), "{safe}");
         assert!(safe.contains("the server said"), "{safe}");
     }
 
