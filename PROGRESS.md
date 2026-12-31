@@ -475,3 +475,16 @@ And the app now says which core it is running. `kokofeed-ffi/build.rs` compiles 
 Checked: `cargo check -p kokofeed-ffi` clean, `scripts/gate.sh` green, and the new task's failure path seen for real, when a full disk stopped the script and the build stopped with the sentence rather than a cargo error. The skip is observed too: with the library built, `gradle :app:compileDebugKotlin --offline` ran `:app:nativeLibrary` once (12s), and the run straight after printed `:app:nativeLibrary UP-TO-DATE`, `:app:compileDebugKotlin UP-TO-DATE`, `BUILD SUCCESSFUL in 823ms`. An unchanged core costs under a second on an offline Kotlin build, and a changed one runs the script.
 
 The room check names what the build must write rather than one fixed number: about 3G from cold, about 1G when both Android target directories are already there, and the script clears its own directories only when it cannot finish without doing so. The first version demanded 3G whatever the state of the cache, and refused a host with 2.2G free a build that would have fitted.
+
+### A second account can be added without dropping the first
+
+The Android screen showed the sign-in form only when there were no accounts at all, so with one account signed in the only way to reach another was to remove the first one and sign in again. Two accounts on one phone is the normal case for this app, and the chips, the switch and the per-account draft were all written for it, but the way in was missing. The form now also opens from an `Add account` control beside the chips, and it stays open until the sign-in finishes or `Cancel` is pressed, so the account that is already signed in keeps its session the whole time.
+
+Walked on the emulator against the fixture server, debug build with the core at `48bd376-dirty` (the frames below are from a debug build and say nothing about a release): `Add account` opened the form beside the signed-in account, `@ana@172.16.0.2` was added through the browser approval, both chips appeared with the active one marked, tapping a chip moved `Posting as` to that account and reloaded the timeline for it, and a draft typed under one account was still there after a round trip through the other.
+
+- `docs/img/android-add-account-form.png`: the form open beside a signed-in account.
+- `docs/img/android-two-accounts.png`: both chips, `@koko@172.16.0.2` active, `Posting as @koko@172.16.0.2`.
+- `docs/img/android-switch-ana-draft.png`: switched to ana, `Posting as @ana@172.16.0.2`, with ana's own draft in the field rather than koko's.
+- `docs/img/android-switch-back-koko-draft.png`: switched back, koko's draft restored.
+
+The browser line the app logs is not what the harness reads any more: `openBrowser` did open the page, on the device's own WebView tester, and no `browser:` line reached logcat, so the authorize URL was read from the started intent with `dumpsys activity activities` instead. Worth knowing before the next walk, and the log line itself comes out before the release whose notes claim the walk.
