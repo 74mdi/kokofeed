@@ -501,3 +501,20 @@ On a phone the panel now sits behind an `Appearance` control that is itself in t
 Both frames are from the debug build with core `48bd376-dirty`.
 
 The address the sign-in opens is no longer written to the log. It was there so a harness could drive a sign-in by hand, and the harness reads the started intent instead, so the line has no reader and a release should not carry an address in logcat.
+
+### The released 0.1.24 binary, walked on the emulator
+
+The APK published with v0.1.24 is `kokofeed-v0.1.24-android.apk`, SHA-256 `dfd5a0ff004ca05df6f440ed3c70801ebf6576171efef668b75139781d83d62c`, matching `SHA256SUMS` in the same release. Every frame below was taken on that binary on the emulator, against the fixture GoToSocial server on 172.16.0.2:8443, with the fixture CA installed as a user certificate. The appearance panel prints `core daca08e`, which is the tag's commit, so the library under the frames is the released one rather than a local build.
+
+- `docs/img/0.1.24-release-signin.png`: the opening screen with no account, the `Appearance` control folded above the sign-in form.
+- `docs/img/0.1.24-release-add-account.png`: `Add account` opened beside the account already signed in, with `Cancel`.
+- `docs/img/0.1.24-release-two-accounts.png`: `@koko@172.16.0.2` active and `@ana@172.16.0.2` added, both with their own remove control.
+- `docs/img/0.1.24-release-switch-ana.png`: switched to ana, `Posting as @ana@172.16.0.2`.
+- `docs/img/0.1.24-release-appearance-open.png`: the panel opened from the control, every token at full size, `Hide appearance` under it, and `core daca08e`.
+- `docs/img/0.1.24-release-draft-ana.png` and `-draft-koko.png`: each account's own unposted text after a switch away and back. The koko frame shows the text twice because the harness typed it twice while the field already held it; the app restored what was there and accepted the typing after it, which is the same harness fault as the earlier walk and not the app appending on a switch.
+
+Two things the walk showed that the release notes did not claim, and both matter:
+
+The release build signs in to a server whose CA is installed as a user certificate. The reasoning before this walk was that release trust comes from the rustls-platform-verifier AAR and would refuse it. The observation is the opposite: the authorize page opened in the device browser, the callback was answered, the token exchange completed in the app, and the timeline loaded. The likely mechanism is that the Rust client's platform verifier reads Android's own CA store, which includes certificates the person installed, so the network security config in the manifest is not what decides this path. That has not been proved yet, and until it is, the honest statement is that a release build trusts a user-installed CA on this device and the mechanism is unknown.
+
+The account chips scroll horizontally, so with two accounts the second chip is cut off at the right edge of the screen. It can be reached by scrolling that row, but the state it shows is the account you are posting as, and half of it is off-screen on a 720 pixel wide device.
