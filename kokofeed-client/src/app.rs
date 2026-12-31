@@ -1472,6 +1472,9 @@ signing in again.",
             ]
             .spacing(self.spaced(8)),
         );
+        if let Some(note) = pending_note(&person.viewer) {
+            list = list.push(self.words(note).size(self.scaled(11)).color(dim));
+        }
         for (index, post) in open.posts.iter().enumerate() {
             list = list.push(self.post_view(Slot::Profile(index), post, dim));
         }
@@ -1979,6 +1982,16 @@ fn follow_choice(viewer: &ProfileViewer) -> (&'static str, Relation) {
     }
 }
 
+/// The line under the button when the follow is a request the account has not accepted yet, so a
+/// button that changed its name is not the only sign of what happened. Nothing once it is accepted.
+fn pending_note(viewer: &ProfileViewer) -> Option<&'static str> {
+    if viewer.requested && !viewer.following {
+        Some("This account has to approve the request before the follow counts.")
+    } else {
+        None
+    }
+}
+
 /// Every post in a thread in reading order, with how deep it sits: the chain above the post, the
 /// post itself, then the replies under it, depth first.
 fn flatten_thread(thread: &Thread) -> Vec<(u8, ThreadNode)> {
@@ -2331,6 +2344,28 @@ mod follow_tests {
             ..ProfileViewer::default()
         };
         assert_eq!(follow_choice(&viewer), ("unfollow", Relation::Unfollow));
+    }
+
+    #[test]
+    fn a_pending_request_says_the_account_has_to_approve_it() {
+        let viewer = ProfileViewer {
+            requested: true,
+            ..ProfileViewer::default()
+        };
+        assert_eq!(
+            pending_note(&viewer),
+            Some("This account has to approve the request before the follow counts.")
+        );
+    }
+
+    #[test]
+    fn an_accepted_follow_has_no_note_under_the_button() {
+        let viewer = ProfileViewer {
+            following: true,
+            ..ProfileViewer::default()
+        };
+        assert_eq!(pending_note(&viewer), None);
+        assert_eq!(pending_note(&ProfileViewer::default()), None);
     }
 
     #[test]
