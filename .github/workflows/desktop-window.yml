@@ -187,13 +187,22 @@ jobs:
           cliclick "c:$((x + 541)),$((y + 207))"
           sleep 3
           screencapture -x -R"$x,$y,900,1000" "$RUNNER_TEMP/macos-line-cleared.png" || screencapture -x "$RUNNER_TEMP/macos-line-cleared.png"
-          # The second failure shape needs no typing: with nothing typed Continue has something to
-          # refuse. The frame is compared with the one before it so a missed click fails the job.
-          cliclick "c:$((x + 57)),$((y + 430))"
-          sleep 5
-          screencapture -x -R"$x,$y,900,1000" "$RUNNER_TEMP/macos-empty-signin-line.png" || screencapture -x "$RUNNER_TEMP/macos-empty-signin-line.png"
-          if cmp -s "$RUNNER_TEMP/macos-empty-signin-line.png" "$RUNNER_TEMP/macos-line-cleared.png"; then
-            echo "::error::the empty sign-in frame is the frame before it, so the click missed"; exit 1
+          # The second failure shape: a server name that does not exist, asked for on the Mastodon
+          # tab. After the Export press the status line is one line, so the sign-in block sits
+          # higher than it did for the Import press: the tab row is at y 310 and the field at 349
+          # in that layout. Enter submits, so no button position is guessed. The frame is compared
+          # with the one before it so a run where nothing was typed fails instead of publishing.
+          cliclick "c:$((x + 154)),$((y + 310))"
+          sleep 2
+          cliclick "c:$((x + 319)),$((y + 349))"
+          sleep 1
+          cliclick "t:no-such-host.invalid"
+          sleep 1
+          cliclick kp:return
+          sleep 14
+          screencapture -x -R"$x,$y,900,1000" "$RUNNER_TEMP/macos-address-line.png" || screencapture -x "$RUNNER_TEMP/macos-address-line.png"
+          if cmp -s "$RUNNER_TEMP/macos-address-line.png" "$RUNNER_TEMP/macos-line-cleared.png"; then
+            echo "::error::the address frame is the frame before it, so nothing was typed"; exit 1
           fi
           ls -l "$RUNNER_TEMP"/*.png
           kill "$app" 2>/dev/null || true
@@ -204,5 +213,5 @@ jobs:
           path: |
             ${{ runner.temp }}/macos-error-line.png
             ${{ runner.temp }}/macos-line-cleared.png
-            ${{ runner.temp }}/macos-empty-signin-line.png
+            ${{ runner.temp }}/macos-address-line.png
           if-no-files-found: warn
