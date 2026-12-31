@@ -21,7 +21,7 @@ pub mod testing;
 mod types;
 mod url_check;
 
-pub use cert::{classify, RefusalClass};
+pub use cert::{classify, Refusal, RefusalClass};
 pub use client::{Client, MAX_ATTEMPTS};
 pub use error::{advice_for, NetError};
 #[cfg(feature = "native")]

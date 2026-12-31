@@ -9,6 +9,10 @@
 //! `NotValidForName`, `Revoked`, `BadSignature`), never on the wrapper around it. The wrapper is
 //! another crate's words and a dependency bump can reword it without a change here, so anything the
 //! token reader does not recognise is `Unnamed`, and the app refuses an unnamed refusal.
+//!
+//! One line can carry more than one class: an expired intermediate under an unknown root says both.
+//! That is not a tie to break but a chain with two problems, so it is `Ambiguous` and refused. The
+//! answer to ambiguity is the same as the answer to silence.
 
 /// What kind of refusal the platform reported.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,8 +25,22 @@ pub enum RefusalClass {
     NameMismatch,
     Revoked,
     Unreadable,
+    /// More than one class was named, so the chain has more than one problem. Refused.
+    Ambiguous,
     /// A refusal whose kind could not be named. Refused, and said so.
     Unnamed,
+}
+
+/// One refusal: the class, every other class the same line named, and the platform's own words.
+///
+/// The words travel with the class because the screen shows them under the headline. One parse,
+/// one value, so the sentence and the reason can never come from different readings of the line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    pub class: RefusalClass,
+    /// Every class the line named, in the order the tokens appear. Empty for `Unnamed`.
+    pub also: Vec<RefusalClass>,
+    pub words: String,
 }
 
 /// The tokens, longest and most specific first, because `NotValidForName` and `NotValidYet` share a
@@ -37,21 +55,52 @@ const TOKENS: &[(&str, RefusalClass)] = &[
     ("expired", RefusalClass::Expired),
 ];
 
-/// The class of a refusal, from the text the platform produced.
-pub fn classify(text: &str) -> RefusalClass {
+/// The refusal a line describes, with the line kept beside it.
+pub fn classify(text: &str) -> Refusal {
     let lower = text.to_ascii_lowercase();
-    for (token, class) in TOKENS {
-        if lower.contains(token) {
-            return *class;
+    let mut found: Vec<RefusalClass> = Vec::new();
+    let mut rest = lower.as_str();
+    let mut consumed = 0;
+    while consumed < lower.len() {
+        let mut earliest: Option<(usize, RefusalClass, usize)> = None;
+        for (token, class) in TOKENS {
+            if let Some(at) = rest.find(token) {
+                let better = match earliest {
+                    None => true,
+                    Some((best, _, best_len)) => {
+                        at < best || (at == best && token.len() > best_len)
+                    }
+                };
+                if better {
+                    earliest = Some((at, *class, token.len()));
+                }
+            }
         }
+        let Some((at, class, len)) = earliest else {
+            break;
+        };
+        if !found.contains(&class) {
+            found.push(class);
+        }
+        consumed += at + len;
+        rest = lower.get(consumed..).unwrap_or("");
     }
-    RefusalClass::Unnamed
+    let (class, also) = match found.len() {
+        0 => (RefusalClass::Unnamed, Vec::new()),
+        1 => (found[0], Vec::new()),
+        _ => (RefusalClass::Ambiguous, found),
+    };
+    Refusal {
+        class,
+        also,
+        words: text.to_owned(),
+    }
 }
 
-impl RefusalClass {
-    /// Whether a saved certificate may answer this refusal. One class, deliberately.
-    pub fn may_be_answered_by_a_saved_certificate(self) -> bool {
-        matches!(self, RefusalClass::UntrustedIssuer)
+impl Refusal {
+    /// Whether a saved certificate may answer this refusal. One class, alone, deliberately.
+    pub fn may_be_answered_by_a_saved_certificate(&self) -> bool {
+        self.class == RefusalClass::UntrustedIssuer && self.also.is_empty()
     }
 }
 
@@ -60,44 +109,48 @@ mod tests {
     use super::*;
 
     /// The app's own redacted log line, verbatim, from the walk on 31 December 2026 at 20:23Z: the
-    /// fixture CA removed from the device and Refresh pressed on the released debug build. Kept
-    /// exactly as it arrived, because a dependency that renames the class should fail a test here
-    /// rather than a person's screen.
+    /// fixture CA removed from the device and Refresh pressed on the debug build. Kept exactly as
+    /// it arrived, because a dependency that renames the class should fail a test here rather than
+    /// a person's screen.
     const OBSERVED_UNKNOWN_ISSUER: &str = "reason=That server's certificate was refused: error \
         sending request: client error (Connect): invalid peer certificate: UnknownIssuer";
 
     #[test]
     fn the_line_the_platform_printed_is_an_untrusted_issuer() {
-        assert_eq!(
-            classify(OBSERVED_UNKNOWN_ISSUER),
-            RefusalClass::UntrustedIssuer
-        );
-        assert!(classify(OBSERVED_UNKNOWN_ISSUER).may_be_answered_by_a_saved_certificate());
+        let refusal = classify(OBSERVED_UNKNOWN_ISSUER);
+        assert_eq!(refusal.class, RefusalClass::UntrustedIssuer);
+        assert!(refusal.also.is_empty());
+        assert!(refusal.may_be_answered_by_a_saved_certificate());
+        assert_eq!(refusal.words, OBSERVED_UNKNOWN_ISSUER);
     }
 
     #[test]
     fn a_reworded_wrapper_around_the_same_token_is_the_same_class() {
-        let reworded = "invalid peer certificate: UnknownIssuer";
-        assert_eq!(classify(reworded), RefusalClass::UntrustedIssuer);
-        let other = "tls handshake failed: certificate error: UnknownIssuer (os error 1)";
-        assert_eq!(classify(other), RefusalClass::UntrustedIssuer);
+        assert_eq!(
+            classify("invalid peer certificate: UnknownIssuer").class,
+            RefusalClass::UntrustedIssuer
+        );
+        assert_eq!(
+            classify("tls handshake failed: certificate error: UnknownIssuer (os error 1)").class,
+            RefusalClass::UntrustedIssuer
+        );
     }
 
     #[test]
     fn expiry_is_its_own_class_and_nothing_may_answer_it() {
-        let class = classify("invalid peer certificate: Expired");
-        assert_eq!(class, RefusalClass::Expired);
-        assert!(!class.may_be_answered_by_a_saved_certificate());
+        let refusal = classify("invalid peer certificate: Expired");
+        assert_eq!(refusal.class, RefusalClass::Expired);
+        assert!(!refusal.may_be_answered_by_a_saved_certificate());
     }
 
     #[test]
     fn a_name_that_does_not_match_is_not_read_as_a_date() {
         assert_eq!(
-            classify("invalid peer certificate: NotValidForName"),
+            classify("invalid peer certificate: NotValidForName").class,
             RefusalClass::NameMismatch
         );
         assert_eq!(
-            classify("invalid peer certificate: NotValidYet"),
+            classify("invalid peer certificate: NotValidYet").class,
             RefusalClass::NotYetValid
         );
     }
@@ -105,38 +158,59 @@ mod tests {
     #[test]
     fn revocation_and_a_bad_signature_are_refused_and_named() {
         assert_eq!(
-            classify("invalid peer certificate: Revoked"),
+            classify("invalid peer certificate: Revoked").class,
             RefusalClass::Revoked
         );
         assert_eq!(
-            classify("invalid peer certificate: BadSignature"),
+            classify("invalid peer certificate: BadSignature").class,
             RefusalClass::Unreadable
         );
-        assert!(!RefusalClass::Revoked.may_be_answered_by_a_saved_certificate());
-        assert!(!RefusalClass::Unreadable.may_be_answered_by_a_saved_certificate());
     }
 
     #[test]
     fn words_that_name_no_class_are_unnamed_and_refused() {
-        let class = classify("certificate problem: the far end hung up");
-        assert_eq!(class, RefusalClass::Unnamed);
-        assert!(!class.may_be_answered_by_a_saved_certificate());
+        let refusal = classify("certificate problem: the far end hung up");
+        assert_eq!(refusal.class, RefusalClass::Unnamed);
+        assert!(refusal.also.is_empty());
+        assert!(!refusal.may_be_answered_by_a_saved_certificate());
     }
 
     #[test]
-    fn only_the_untrusted_issuer_class_may_be_answered() {
-        let answerable: Vec<RefusalClass> = [
-            RefusalClass::UntrustedIssuer,
-            RefusalClass::Expired,
-            RefusalClass::NotYetValid,
-            RefusalClass::NameMismatch,
-            RefusalClass::Revoked,
-            RefusalClass::Unreadable,
-            RefusalClass::Unnamed,
-        ]
-        .into_iter()
-        .filter(|class| class.may_be_answered_by_a_saved_certificate())
-        .collect();
-        assert_eq!(answerable, vec![RefusalClass::UntrustedIssuer]);
+    fn a_chain_with_two_problems_is_ambiguous_and_refused() {
+        // An expired intermediate under an unknown root: both classes in one line, and neither
+        // may be answered, because a saved certificate for the leaf says nothing about either.
+        let refusal = classify("invalid peer certificate: Expired: UnknownIssuer");
+        assert_eq!(refusal.class, RefusalClass::Ambiguous);
+        assert_eq!(
+            refusal.also,
+            vec![RefusalClass::Expired, RefusalClass::UntrustedIssuer]
+        );
+        assert!(!refusal.may_be_answered_by_a_saved_certificate());
+    }
+
+    #[test]
+    fn the_same_class_named_twice_is_still_one_problem() {
+        let refusal = classify("UnknownIssuer: invalid peer certificate: UnknownIssuer");
+        assert_eq!(refusal.class, RefusalClass::UntrustedIssuer);
+        assert!(refusal.also.is_empty());
+    }
+
+    #[test]
+    fn only_the_untrusted_issuer_class_alone_may_be_answered() {
+        let cases = [
+            "invalid peer certificate: UnknownIssuer",
+            "invalid peer certificate: Expired",
+            "invalid peer certificate: NotValidYet",
+            "invalid peer certificate: NotValidForName",
+            "invalid peer certificate: Revoked",
+            "invalid peer certificate: BadSignature",
+            "invalid peer certificate: Expired: UnknownIssuer",
+            "nothing to see here",
+        ];
+        let answerable: Vec<&str> = cases
+            .into_iter()
+            .filter(|line| classify(line).may_be_answered_by_a_saved_certificate())
+            .collect();
+        assert_eq!(answerable, vec!["invalid peer certificate: UnknownIssuer"]);
     }
 }
