@@ -148,6 +148,9 @@ data class Appearance(
     val font: String = "mono",
     val density: String = "comfortable",
     val lines: String = "normal",
+    /// The account the screen last acted as, by its id. Null until a person chooses one, and a
+    /// choice whose account is gone falls back to the first account held.
+    val active: String? = null,
 )
 
 private const val PREFS = "kokofeed"
@@ -158,6 +161,7 @@ private const val KEY_SCALE = "scale"
 private const val KEY_FONT = "font"
 private const val KEY_DENSITY = "density"
 private const val KEY_LINES = "lines"
+private const val KEY_ACTIVE = "active"
 
 fun loadAppearance(context: Context): Appearance {
     val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -168,7 +172,8 @@ fun loadAppearance(context: Context): Appearance {
     val font = saved.getString(KEY_FONT, null)?.takeIf { it in FONTS } ?: "mono"
     val density = saved.getString(KEY_DENSITY, null)?.takeIf { DENSITIES.containsKey(it) } ?: "comfortable"
     val lines = saved.getString(KEY_LINES, null)?.takeIf { LINES.containsKey(it) } ?: "normal"
-    return Appearance(theme, accent, shape, scale, font, density, lines)
+    val active = saved.getString(KEY_ACTIVE, null)
+    return Appearance(theme, accent, shape, scale, font, density, lines, active)
 }
 
 fun saveAppearance(context: Context, appearance: Appearance) {
@@ -181,6 +186,7 @@ fun saveAppearance(context: Context, appearance: Appearance) {
         .putString(KEY_DENSITY, appearance.density)
         .putString(KEY_LINES, appearance.lines)
         .putString(KEY_ACCENT, appearance.accent)
+        .putString(KEY_ACTIVE, appearance.active)
         .apply()
 }
 

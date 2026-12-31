@@ -32,11 +32,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -72,6 +74,38 @@ private fun plainProblem(raw: String): String {
         text.isEmpty() -> "Something went wrong. The log has the detail."
         else -> text.substringBefore(": ").replaceFirstChar { it.uppercase() }
     }
+}
+
+/**
+ * The account the screen acts as: the saved choice while that account is still held, the first
+ * one held otherwise. One rule for the whole screen, so a removal can never leave it with nothing
+ * to act as.
+ */
+internal fun pickActive(ids: List<String>, saved: String?): String? =
+    ids.firstOrNull { it == saved } ?: ids.firstOrNull()
+
+/**
+ * Whether the screen draws the search answer: only while the field still holds the query that
+ * produced it. Emptying the field is not searching, so the timeline shows again, and a new query
+ * never inherits the previous answer.
+ */
+internal fun showsSearchPage(search: String, resultsFor: String): Boolean {
+    val query = search.trim()
+    return query.isNotEmpty() && query == resultsFor.trim()
+}
+
+/** The ids the account list holds, in the order the core returned them. */
+internal fun idsOf(accounts: JSONArray): List<String> =
+    (0 until accounts.length()).map { accounts.getJSONObject(it).getString("id") }
+
+/** The handle for an account id, or null when that account is not held. */
+internal fun handleOf(accounts: JSONArray, id: String?): String? {
+    if (id == null) return null
+    for (i in 0 until accounts.length()) {
+        val row = accounts.getJSONObject(i)
+        if (row.getString("id") == id) return row.getString("handle")
+    }
+    return null
 }
 
 /** One signed-in account's post, kept as the JSON the core gave us so we can hand it back. */
@@ -137,8 +171,17 @@ class MainActivity : ComponentActivity() {
         var appearance by remember { mutableStateOf(loadAppearance(context)) }
         val scope = rememberCoroutineScope()
         val items = remember { mutableStateListOf<Item>() }
-        var cursors by remember { mutableStateOf("") }
+        var cursor by remember { mutableStateOf("") }
         var accounts by remember { mutableStateOf(JSONArray(app.accounts())) }
+        var active by remember { mutableStateOf(pickActive(idsOf(accounts), appearance.active)) }
+        // Text typed under an account and not posted yet, kept per account so a switch never
+        // carries a draft across and switching back returns it.
+        val drafts = remember { mutableStateMapOf<String, String>() }
+        var confirmRemove by remember { mutableStateOf<String?>(null) }
+        var search by remember { mutableStateOf("") }
+        var results by remember { mutableStateOf<JSONObject?>(null) }
+        var resultsFor by remember { mutableStateOf("") }
+        var searching by remember { mutableStateOf(false) }
         var waiting by remember { mutableStateOf(PendingSignIn.which) }
         var error by remember { mutableStateOf(tlsProblem) }
         var input by remember { mutableStateOf("") }
@@ -146,16 +189,12 @@ class MainActivity : ComponentActivity() {
         var mastodon by remember { mutableStateOf(false) }
 
         suspend fun load(more: Boolean) {
-            val home = JSONObject(app.home(if (more) cursors else ""))
-            val fresh = home.getJSONArray("items")
+            val id = active ?: return
+            val page = JSONObject(app.feed(id, "{\"kind\":\"home\"}", if (more && cursor.isNotEmpty()) cursor else null))
+            val fresh = page.getJSONArray("posts")
             if (!more) items.clear()
-            for (i in 0 until fresh.length()) {
-                val row = fresh.getJSONObject(i)
-                items.add(Item(row.getString("account"), row.getJSONObject("post")))
-            }
-            cursors = home.getJSONObject("cursors").toString()
-            val failures = home.getJSONArray("failures")
-            if (failures.length() > 0) error = plainProblem(failures.getJSONObject(0).getString("message"))
+            for (i in 0 until fresh.length()) items.add(Item(id, fresh.getJSONObject(i)))
+            cursor = if (page.isNull("next_cursor")) "" else page.getString("next_cursor")
         }
 
         fun guarded(block: suspend () -> Unit) {
@@ -170,8 +209,62 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        LaunchedEffect(accounts.length()) {
-            if (accounts.length() > 0) guarded { load(false) }
+        fun choose(id: String) {
+            if (id == active) return
+            val current = active
+            if (current != null) {
+                if (draft.isBlank()) drafts.remove(current) else drafts[current] = draft
+            }
+            draft = drafts.remove(id) ?: ""
+            active = id
+            appearance = appearance.copy(active = id)
+            saveAppearance(context, appearance)
+            items.clear()
+            cursor = ""
+            search = ""
+            results = null
+            resultsFor = ""
+            confirmRemove = null
+        }
+
+        fun removeAccount(id: String) {
+            guarded {
+                app.removeAccount(id)
+                accounts = JSONArray(app.accounts())
+                drafts.remove(id)
+                val next = pickActive(idsOf(accounts), appearance.active.takeIf { it != id })
+                active = next
+                appearance = appearance.copy(active = next)
+                saveAppearance(context, appearance)
+                confirmRemove = null
+                items.clear()
+                cursor = ""
+                if (next == null) {
+                    search = ""
+                    results = null
+                    resultsFor = ""
+                }
+            }
+        }
+
+        fun runSearch() {
+            val id = active ?: return
+            val query = search.trim()
+            if (query.isEmpty()) return
+            searching = true
+            error = null
+            guarded {
+                try {
+                    results = JSONObject(app.search(id, query, null))
+                    resultsFor = query
+                } finally {
+                    searching = false
+                }
+            }
+        }
+
+        LaunchedEffect(active, accounts.length()) {
+            if (active != null) guarded { load(false) }
         }
 
         LaunchedEffect(returned) {
@@ -188,6 +281,7 @@ class MainActivity : ComponentActivity() {
             guarded {
                 if (which == "bluesky") app.finishBluesky(url) else app.finishMastodon(url)
                 accounts = JSONArray(app.accounts())
+                active = pickActive(idsOf(accounts), appearance.active)
                 waiting = null
                 PendingSignIn.which = null
                 input = ""
@@ -258,50 +352,124 @@ class MainActivity : ComponentActivity() {
                     style = MaterialTheme.typography.bodySmall,
                 )
             } else {
-                val first = accounts.getJSONObject(0).getString("id")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    for (i in 0 until accounts.length()) {
+                        val row = accounts.getJSONObject(i)
+                        val id = row.getString("id")
+                        val handle = row.getString("handle")
+                        // The label chooses the account and does nothing else. Removal has its own
+                        // control beside it, and it asks first: a press meant to use an account
+                        // must never drop its sign-in.
+                        TextButton(onClick = { choose(id) }) {
+                            Text(
+                                if (id == active) "@$handle *" else "@$handle",
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                        TextButton(onClick = { confirmRemove = id }) {
+                            Text("x", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                confirmRemove?.let { id ->
+                    val handle = handleOf(accounts, id)
+                    if (handle != null) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Remove @$handle from this app?", style = MaterialTheme.typography.bodySmall)
+                            Button(onClick = { removeAccount(id) }) { Text("Remove") }
+                            TextButton(onClick = { confirmRemove = null }) { Text("Keep") }
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("What's happening?") },
                 )
+                Text(
+                    "Posting as " + (handleOf(accounts, active)?.let { "@$it" } ?: "no account"),
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        enabled = draft.isNotBlank(),
+                        enabled = draft.isNotBlank() && active != null,
                         onClick = {
+                            val id = active ?: return@Button
                             guarded {
-                                app.publish(first, draft.trim(), "", "")
+                                app.publish(id, draft.trim(), "", "")
                                 draft = ""
+                                drafts.remove(id)
                                 load(false)
                             }
                         },
                     ) { Text("Post") }
                     TextButton(onClick = { guarded { load(false) } }) { Text("Refresh") }
-                    TextButton(onClick = {
-                        for (i in 0 until accounts.length()) app.removeAccount(accounts.getJSONObject(i).getString("id"))
-                        accounts = JSONArray(app.accounts())
-                        items.clear()
-                    }) { Text("Sign out") }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("Search people and posts") },
+                        singleLine = true,
+                    )
+                    Button(
+                        enabled = search.isNotBlank() && !searching && active != null,
+                        onClick = { runSearch() },
+                    ) { Text(if (searching) "Searching..." else "Search") }
                 }
                 // A plain column, not a LazyColumn: this whole screen is inside a vertically
                 // scrolling column, and a lazy list there has no height to measure against.
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items.forEachIndexed { index, item ->
-                        Column {
-                            Text("${item.author}  @${item.handle}", style = MaterialTheme.typography.labelMedium)
-                            Text(item.warning?.let { "CW: $it" } ?: item.text)
-                            Row {
-                                TextButton(onClick = {
-                                    guarded { act(app, items, index, if (item.boosted) "unboost" else "boost") }
-                                }) { Text("boost ${item.boosts}" + if (item.boosted) " *" else "") }
-                                TextButton(onClick = {
-                                    guarded { act(app, items, index, if (item.liked) "unlike" else "like") }
-                                }) { Text("like ${item.likes}" + if (item.liked) " *" else "") }
+                if (showsSearchPage(search, resultsFor)) {
+                    val page = results
+                    if (page == null) {
+                        Text("Nothing found for that.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        val people = page.optJSONArray("people") ?: JSONArray()
+                        if (people.length() > 0) Text("People", style = MaterialTheme.typography.labelMedium)
+                        for (i in 0 until people.length()) {
+                            val person = people.getJSONObject(i)
+                            val name = person.optString("display_name").ifEmpty { person.getString("handle") }
+                            Text("$name  @${person.getString("handle")}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        val posts = page.optJSONArray("posts") ?: JSONArray()
+                        if (posts.length() > 0) Text("Posts", style = MaterialTheme.typography.labelMedium)
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for (i in 0 until posts.length()) {
+                                val item = Item(active ?: "", posts.getJSONObject(i))
+                                postRow(item) { action ->
+                                    guarded {
+                                        val updated = JSONObject(app.interact(item.account, item.post.toString(), action))
+                                        posts.put(i, updated)
+                                        results = JSONObject(page.toString())
+                                    }
+                                }
+                            }
+                            if (people.length() == 0 && posts.length() == 0) {
+                                Text("Nothing found for that.", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
-                    if (cursors != "{}" && cursors.isNotEmpty()) {
-                        TextButton(onClick = { guarded { load(true) } }) { Text("Older posts") }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items.forEachIndexed { index, item ->
+                            postRow(item) { action ->
+                                guarded { act(app, items, index, action) }
+                            }
+                        }
+                        if (cursor.isNotEmpty()) {
+                            TextButton(onClick = { guarded { load(true) } }) { Text("Older posts") }
+                        }
                     }
                 }
             }
@@ -379,6 +547,22 @@ class MainActivity : ComponentActivity() {
                     TextButton(onClick = { onPick(appearance.copy(density = key)) }) {
                         Text(if (appearance.density == key) "$key *" else key, style = small)
                     }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun postRow(item: Item, onAct: (String) -> Unit) {
+        Column {
+            Text("${item.author}  @${item.handle}", style = MaterialTheme.typography.labelMedium)
+            Text(item.warning?.let { "CW: $it" } ?: item.text)
+            Row {
+                TextButton(onClick = { onAct(if (item.boosted) "unboost" else "boost") }) {
+                    Text("boost ${item.boosts}" + if (item.boosted) " *" else "")
+                }
+                TextButton(onClick = { onAct(if (item.liked) "unlike" else "like") }) {
+                    Text("like ${item.likes}" + if (item.liked) " *" else "")
                 }
             }
         }
