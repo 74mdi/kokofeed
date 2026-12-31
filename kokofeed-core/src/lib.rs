@@ -30,7 +30,9 @@ pub use trust::{
     decide, grouped, is_fingerprint, validity_from_der, Decision, LeafError, Presented, TrustError,
     TrustFile, TrustedCert, Validity, FINGERPRINT_HEX,
 };
-pub use verifier::{judge, InnerVerify, Judgement, NameCheck, PinnedVerifier, Question};
+pub use verifier::{
+    judge, InnerVerify, Judgement, NameCheck, PinnedVerifier, Question, RustlsPinned,
+};
 
 #[cfg(test)]
 mod tests;

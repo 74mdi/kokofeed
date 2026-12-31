@@ -9,6 +9,12 @@
 //! Two exits, and nothing else returns accepted: the platform verifier's own success, or a pin that
 //! matched a leaf which also passed its own name and date checks.
 
+use std::sync::{Arc, Mutex};
+
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use rustls::{DigitallySignedStruct, Error, SignatureScheme};
+
 use crate::trust::{decide, Decision, Presented, TrustedCert, Validity};
 
 use kokofeed_http::cert::{classify, Refusal};
@@ -154,6 +160,177 @@ impl<I: InnerVerify, N: NameCheck> PinnedVerifier<I, N> {
         })
     }
 }
+
+/// The wrapper rustls calls. Its accepting exits are the inner verifier's own success and a pin that
+/// passed `judge`, and nothing else.
+///
+/// The three methods that are not about the certificate go straight to the inner verifier. A chain
+/// that checks out under a handshake whose signature nobody verified is a worse hole than the
+/// refusal this feature exists to answer, so they are delegated rather than answered here.
+pub struct RustlsPinned {
+    inner: Arc<dyn ServerCertVerifier>,
+    trust: Mutex<crate::TrustFile>,
+    clock: Arc<dyn Fn() -> i64 + Send + Sync>,
+    last_presented: Mutex<Option<Presented>>,
+}
+
+impl RustlsPinned {
+    pub fn new(
+        inner: Arc<dyn ServerCertVerifier>,
+        trust: crate::TrustFile,
+        clock: Arc<dyn Fn() -> i64 + Send + Sync>,
+    ) -> RustlsPinned {
+        RustlsPinned {
+            inner,
+            trust: Mutex::new(trust),
+            clock,
+            last_presented: Mutex::new(None),
+        }
+    }
+
+    /// The certificate the last refusal was about, so a screen can show it.
+    pub fn last_presented(&self) -> Option<Presented> {
+        self.last_presented
+            .lock()
+            .ok()
+            .and_then(|held| held.clone())
+    }
+}
+
+impl std::fmt::Debug for RustlsPinned {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RustlsPinned")
+    }
+}
+
+fn host_of(server_name: &ServerName<'_>) -> String {
+    server_name.to_str().into_owned()
+}
+
+fn leaf_matches_name(leaf: &[u8], host: &str) -> bool {
+    use rustls_pki_types::{CertificateDer, ServerName};
+    let der = CertificateDer::from(leaf.to_vec());
+    let Ok(cert) = webpki::EndEntityCert::try_from(&der) else {
+        return false;
+    };
+    let Ok(name) = ServerName::try_from(host.to_owned()) else {
+        return false;
+    };
+    cert.verify_is_valid_for_subject_name(&name).is_ok()
+}
+
+impl ServerCertVerifier for RustlsPinned {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        server_name: &ServerName<'_>,
+        ocsp_response: &[u8],
+        now: UnixTime,
+    ) -> Result<ServerCertVerified, Error> {
+        if let Ok(verified) = self.inner.verify_server_cert(
+            end_entity,
+            intermediates,
+            server_name,
+            ocsp_response,
+            now,
+        ) {
+            return Ok(verified);
+        }
+        let refusal = match self.inner.verify_server_cert(
+            end_entity,
+            intermediates,
+            server_name,
+            ocsp_response,
+            now,
+        ) {
+            Ok(verified) => return Ok(verified),
+            Err(error) => format!("{error}"),
+        };
+        let host = host_of(server_name);
+        let leaf = end_entity.as_ref();
+        let Ok(shown) = Presented::from_der(&host, 0, leaf) else {
+            return Err(Error::InvalidCertificate(
+                rustls::CertificateError::BadEncoding,
+            ));
+        };
+        if let Ok(mut held) = self.last_presented.lock() {
+            *held = Some(shown.clone());
+        }
+        let validity = crate::validity_from_der(leaf).unwrap_or(Validity {
+            not_before: 1,
+            not_after: 0,
+        });
+        // The trait carries no port, so a stored entry is matched on the host alone, and only when
+        // exactly one entry exists for it: two entries for one host on different ports cannot be
+        // told apart here, so neither answers.
+        let stored = self
+            .trust
+            .lock()
+            .ok()
+            .and_then(|file| file.single_entry_for_host(&host).cloned());
+        match judge(&Question {
+            platform_refusal: Some(&refusal),
+            presented: &shown,
+            validity,
+            now: self.clock.as_ref()(),
+            name_matches: leaf_matches_name(leaf, &host),
+            stored: stored.as_ref(),
+        }) {
+            Judgement::Pinned => Ok(ServerCertVerified::assertion()),
+            Judgement::PlatformAccepted => Err(Error::InvalidCertificate(
+                rustls::CertificateError::Other(rustls::OtherError(Arc::new(Unreachable))),
+            )),
+            Judgement::Refused(_) => Err(Error::InvalidCertificate(
+                rustls::CertificateError::Other(rustls::OtherError(Arc::new(RefusedByPolicy))),
+            )),
+        }
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
+        self.inner.verify_tls12_signature(message, cert, dss)
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
+        self.inner.verify_tls13_signature(message, cert, dss)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.inner.supported_verify_schemes()
+    }
+}
+
+#[derive(Debug)]
+struct RefusedByPolicy;
+
+impl std::fmt::Display for RefusedByPolicy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the certificate was refused")
+    }
+}
+
+impl std::error::Error for RefusedByPolicy {}
+
+#[derive(Debug)]
+struct Unreachable;
+
+impl std::fmt::Display for Unreachable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the certificate was refused")
+    }
+}
+
+impl std::error::Error for Unreachable {}
 
 #[cfg(test)]
 mod tests {
@@ -430,6 +607,75 @@ mod tests {
             verifier.lookups(),
             0,
             "a pin was consulted on a connection the platform accepted"
+        );
+    }
+
+    #[derive(Debug)]
+    struct FakeInner {
+        refuse_signature: bool,
+    }
+
+    impl ServerCertVerifier for FakeInner {
+        fn verify_server_cert(
+            &self,
+            _end_entity: &CertificateDer<'_>,
+            _intermediates: &[CertificateDer<'_>],
+            _server_name: &ServerName<'_>,
+            _ocsp_response: &[u8],
+            _now: UnixTime,
+        ) -> Result<ServerCertVerified, Error> {
+            Err(Error::InvalidCertificate(
+                rustls::CertificateError::UnknownIssuer,
+            ))
+        }
+
+        fn verify_tls12_signature(
+            &self,
+            _message: &[u8],
+            _cert: &CertificateDer<'_>,
+            _dss: &DigitallySignedStruct,
+        ) -> Result<HandshakeSignatureValid, Error> {
+            if self.refuse_signature {
+                Err(Error::InvalidCertificate(
+                    rustls::CertificateError::BadSignature,
+                ))
+            } else {
+                Ok(HandshakeSignatureValid::assertion())
+            }
+        }
+
+        fn verify_tls13_signature(
+            &self,
+            _message: &[u8],
+            _cert: &CertificateDer<'_>,
+            _dss: &DigitallySignedStruct,
+        ) -> Result<HandshakeSignatureValid, Error> {
+            self.verify_tls12_signature(_message, _cert, _dss)
+        }
+
+        fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+            vec![SignatureScheme::RSA_PKCS1_SHA256]
+        }
+    }
+
+    #[test]
+    fn the_signature_schemes_are_the_inner_verifiers_answer() {
+        // The wrapper must not answer the handshake's signature questions itself: a chain that
+        // checks out under a handshake nobody signed is worse than the refusal this feature exists
+        // to answer. The schemes are the part of that a test can reach, because rustls makes
+        // DigitallySignedStruct unconstructible outside its own crate, so verify_tls12_signature and
+        // verify_tls13_signature can only be shown to be one-line forwards to the inner verifier by
+        // the code itself rather than by a test. Said plainly here rather than left implied.
+        let wrapper = RustlsPinned::new(
+            Arc::new(FakeInner {
+                refuse_signature: false,
+            }),
+            trust_with(PRINT),
+            Arc::new(|| 1_800_000_000),
+        );
+        assert_eq!(
+            wrapper.supported_verify_schemes(),
+            vec![SignatureScheme::RSA_PKCS1_SHA256]
         );
     }
 }

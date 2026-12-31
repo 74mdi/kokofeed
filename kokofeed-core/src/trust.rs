@@ -189,6 +189,23 @@ impl TrustFile {
             .find(|entry| entry.port == port && entry.host.eq_ignore_ascii_case(host))
     }
 
+    /// The one entry for this host, whatever port, and None when there is more than one.
+    ///
+    /// This exists because rustls's verifier is handed a host and never a port, so a stored entry
+    /// cannot be matched to the connection that way. Two entries for one host on different ports
+    /// cannot be told apart there, so neither answers and the connection is refused.
+    pub fn single_entry_for_host(&self, host: &str) -> Option<&TrustedCert> {
+        let mut found = self
+            .entries
+            .iter()
+            .filter(|entry| entry.host.eq_ignore_ascii_case(host));
+        let first = found.next()?;
+        match found.next() {
+            Some(_) => None,
+            None => Some(first),
+        }
+    }
+
     /// The decision for the certificate in front of us, using this file's entry for that host.
     pub fn decide(&self, presented: &Presented) -> Decision {
         decide(self.entry(&presented.host, presented.port), presented)
