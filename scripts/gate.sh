@@ -8,6 +8,13 @@
 # The deny step is the same `cargo deny check` the cargo-deny action runs against this repo's
 # deny.toml, with the cargo-deny version written down in PROGRESS.md: a fresh advisory has to go
 # red here, not only on a pushed commit.
+#
+# Known drift risk: this script and .github/workflows/ci.yml are two lists of the same checks, and
+# nothing compares them, so a check added to one can be missing from the other and neither says so.
+# The Android JVM tests were added to both on 31 December 2026 for that reason. The shape that
+# cannot drift is the other way round: ci.yml calls this script, with a flag for the subset each job
+# needs, so the list lives here only. Until that is done, a change to either list is a change to
+# both.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 export PATH="$HOME/.cargo/bin:$PATH"
@@ -33,6 +40,20 @@ run clippy cargo clippy --workspace --all-targets --all-features --locked -- -D 
 run test cargo test --workspace --all-features --locked
 run deny cargo deny check
 run prose python3 scripts/prose-check.py
+
+# ci also builds the Android app and runs its JVM tests, and the failure-sentence mapping lives
+# only in Kotlin, so a change there can go red on a command the rest of this script never runs.
+# The NDK is found rather than assumed: scripts/build-android.sh needs it named, and the version
+# installed here is not the one it guesses.
+sdk=${ANDROID_HOME:-/opt/android-sdk}
+if [ -z "${ANDROID_NDK_HOME:-}" ] && [ -d "$sdk/ndk" ]; then
+    newest=$(ls "$sdk/ndk" 2>/dev/null | sort -V | tail -1)
+    if [ -n "$newest" ]; then
+        ANDROID_NDK_HOME="$sdk/ndk/$newest"
+        export ANDROID_NDK_HOME
+    fi
+fi
+run android sh -c 'cd android && gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest'
 
 # A test step that ran nothing is not a pass, and this is the hole that let a silent run through
 # once already: the summary lines are what prove the tests actually executed.

@@ -92,4 +92,6 @@ jobs:
           sh scripts/build-android.sh
       - name: debug build
         working-directory: android
-        run: gradle --no-daemon :app:assembleDebug
+        # The failure-sentence mapping lives in Kotlin and its tests only exist there, so the unit
+        # tests build and run beside the debug build rather than in a job of their own.
+        run: gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest
