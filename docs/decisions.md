@@ -705,3 +705,11 @@ The fallback is the defect, not the comparison. A fallback that is plausible mak
 The rule: a mapping over text built somewhere else is tested branch by branch, and each test asserts something only that branch produces. "There is advice" passes on the fallback, which is how this got through. Text compared against a literal is lower cased first, on both sides, unless the case is the point.
 
 Where it was found: the walk that added the refusal state to the Android screen, 31 December 2026. The state would not apply, and the mapping turned out never to have matched at all.
+
+## 058: A green test run was read as a green build
+
+d4077a4 broke clippy with an index in a match arm (`found[0]`) in a crate whose tests were green, and it was pushed. ci went red on that commit and on the three after it, and nobody saw it for an hour because the next piece of work was already building on top. The rule existed. It was not run, because at that moment the tests passed and the change was small, which is exactly when a rule held in memory gets skipped.
+
+A test run says nothing about lints, formatting or the prose check: they are different checks that fail for different reasons. So the fix is not a stronger intention but a step that cannot be forgotten.
+
+The rule: a push runs the cheap half of the gate first, as a hook rather than a habit. `.githooks/pre-push` runs `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` and refuses the push when either fails; `git config core.hooksPath .githooks` enables it once per clone. A window that pushes anything ends by reading ci for those commits in the same window, because a red that sits is a red the next work is built on.

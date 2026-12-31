@@ -1,0 +1,22 @@
+#!/bin/sh
+# Refuse a push that the gate would refuse.
+#
+# Written after a red sat on main for an hour: d4077a4 broke clippy with an index in a match arm,
+# and it was pushed because the crate's tests were green and the change was small. A test run says
+# nothing about lints, and a rule held in memory is a rule that gets skipped exactly when a change
+# feels safe. This runs the cheap half of the gate that would have caught it, and stops the push.
+#
+# Enable it once per clone: git config core.hooksPath .githooks
+set -u
+export PATH="$HOME/.cargo/bin:$PATH"
+cd "$(git rev-parse --show-toplevel)" || exit 1
+echo "pre-push: fmt, clippy"
+if ! cargo fmt --all --check; then
+    echo "pre-push: fmt is not clean, push refused" >&2
+    exit 1
+fi
+if ! cargo clippy --workspace --all-targets --all-features --locked -- -D warnings; then
+    echo "pre-push: clippy is not clean, push refused" >&2
+    exit 1
+fi
+echo "pre-push: clean"
