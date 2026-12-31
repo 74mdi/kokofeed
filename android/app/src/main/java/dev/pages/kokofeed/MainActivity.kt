@@ -65,6 +65,14 @@ private const val REDIRECT = "dev.pages.kokofeed:/oauth/callback"
  * The core writes in plain words, so the sentence is the part before the first colon; everything
  * after it, and anything unexpected, goes to the log where the detail belongs.
  */
+private fun plainDetail(raw: String): String? {
+    val text = raw.removePrefix("reason=").trim()
+    // The sentence is the part before the first colon; what follows it is the reason, which is
+    // what a person who runs the server needs and what the log already keeps.
+    val tail = text.substringAfter(": ", "")
+    return tail.ifEmpty { null }
+}
+
 private fun plainProblem(raw: String, where: String): String {
     Log.w("kokofeed", "problem: $where: ${redactedForLog(raw)}")
     val text = raw.removePrefix("reason=").trim()
@@ -201,6 +209,9 @@ class MainActivity : ComponentActivity() {
         var searching by remember { mutableStateOf(false) }
         var waiting by remember { mutableStateOf(PendingSignIn.which) }
         var error by remember { mutableStateOf(tlsProblem) }
+        // The platform's own words for a failure, shown under the sentence. Decision 056 asks for
+        // them: a person told the refusal and its reason can act, one told only a summary cannot.
+        var errorDetail by remember { mutableStateOf<String?>(null) }
         var input by remember { mutableStateOf("") }
         var draft by remember { mutableStateOf("") }
         var mastodon by remember { mutableStateOf(false) }
@@ -225,7 +236,9 @@ class MainActivity : ComponentActivity() {
                 try {
                     block()
                 } catch (e: Exception) {
-                    error = plainProblem(e.message ?: e.toString(), where)
+                    val raw = e.message ?: e.toString()
+                    error = plainProblem(raw, where)
+                    errorDetail = plainDetail(raw)
                 }
             }
         }
@@ -274,6 +287,7 @@ class MainActivity : ComponentActivity() {
             if (query.isEmpty()) return
             searching = true
             error = null
+            errorDetail = null
             guarded("search") {
                 try {
                     results = JSONObject(app.search(id, query, null))
@@ -297,6 +311,7 @@ class MainActivity : ComponentActivity() {
                 // because a browser that comes back to an unchanged screen looks like nothing
                 // happened at all.
                 error = "That sign-in link arrived after the app had forgotten it. Start again."
+                errorDetail = null
                 return@LaunchedEffect
             }
             guarded("sign-in") {
@@ -351,6 +366,11 @@ class MainActivity : ComponentActivity() {
                 TextButton(onClick = { appearanceOpen = true }) { Text("Appearance") }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            // The reason in the platform's words, smaller and quieter than the sentence: it is for
+            // the person who runs the server, and it is what makes the refusal checkable.
+            errorDetail?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall)
+            }
             if (accounts.length() == 0 || adding) {
                 Text("Sign in", style = MaterialTheme.typography.titleLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -368,6 +388,7 @@ class MainActivity : ComponentActivity() {
                     enabled = input.isNotBlank() && waiting == null && tlsProblem == null,
                     onClick = {
                         error = null
+                        errorDetail = null
                         guarded("sign-in") {
                             val url = if (mastodon) app.beginMastodon(input.trim()) else app.beginBluesky(input.trim())
                             waiting = if (mastodon) "mastodon" else "bluesky"
@@ -381,7 +402,7 @@ class MainActivity : ComponentActivity() {
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (adding) {
-                    TextButton(onClick = { adding = false; error = null }) { Text("Cancel") }
+                    TextButton(onClick = { adding = false; error = null; errorDetail = null }) { Text("Cancel") }
                 }
             }
             if (accounts.length() > 0) {
@@ -412,7 +433,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (!adding) {
-                    TextButton(onClick = { adding = true; error = null }) { Text("Add account") }
+                    TextButton(onClick = { adding = true; error = null; errorDetail = null }) { Text("Add account") }
                 }
                 confirmRemove?.let { id ->
                     val handle = handleOf(accounts, id)
