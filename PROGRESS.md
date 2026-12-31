@@ -450,4 +450,6 @@ Six frames from the published v0.1.23 linux asset, tarball sha256 `5998d51c05d79
 
 `docs/img/0.1.23-search-results.png` and `docs/img/0.1.23-search-cleared-timeline-back.png`: the search "ana" answered with the person, and then the field emptied with the same window showing the home timeline again, no Refresh and no restart. That is the defect of 0.1.22 answered in a window.
 
-Not proved by these frames: a restart returning the chosen account, though the choice is written to the preferences file, and anything about the three clients that still have no switch.
+`docs/img/0.1.23-restart-as-chosen-account.png`: ana's label pressed, then the window closed and started again. It came back as ana, her chip in the primary style, the composer reading "Posting as @ana@172.16.0.2" and her timeline drawn. The preferences file at that moment held `"active": "acct-cc085910469818f8"`, ana's account id, so the choice is written and read back rather than kept in memory.
+
+Not proved by these frames: anything about the three clients that still have no switch.
