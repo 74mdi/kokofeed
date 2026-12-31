@@ -537,11 +537,3 @@ Two accounts with a full handle each were wider than a 720 pixel screen, and the
 The row is a FlowRow now and wraps. `docs/img/chips-wrapped-debug.png` is from a debug build of 47c9432, not from a release APK, so it is evidence about the layout and not proof for the artifact that ships: the release APK carrying this change is not built yet. It shows both accounts, each with its own remove control, fully on screen.
 
 A debug build carries the application id suffix `.debug`, so it installs beside the signed release app instead of replacing it. Before that, testing a layout on the device meant uninstalling the release app first, which dropped the accounts signed in to it, and that was a reason to skip the test rather than anything about the change.
-
-### The account chips wrap
-
-Two accounts with a full handle each were wider than a 720 pixel screen, and the row scrolled sideways, so the second account's remove control sat past the right edge. `docs/img/0.1.24-chips-before-release.png` is that state on the published APK.
-
-The row is a FlowRow now and wraps. `docs/img/chips-wrapped-debug.png` is from a debug build of 47c9432, not from a release APK, so it is evidence about the layout and not proof for the artifact that ships: the release APK carrying this change is not built yet. It shows both accounts, each with its own remove control, fully on screen.
-
-A debug build carries the application id suffix `.debug`, so it installs beside the signed release app instead of replacing it. Before that, testing a layout on the device meant uninstalling the release app first, which dropped the accounts signed in to it, and that was a reason to skip the test rather than anything about the change.
