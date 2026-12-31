@@ -6,17 +6,26 @@
 # nothing about lints, and a rule held in memory is a rule that gets skipped exactly when a change
 # feels safe. This runs the cheap half of the gate that would have caught it, and stops the push.
 #
+# Both checks run and every failure is printed before the exit: they are local and fast, so stopping
+# at the first one would only mean meeting the second on the next push. The gate itself stops at the
+# first failure, because there the reason to stop is a runner rather than a person.
+#
 # Enable it once per clone: git config core.hooksPath .githooks
 set -u
 export PATH="$HOME/.cargo/bin:$PATH"
 cd "$(git rev-parse --show-toplevel)" || exit 1
 echo "pre-push: fmt, clippy"
+bad=0
 if ! cargo fmt --all --check; then
-    echo "pre-push: fmt is not clean, push refused" >&2
-    exit 1
+    echo "pre-push: fmt is not clean" >&2
+    bad=1
 fi
 if ! cargo clippy --workspace --all-targets --all-features --locked -- -D warnings; then
-    echo "pre-push: clippy is not clean, push refused" >&2
+    echo "pre-push: clippy is not clean" >&2
+    bad=1
+fi
+if [ "$bad" -ne 0 ]; then
+    echo "pre-push: push refused" >&2
     exit 1
 fi
 echo "pre-push: clean"
