@@ -488,3 +488,16 @@ Walked on the emulator against the fixture server, debug build with the core at 
 - `docs/img/android-switch-back-koko-draft.png`: switched back, koko's draft restored.
 
 The browser line the app logs is not what the harness reads any more: `openBrowser` did open the page, on the device's own WebView tester, and no `browser:` line reached logcat, so the authorize URL was read from the started intent with `dumpsys activity activities` instead. Worth knowing before the next walk, and the log line itself comes out before the release whose notes claim the walk.
+
+### The composer is the first screenful on a phone
+
+The screen opened on the theme tokens: mode, accent, shape, size, font, line spacing and density took the whole top of a phone, so the composer, the `Post` button and the `Posting as` line all sat below the fold. The primary action of the app needed a scroll before it could even be seen. That is the same fault as a control in the wrong place, in the form of a screen that opens on its settings.
+
+On a phone the panel now sits behind an `Appearance` control that is itself in the first screenful, and opening it shows every token at full size with `Hide appearance` under it, so nothing was removed and nothing was squeezed into a strip. A window 600dp or wider keeps the panel visible, because the reason to fold it is space and a wide window has space.
+
+- `docs/img/android-composer-first-screenful.png`: what the app opens on now, with both account chips, the composer, `Posting as`, `Post` and the timeline.
+- `docs/img/android-appearance-open.png`: the panel opened from the control, at full size, with `Hide appearance`.
+
+Both frames are from the debug build with core `48bd376-dirty`.
+
+The address the sign-in opens is no longer written to the log. It was there so a harness could drive a sign-in by hand, and the harness reads the started intent instead, so the line has no reader and a release should not carry an address in logcat.

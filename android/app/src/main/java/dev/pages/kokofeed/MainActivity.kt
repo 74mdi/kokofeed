@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -183,6 +184,13 @@ class MainActivity : ComponentActivity() {
         // it the form only exists when there are no accounts at all, so a second account could be
         // added only by removing the first one.
         var adding by remember { mutableStateOf(false) }
+        // The theme tokens take the top of a phone screen, which put the composer and its Post
+        // button below the fold: the app opened looking like a theme editor. On a phone the panel
+        // now sits behind a control that is itself in the first screenful, and it opens at full
+        // size rather than as a squeezed strip. A window wide enough to hold the panel beside the
+        // content keeps it visible, because the reason to fold it is space.
+        var appearanceOpen by remember { mutableStateOf(false) }
+        val wide = LocalConfiguration.current.screenWidthDp >= 600
         var search by remember { mutableStateOf("") }
         var results by remember { mutableStateOf<JSONObject?>(null) }
         var resultsFor by remember { mutableStateOf("") }
@@ -327,9 +335,16 @@ class MainActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("Kokofeed", style = MaterialTheme.typography.titleMedium)
-            AppearanceRow(appearance, coreId) { next ->
-                appearance = next
-                saveAppearance(context, next)
+            if (wide || appearanceOpen) {
+                AppearanceRow(appearance, coreId) { next ->
+                    appearance = next
+                    saveAppearance(context, next)
+                }
+                if (!wide) {
+                    TextButton(onClick = { appearanceOpen = false }) { Text("Hide appearance") }
+                }
+            } else {
+                TextButton(onClick = { appearanceOpen = true }) { Text("Appearance") }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (accounts.length() == 0 || adding) {
