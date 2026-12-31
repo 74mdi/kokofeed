@@ -518,3 +518,14 @@ Two things the walk showed that the release notes did not claim, and both matter
 The release build signs in to a server whose CA is installed as a user certificate. The reasoning before this walk was that release trust comes from the rustls-platform-verifier AAR and would refuse it. The observation is the opposite: the authorize page opened in the device browser, the callback was answered, the token exchange completed in the app, and the timeline loaded. The likely mechanism is that the Rust client's platform verifier reads Android's own CA store, which includes certificates the person installed, so the network security config in the manifest is not what decides this path. That has not been proved yet, and until it is, the honest statement is that a release build trusts a user-installed CA on this device and the mechanism is unknown.
 
 The account chips scroll horizontally, so with two accounts the second chip is cut off at the right edge of the screen. It can be reached by scrolling that row, but the state it shows is the account you are posting as, and half of it is off-screen on a 720 pixel wide device.
+
+### The release build verifies the certificate, and reads the store the person wrote to
+
+A release build signing in to a server whose CA is installed by hand proves that something accepted it, and nothing more: a client that checks nothing would do the same. So the negative case was run on the same published APK, `dfd5a0ff004ca05df6f440ed3c70801ebf6576171efef668b75139781d83d62c`.
+
+With the fixture CA removed from the device's user store and nothing else changed, `Refresh` on the signed-in account answered "That server's certificate was refused" and the timeline did not load. Putting the same CA back and pressing `Refresh` again loaded the timeline. Both frames are from the release APK.
+
+- `docs/img/0.1.24-release-certificate-refused.png`: the refusal after the CA was removed.
+- `docs/img/0.1.24-release-certificate-restored.png`: the same account after the CA was put back.
+
+So the client verifies certificates and its trust anchors are the device's own, user store included, which matches what the shipped AAR's verifier is built on: `AndroidCAStore`, `TrustManagerFactory` and `PKIXBuilderParameters`. The manifest's network security config is not what decides this path, and the earlier reading that a release build would refuse a user-installed CA was wrong.
