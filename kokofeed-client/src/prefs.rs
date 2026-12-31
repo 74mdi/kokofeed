@@ -22,6 +22,9 @@ pub struct Prefs {
     /// Whether sign-ins are kept in a file only this account can read, instead of the system
     /// keystore. Off unless the person chose it on a machine whose keystore did not answer.
     pub file_store: bool,
+    /// The account the window last acted as, by its id. Empty until a person chooses one, and a
+    /// choice whose account is gone falls back to the first account held.
+    pub active: Option<String>,
 }
 
 impl Default for Prefs {
@@ -33,6 +36,7 @@ impl Default for Prefs {
             custom: String::new(),
             font: "mono".to_owned(),
             file_store: false,
+            active: None,
         }
     }
 }
@@ -169,6 +173,7 @@ mod tests {
             custom: String::new(),
             font: "system".to_owned(),
             file_store: false,
+            active: None,
         };
         let text = serde_json::to_string(&prefs).unwrap_or_default();
         let back = Prefs::parse(&text);
@@ -188,6 +193,7 @@ mod tests {
             custom: String::new(),
             font: "mono".to_owned(),
             file_store: false,
+            active: None,
         };
         assert!(prefs.save_to(&file).is_ok());
         assert_eq!(Prefs::load_from(&file), prefs);

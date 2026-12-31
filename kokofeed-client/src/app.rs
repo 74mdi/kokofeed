@@ -130,6 +130,9 @@ pub enum Message {
     Draft(String),
     Publish,
     Published(Result<String, String>),
+    Activate(AccountId),
+    AskRemove(AccountId),
+    KeepAccount,
     Remove(AccountId),
     Removed(Result<Vec<Account>, String>),
     Theme(String),
@@ -289,6 +292,15 @@ pub struct App {
     theme_path: String,
     notice: Option<String>,
     accounts: Vec<Account>,
+    /// The account the window acts as: the one the timeline, the composer and every request
+    /// belong to. Pressing an account's label chooses it, and the choice outlives a restart.
+    active: Option<AccountId>,
+    /// Text typed under an account and not posted yet, kept per account so that switching away
+    /// and back returns the draft to the account it was written for.
+    drafts: HashMap<AccountId, String>,
+    /// The account whose removal the person has asked for and not yet confirmed. Removal is its
+    /// own control and asks first, because an account's sign-in cannot be recovered from here.
+    confirm_remove: Option<AccountId>,
     adding: bool,
     network: Network,
     input: String,
@@ -301,9 +313,27 @@ pub struct App {
     thread: Option<OpenThread>,
     search: String,
     results: Option<SearchPage>,
+    /// The query that produced the page above. A page is only drawn while the field still holds
+    /// that query, so an answer can never outlive the text that asked for it.
+    results_for: String,
     profile: Option<OpenProfile>,
     problem: ProblemLine,
     store: StoreNotice,
+}
+
+/// The search page the window draws, or none while the field is not holding the query that
+/// produced it. Emptying the field is not searching, so the timeline shows; typing a different
+/// query never shows the previous answer.
+fn shown_page<'a>(
+    search: &str,
+    results_for: &str,
+    results: Option<&'a SearchPage>,
+) -> Option<&'a SearchPage> {
+    let query = search.trim();
+    if query.is_empty() || query != results_for.trim() {
+        return None;
+    }
+    results
 }
 
 fn build_hub(file_store: bool) -> Result<SharedHub, String> {
@@ -360,6 +390,9 @@ impl App {
                 theme_path: default_theme_path(),
                 notice: None,
                 accounts: Vec::new(),
+                active: None,
+                drafts: HashMap::new(),
+                confirm_remove: None,
                 adding: false,
                 network: Network::Bluesky,
                 input: String::new(),
@@ -372,6 +405,7 @@ impl App {
                 thread: None,
                 search: String::new(),
                 results: None,
+                results_for: String::new(),
                 profile: None,
                 problem: ProblemLine::at_start(error),
                 store: StoreNotice::default(),
@@ -385,38 +419,74 @@ impl App {
     }
 
     fn fetch(&self, more: bool) -> Task<Message> {
-        let Some(hub) = self.hub.clone() else {
+        let (Some(hub), Some(account)) = (
+            self.hub.clone(),
+            self.active_account().map(|a| a.id.clone()),
+        ) else {
             return Task::none();
         };
-        let cursors = if more {
-            self.cursors.clone()
+        let cursor = if more {
+            self.cursors.get(&account).cloned()
         } else {
-            HashMap::new()
+            None
         };
         Task::perform(
             async move {
-                let home = hub
-                    .home_unified(&cursors)
+                let page = hub
+                    .fetch(&account, &FeedKind::Home, cursor.as_deref())
                     .await
                     .map_err(|e| e.to_string())?;
-                let mut problems: Vec<String> = Vec::new();
-                for (id, e) in &home.failures {
-                    eprintln!("kokofeed: {id:?} could not load: {e}");
-                    problems.push(plain_problem(e));
-                }
                 Ok(Box::new(HomeData {
-                    items: home
-                        .page
-                        .items
+                    items: page
+                        .posts
                         .into_iter()
-                        .map(|i| (i.account, i.post))
+                        .map(|post| (account.clone(), post))
                         .collect(),
-                    cursors: home.cursors,
-                    problems,
+                    cursors: page
+                        .next_cursor
+                        .map(|c| (account.clone(), c))
+                        .into_iter()
+                        .collect(),
+                    problems: Vec::new(),
                 }))
             },
             move |r| Message::Home(r, more),
         )
+    }
+
+    /// The account the window acts as. A stored choice that is no longer among the accounts gives
+    /// way to the first, so a removal can never leave the window with nothing to act as.
+    fn active_account(&self) -> Option<&Account> {
+        self.active
+            .as_ref()
+            .and_then(|id| self.accounts.iter().find(|a| &a.id == id))
+            .or_else(|| self.accounts.first())
+    }
+
+    /// The page the window draws: the search results only while the field still holds the query
+    /// that produced them, the timeline otherwise. This is the one place that decides, so the two
+    /// can never disagree and a stale page cannot outlive the text that asked for it.
+    fn shown_results(&self) -> Option<&SearchPage> {
+        shown_page(&self.search, &self.results_for, self.results.as_ref())
+    }
+
+    /// Makes the stored choice agree with the accounts the keystore holds: a saved account that is
+    /// gone gives way to the one already shown, and a first sign-in becomes the active account.
+    fn settle_active(&mut self) {
+        let chosen = self
+            .prefs
+            .active
+            .as_ref()
+            .and_then(|saved| self.accounts.iter().find(|a| &a.id.0 == saved))
+            .map(|a| a.id.clone())
+            .or_else(|| {
+                self.active
+                    .clone()
+                    .filter(|id| self.accounts.iter().any(|a| &a.id == id))
+            })
+            .or_else(|| self.active_account().map(|a| a.id.clone()));
+        self.active = chosen.clone();
+        self.prefs.active = chosen.map(|id| id.0);
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
@@ -428,6 +498,7 @@ impl App {
                 self.busy = false;
                 self.adding = false;
                 self.input.clear();
+                self.settle_active();
                 if self.accounts.is_empty() {
                     Task::none()
                 } else {
@@ -442,6 +513,7 @@ impl App {
                 self.busy = false;
                 self.adding = false;
                 self.input.clear();
+                self.settle_active();
                 if self.accounts.is_empty() {
                     Task::none()
                 } else {
@@ -452,10 +524,18 @@ impl App {
                 // The removal wrote to the keystore, so it answered.
                 self.store.cleared();
                 self.accounts = accounts;
+                self.confirm_remove = None;
+                self.drafts
+                    .retain(|id, _| self.accounts.iter().any(|a| &a.id == id));
                 self.thread = None;
                 self.items.clear();
                 self.cursors.clear();
+                self.settle_active();
                 if self.accounts.is_empty() {
+                    self.draft.clear();
+                    self.search.clear();
+                    self.results = None;
+                    self.results_for.clear();
                     Task::none()
                 } else {
                     self.fetch(false)
@@ -660,7 +740,7 @@ signing in again.",
             Message::Search => {
                 let (Some(hub), Some(account)) = (
                     self.hub.clone(),
-                    self.accounts.first().map(|a| a.id.clone()),
+                    self.active_account().map(|a| a.id.clone()),
                 ) else {
                     return Task::none();
                 };
@@ -685,6 +765,7 @@ signing in again.",
                 match result {
                     Ok(page) => {
                         self.results = Some(*page);
+                        self.results_for = self.search.trim().to_owned();
                         self.problem.clear(ProblemKind::Search);
                     }
                     Err(e) => self.problem.raise(ProblemKind::Search, e),
@@ -694,7 +775,7 @@ signing in again.",
             Message::OpenProfile(profile) => {
                 let (Some(hub), Some(account)) = (
                     self.hub.clone(),
-                    self.accounts.first().map(|a| a.id.clone()),
+                    self.active_account().map(|a| a.id.clone()),
                 ) else {
                     return Task::none();
                 };
@@ -859,7 +940,7 @@ signing in again.",
             Message::Publish => {
                 let (Some(hub), Some(account)) = (
                     self.hub.clone(),
-                    self.accounts.first().map(|a| a.id.clone()),
+                    self.active_account().map(|a| a.id.clone()),
                 ) else {
                     return Task::none();
                 };
@@ -964,6 +1045,48 @@ signing in again.",
                         .problem
                         .raise(ProblemKind::Settings, format!("Could not read {path}: {e}")),
                 }
+                Task::none()
+            }
+            Message::Activate(id) => {
+                // Everything the old account asked for belongs to the old account: its page, its
+                // timeline, its open thread and profile, and a draft that was never posted. The
+                // draft waits for the account it was written for, so switching back returns it and
+                // switching away can never post it as someone else.
+                if self.active_account().map(|a| a.id.clone()) == Some(id.clone()) {
+                    return Task::none();
+                }
+                if !self.accounts.iter().any(|a| a.id == id) {
+                    return Task::none();
+                }
+                if let Some(current) = self.active_account().map(|a| a.id.clone()) {
+                    if self.draft.trim().is_empty() {
+                        self.drafts.remove(&current);
+                    } else {
+                        self.drafts.insert(current, self.draft.clone());
+                    }
+                }
+                self.draft = self.drafts.remove(&id).unwrap_or_default();
+                self.active = Some(id.clone());
+                self.search.clear();
+                self.results = None;
+                self.results_for.clear();
+                self.items.clear();
+                self.cursors.clear();
+                self.thread = None;
+                self.profile = None;
+                self.confirm_remove = None;
+                self.prefs.active = Some(id.0.clone());
+                if let Err(e) = self.prefs.save() {
+                    self.problem.raise(ProblemKind::Settings, e);
+                }
+                self.fetch(false)
+            }
+            Message::AskRemove(id) => {
+                self.confirm_remove = Some(id);
+                Task::none()
+            }
+            Message::KeepAccount => {
+                self.confirm_remove = None;
                 Task::none()
             }
             Message::Remove(id) => {
@@ -1315,14 +1438,43 @@ signing in again.",
     fn timeline_view(&self, dim: iced::Color) -> Element<'_, Message> {
         let mut list = Column::new().spacing(self.spaced(0));
         let mut chips = row![].spacing(self.spaced(8));
+        let active_id = self.active_account().map(|a| a.id.clone());
         for a in &self.accounts {
+            let chosen = active_id.as_ref() == Some(&a.id);
+            // The label is the switch and nothing else. Removal has its own control beside it,
+            // because a chip that deletes on a press aimed at using it is a trap.
+            let label = button(self.words(format!("@{}", a.handle)).size(self.scaled(12)))
+                .style(if chosen {
+                    button::primary
+                } else {
+                    button::text
+                })
+                .on_press(Message::Activate(a.id.clone()));
+            chips = chips.push(label);
             chips = chips.push(
-                button(self.words(format!("@{} x", a.handle)).size(self.scaled(12)))
+                button(self.words("x").size(self.scaled(11)))
                     .style(button::text)
-                    .on_press(Message::Remove(a.id.clone())),
+                    .on_press(Message::AskRemove(a.id.clone())),
             );
         }
         list = list.push(chips);
+        if let Some(asked) = &self.confirm_remove {
+            if let Some(a) = self.accounts.iter().find(|a| &a.id == asked) {
+                list = list.push(
+                    row![
+                        self.words(format!("Remove @{} from this window?", a.handle))
+                            .size(self.scaled(12)),
+                        button(self.words("Remove").size(self.scaled(12)))
+                            .style(button::danger)
+                            .on_press(Message::Remove(a.id.clone())),
+                        button(self.words("Keep").size(self.scaled(12)))
+                            .style(button::text)
+                            .on_press(Message::KeepAccount),
+                    ]
+                    .spacing(self.spaced(8)),
+                );
+            }
+        }
         let mut find = button(if self.busy { "Searching..." } else { "Search" });
         if !self.busy && !self.search.trim().is_empty() {
             find = find.on_press(Message::Search);
@@ -1341,8 +1493,7 @@ signing in again.",
             send = send.on_press(Message::Publish);
         }
         let posting_as = self
-            .accounts
-            .first()
+            .active_account()
             .map_or(String::new(), |a| format!("Posting as @{}", a.handle));
         list = list.push(
             column![
@@ -1364,7 +1515,7 @@ signing in again.",
                     .color(color(self.theme.colors.danger)),
             );
         }
-        if let Some(results) = &self.results {
+        if let Some(results) = self.shown_results() {
             if !results.people.is_empty() {
                 list = list.push(self.words("People").size(self.scaled(12)).color(dim));
             }
@@ -2442,5 +2593,36 @@ mod problem_line_tests {
         assert_eq!(line.words(), Some("the keystore did not answer"));
         line.clear(ProblemKind::Startup);
         assert_eq!(line.words(), None);
+    }
+}
+
+#[cfg(test)]
+mod account_switch_tests {
+    use super::*;
+
+    fn page() -> SearchPage {
+        SearchPage {
+            people: Vec::new(),
+            posts: Vec::new(),
+            hashtags: Vec::new(),
+            cursor: None,
+        }
+    }
+
+    #[test]
+    fn a_search_page_is_drawn_only_while_the_field_holds_its_query() {
+        let found = page();
+        // The query that produced the page: the page shows.
+        assert!(shown_page("ana", "ana", Some(&found)).is_some());
+        assert!(shown_page("  ana  ", "ana", Some(&found)).is_some());
+        // Emptying the field is not searching, so the timeline shows again. This is the defect
+        // that made the home timeline disappear for the rest of a session after one search.
+        assert!(shown_page("", "ana", Some(&found)).is_none());
+        assert!(shown_page("   ", "ana", Some(&found)).is_none());
+        // A new query never inherits the previous answer.
+        assert!(shown_page("koko", "ana", Some(&found)).is_none());
+        // No page yet, whatever the field holds.
+        assert!(shown_page("ana", "ana", None).is_none());
+        assert!(shown_page("", "", None).is_none());
     }
 }
