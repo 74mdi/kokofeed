@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.22
+
+A follow that is waiting to be approved says so.
+
+- On an account that has to approve followers, a follow becomes a request: the server leaves the follower count alone and answers `following: false, requested: true`. The button already read "cancel request", which only says something to someone who knows how that works, and nothing on the screen said why the count had not moved. The profile now carries one line under the button: "This account has to approve the request before the follow counts."
+- The line is drawn only while the request is open, and goes when the account accepts it.
+
+Not proven in this release:
+
+- The line in a window on the published binary, until that frame is taken.
+- Everything the previous releases listed as not proven still stands.
+
 ## 0.1.21
 
 A profile you already follow opens saying so.
