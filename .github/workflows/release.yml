@@ -160,7 +160,13 @@ jobs:
     # queued for ever, so the release never got a SHA256SUMS at all and every asset on the page
     # was unverifiable because one optional platform did not arrive. Ending here, cancelled, lets
     # the sums cover what exists and lets the page say which platform is missing.
-    timeout-minutes: 30
+    #
+    # The bound counts the wait for a runner, not only the build, so it has to sit past the worst
+    # wait this account has shown: on v0.1.24 GitHub abandoned macOS jobs after 22 and 63 minutes
+    # without ever granting one. At 30 minutes this job would have been cancelled while still
+    # queued and the macOS desktop binary would have gone missing for a reason that says nothing
+    # about the build.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
