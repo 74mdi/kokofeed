@@ -403,3 +403,11 @@ One walk on the published v0.1.21 linux binary, both directions, with the fixtur
 `docs/img/0.1.21-reopen-after-unfollow.png`: unfollowed (server `following: false`, 5 followers), Back, opened again. The header reads "5 followers" and the action reads "follow".
 
 The fixture's request log for those opens shows `GET /api/v1/accounts/relationships?id[]=2` before `GET /api/v1/accounts/2` on each one, which is the request that was missing before the fix.
+
+### A second failure kind, on Windows
+
+`docs/img/0.1.21-windows-address-line.png` is the published v0.1.21 Windows binary on windows-latest: the Mastodon tab chosen, `no-such-host.invalid` in the address field, and the line "That address does not exist. Check the server name and try again." with its details link. The workflow took it with `.github/workflows/desktop-window.yml` (run 52868749537), which now presses the Mastodon tab, types through `keybd_event`, submits with Enter, and fails the job if the frame is the one before it, so a run where the typing did not land cannot be published as a picture.
+
+Getting there cost five runs: `SendKeys` after a click typed nothing, `SetForegroundWindow` plus Ctrl+A plus `SendKeys` typed nothing, and an empty-field submit could not work because Continue stays disabled until the field holds text. `keybd_event` is what reaches the window, the same way `mouse_event` was already reaching it.
+
+The macOS half of that shape is not proved yet: the job was still queued when this was written, and its step types with cliclick at offsets read from a frame taken before the typing fix. Until a macOS frame shows the same sentence, the claim is Windows only.
