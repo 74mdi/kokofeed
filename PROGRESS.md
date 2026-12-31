@@ -410,4 +410,4 @@ The fixture's request log for those opens shows `GET /api/v1/accounts/relationsh
 
 Getting there cost five runs: `SendKeys` after a click typed nothing, `SetForegroundWindow` plus Ctrl+A plus `SendKeys` typed nothing, and an empty-field submit could not work because Continue stays disabled until the field holds text. `keybd_event` is what reaches the window, the same way `mouse_event` was already reaching it.
 
-The macOS half of that shape is not proved yet: the job was still queued when this was written, and its step types with cliclick at offsets read from a frame taken before the typing fix. Until a macOS frame shows the same sentence, the claim is Windows only.
+The macOS half came three runs later: `docs/img/0.1.21-macos-address-line.png` is the same binary on macos-15, the Mastodon tab chosen, `no-such-host.invalid` in the field, and the same sentence with its details link (run 52872905337). Its first attempt typed the text but Enter did not submit, so the frame showed the address with no line; the press now goes on the Continue button, at the row the text frame showed it on.
