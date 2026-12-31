@@ -50,6 +50,8 @@ Rust 1.89 or newer. Android and iOS builds are described in `scripts/build-andro
 
 `scripts/gate.sh` runs the five commands ci runs, in the same order and with the same flags: `cargo fmt --all --check`, clippy over the workspace with every target and feature and `-D warnings`, the workspace tests with every feature, `cargo deny check`, and `scripts/prose-check.py`. Each step writes its own output to `/tmp/kokofeed-gate-<step>.log` and keeps its own exit code, and the script fails if any of them failed or if the test step ran no suites at all. Run it before pushing; a pass here is meant to mean what a pass there means.
 
+The `ios` workflow is the one place a red mark does not mean a break. Its build job needs a macOS runner, and this account is often refused one: GitHub then abandons the queued job with the annotation "The job was not acquired by Runner of type hosted even after multiple attempts", and a cancelled job counts towards the run's conclusion even when a second attempt passed. Read the `verdict` job rather than the run's colour. It is green when a build passed and red only when one actually ran and failed, and its summary lists each build job and what it did. A red `ios` run with a green verdict means the queue, and the iOS build shipped.
+
 ## Licence
 
 MIT. By [7amdi](https://7amdi.is-a.dev). Paper Mono is under the SIL Open Font Licence, see `design/fonts/OFL.txt`.
