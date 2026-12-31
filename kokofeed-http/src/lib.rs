@@ -11,7 +11,7 @@
     )
 )]
 
-mod cert;
+pub mod cert;
 mod client;
 mod error;
 #[cfg(feature = "native")]

@@ -18,6 +18,7 @@ mod people;
 mod redact;
 mod secrets;
 mod trust;
+mod verifier;
 
 pub use accounts::{AccountBook, CoreError, Credentials};
 pub use hub::{Entropy, Hub, Interaction, Outgoing, UnifiedHome};
@@ -29,6 +30,7 @@ pub use trust::{
     decide, grouped, is_fingerprint, validity_from_der, Decision, LeafError, Presented, TrustError,
     TrustFile, TrustedCert, Validity, FINGERPRINT_HEX,
 };
+pub use verifier::{judge, InnerVerify, Judgement, NameCheck, PinnedVerifier, Question};
 
 #[cfg(test)]
 mod tests;
