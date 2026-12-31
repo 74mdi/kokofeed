@@ -34,6 +34,14 @@ android {
     }
 
     buildTypes {
+        // A debug build installs beside the signed release one instead of replacing it. Without the
+        // suffix both are dev.pages.kokofeed under different keys, so testing a change on a device
+        // meant uninstalling the release app first and losing the accounts signed in to it, which
+        // is a reason to skip the test rather than a fact about the change.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
