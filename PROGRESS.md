@@ -421,3 +421,17 @@ Linux was proved here instead of in a runner: `docs/img/0.1.21-linux-address-lin
 What the row did not say, at v0.1.21, is why: "cancel request" was the whole signal, and it only means something to someone who already knows how a locked account answers. v0.1.22 puts one line under the button while the request is open, "This account has to approve the request before the follow counts.", and `docs/img/0.1.22-pending-follow-line.png` is that line in the published v0.1.22 linux binary on the same locked fixture: "cancel request" above it, 5 followers in the header, the fixture still holding the request rather than a follow. The line goes when the account accepts.
 
 That frame is the second walk at this build, not the first: the first pressed the row where "open" sat in the previous build's search results, missed it, and photographed the results list instead, which was thrown away rather than published. The press that opened the profile came from reading the frame the miss produced.
+
+### Two accounts on a real server, and the search that hid the timeline
+
+The v0.1.22 linux asset was walked against a GoToSocial 0.22.6 server on the build host, with two accounts of its own, koko and ana, signed in through the client's real OAuth flow.
+
+`docs/img/0.1.22-real-server-pending-follow.png`: koko follows ana while her account is locked, so the server answers with a request. The action reads "cancel request", the header still reads 5 followers, and the sentence under the button says the account has to approve the request before the follow counts.
+
+`docs/img/0.1.22-real-server-accepted-follow.png`: ana unlocks and accepts, koko follows again, and the row reads "unfollow" with 1 follower in the header, which is the accepted follow this build had not been seen doing.
+
+`docs/img/0.1.22-real-server-second-account.png`: both accounts held at once, one chip each, the composer naming koko.
+
+Then the walk stopped on a defect in this build. After one search the home timeline never came back. `docs/img/0.1.22-real-server-timeline-empty.png` is the window with an empty search field, both chips, "Posting as @koko@172.16.0.2", the stale People result and no posts. The server's own answer at that moment was 3 entries in koko's home timeline, the newest ana's post (id 01MB51V1RKX1JT5Q4NVTRNDV12), so the client had the posts and did not draw them. The cause is in `kokofeed-client/src/app.rs`: the search page was kept in `results` and drawn whenever it was there, the home timeline only in the other branch, and nothing ever set it back to none. One search hid the timeline for the rest of the session, and only a restart brought it back.
+
+44bd9ac answers that and the account defect the same walk found. The window now decides once which page to draw: the search results only while the field still holds the query that produced them, the timeline otherwise. An account chip's label chooses the account instead of removing it, removal has its own control with a confirm, the timeline and the composer follow the chosen account, and a switch takes the old account's page, timeline, open thread, profile and unposted draft with it. The draft waits for the account it was written for, so switching back returns it. Not framed yet: this change has not been through a window, and its frame comes from the build of its own release.
