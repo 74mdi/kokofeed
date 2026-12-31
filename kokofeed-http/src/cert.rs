@@ -85,9 +85,9 @@ pub fn classify(text: &str) -> Refusal {
         consumed += at + len;
         rest = lower.get(consumed..).unwrap_or("");
     }
-    let (class, also) = match found.len() {
-        0 => (RefusalClass::Unnamed, Vec::new()),
-        1 => (found[0], Vec::new()),
+    let (class, also) = match found.as_slice() {
+        [] => (RefusalClass::Unnamed, Vec::new()),
+        [single] => (*single, Vec::new()),
         _ => (RefusalClass::Ambiguous, found),
     };
     Refusal {
