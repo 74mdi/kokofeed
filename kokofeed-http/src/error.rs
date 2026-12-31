@@ -14,6 +14,11 @@ pub enum NetError {
     /// method can be tried again after this one.
     #[error("The connection closed before the request was sent: {0}")]
     NotSent(String),
+    /// The device refused the server's certificate. This is not the network: the chain was read
+    /// and rejected, so a person who runs the server has something to look at, and one who does
+    /// not has nothing to retry.
+    #[error("That server's certificate was refused: {0}")]
+    Certificate(String),
     /// The name did not resolve, so there was nothing to connect to.
     #[error("That address does not exist: {0}")]
     NoSuchAddress(String),
@@ -47,6 +52,10 @@ pub const ADVICE: &[(&str, &str)] = &[
     (
         "The connection closed before the request was sent",
         "That connection closed before the request was sent, so nothing happened. Try again.",
+    ),
+    (
+        "That server's certificate was refused",
+        "That server's certificate was refused. If you run that server yourself, check its certificate; otherwise there is nothing to retry.",
     ),
 ];
 
@@ -85,6 +94,10 @@ mod advice_tests {
             (
                 NetError::NotSent("broken pipe".to_owned()),
                 "The connection closed before the request was sent",
+            ),
+            (
+                NetError::Certificate("invalid peer certificate: Revoked".to_owned()),
+                "That server's certificate was refused",
             ),
         ];
         for (error, cause) in cases {

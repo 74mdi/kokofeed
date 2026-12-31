@@ -1949,7 +1949,7 @@ fn net_problem(e: &kokofeed_http::NetError) -> String {
             "Couldn't reach that server. It may be offline, or the address may have changed."
                 .to_owned()
         }
-        N::NoSuchAddress(_) | N::Refused(_) | N::NotSent(_) => advised(e),
+        N::NoSuchAddress(_) | N::Refused(_) | N::NotSent(_) | N::Certificate(_) => advised(e),
         N::Timeout => "That server took too long to answer. Try again.".to_owned(),
         N::BlockedAddress => {
             "That address is not a host this app can connect to. Check the server name.".to_owned()

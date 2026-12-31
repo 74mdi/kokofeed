@@ -67,6 +67,7 @@ private fun plainProblem(raw: String): String {
     return when {
         text.startsWith("could not reach the server") -> "Could not reach that server. Check the address, or try again in a moment."
         text.startsWith("that server address is not allowed") -> "That address points at a private network, so the app will not connect to it."
+        text.startsWith("that server's certificate was refused") -> "That server's certificate was refused. If you run that server yourself, check its certificate; otherwise there is nothing to retry."
         text.startsWith("that address is not a valid web address") -> "That does not look like a web address."
         text.startsWith("the server took too long") -> "That server took too long to answer. Try again."
         text.startsWith("the server redirected") -> "That server redirected somewhere this app will not follow."

@@ -67,6 +67,10 @@ fn classify_connect(text: String) -> NetError {
         NetError::NoSuchAddress(text)
     } else if lower.contains("connection refused") {
         NetError::Refused(text)
+    } else if lower.contains("certificate") || lower.contains("invalid peer") {
+        // The device read the chain and refused it. That is the server's certificate, not the
+        // network, and a person who runs the server has something to look at.
+        NetError::Certificate(text)
     } else {
         NetError::NotSent(text)
     }
