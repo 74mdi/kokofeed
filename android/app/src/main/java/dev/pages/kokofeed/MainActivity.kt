@@ -182,6 +182,10 @@ class MainActivity : ComponentActivity() {
         // carries a draft across and switching back returns it.
         val drafts = remember { mutableStateMapOf<String, String>() }
         var confirmRemove by remember { mutableStateOf<String?>(null) }
+        // True while the sign-in form is open beside an account that is already signed in. Without
+        // it the form only exists when there are no accounts at all, so a second account could be
+        // added only by removing the first one.
+        var adding by remember { mutableStateOf(false) }
         var search by remember { mutableStateOf("") }
         var results by remember { mutableStateOf<JSONObject?>(null) }
         var resultsFor by remember { mutableStateOf("") }
@@ -293,6 +297,7 @@ class MainActivity : ComponentActivity() {
                 waiting = null
                 PendingSignIn.which = null
                 input = ""
+                adding = false
             }
         }
 
@@ -330,7 +335,7 @@ class MainActivity : ComponentActivity() {
                 saveAppearance(context, next)
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (accounts.length() == 0) {
+            if (accounts.length() == 0 || adding) {
                 Text("Sign in", style = MaterialTheme.typography.titleLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { mastodon = false }) { Text(if (!mastodon) "Bluesky *" else "Bluesky") }
@@ -359,7 +364,11 @@ class MainActivity : ComponentActivity() {
                     "You approve access on your own server in the browser. Kokofeed never sees your password.",
                     style = MaterialTheme.typography.bodySmall,
                 )
-            } else {
+                if (adding) {
+                    TextButton(onClick = { adding = false; error = null }) { Text("Cancel") }
+                }
+            }
+            if (accounts.length() > 0) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -381,6 +390,9 @@ class MainActivity : ComponentActivity() {
                             Text("x", style = MaterialTheme.typography.labelSmall)
                         }
                     }
+                }
+                if (!adding) {
+                    TextButton(onClick = { adding = true; error = null }) { Text("Add account") }
                 }
                 confirmRemove?.let { id ->
                     val handle = handleOf(accounts, id)
