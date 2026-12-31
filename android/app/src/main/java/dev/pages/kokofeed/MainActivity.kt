@@ -15,6 +15,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -168,6 +170,7 @@ class MainActivity : ComponentActivity() {
         CustomTabsIntent.Builder().build().launchUrl(this, Uri.parse(url))
     }
 
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun Root(app: Kokofeed, returned: String?, tlsProblem: String?, consumed: () -> Unit) {
         val context = LocalContext.current
@@ -382,25 +385,29 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (accounts.length() > 0) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                ) {
+                // A handle carries its server, so one account is about 195dp wide with its remove
+                // control beside it. Two of them are wider than a 720 pixel phone, and in a row that
+                // scrolled sideways the second account and its x sat past the right edge where a
+                // person could not see them. Wrapping puts every account on screen, and each
+                // account's label and its remove control stay together on one line.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (i in 0 until accounts.length()) {
                         val row = accounts.getJSONObject(i)
                         val id = row.getString("id")
                         val handle = row.getString("handle")
-                        // The label chooses the account and does nothing else. Removal has its own
-                        // control beside it, and it asks first: a press meant to use an account
-                        // must never drop its sign-in.
-                        TextButton(onClick = { choose(id) }) {
-                            Text(
-                                if (id == active) "@$handle *" else "@$handle",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                        TextButton(onClick = { confirmRemove = id }) {
-                            Text("x", style = MaterialTheme.typography.labelSmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // The label chooses the account and does nothing else. Removal has its
+                            // own control beside it, and it asks first: a press meant to use an
+                            // account must never drop its sign-in.
+                            TextButton(onClick = { choose(id) }) {
+                                Text(
+                                    if (id == active) "@$handle *" else "@$handle",
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                            TextButton(onClick = { confirmRemove = id }) {
+                                Text("x", style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                 }
