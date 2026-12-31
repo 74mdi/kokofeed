@@ -189,6 +189,23 @@ mod tests {
     }
 
     #[test]
+    fn a_failure_line_keeps_its_operation_and_host_and_loses_the_token() {
+        // The line exists to say where something failed, and the alphabet rule that takes a long
+        // run out could eat the address with it. The host is what has to survive, so this pins a
+        // realistic line: an operation, a host, a path, and a token in the query.
+        let key = "access_token";
+        let token = "b".repeat(52);
+        let line = format!(
+            "problem: post: could not reach https://example.social/api/v1/timeline?{key}={token}"
+        );
+        let safe = redacted_for_log(&line);
+        assert!(safe.contains("post"), "{safe}");
+        assert!(safe.contains("example.social"), "{safe}");
+        assert!(safe.contains("/api/v1/timeline"), "{safe}");
+        assert!(!safe.contains(&token), "{safe}");
+    }
+
+    #[test]
     fn a_plain_sentence_comes_back_unchanged() {
         let line = "problem: timeline: could not reach the server: connection refused";
         assert_eq!(redacted_for_log(line), line);
