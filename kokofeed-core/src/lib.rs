@@ -18,6 +18,7 @@ mod people;
 mod redact;
 mod secrets;
 mod trust;
+#[cfg(not(target_arch = "wasm32"))]
 mod verifier;
 
 pub use accounts::{AccountBook, CoreError, Credentials};
@@ -30,6 +31,7 @@ pub use trust::{
     decide, grouped, is_fingerprint, validity_from_der, Decision, LeafError, Presented, TrustError,
     TrustFile, TrustedCert, Validity, FINGERPRINT_HEX,
 };
+#[cfg(not(target_arch = "wasm32"))]
 pub use verifier::{
     judge, InnerVerify, Judgement, NameCheck, PinnedVerifier, Question, RustlsPinned,
 };

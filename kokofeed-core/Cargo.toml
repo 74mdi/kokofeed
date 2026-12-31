@@ -20,10 +20,6 @@ thiserror = "2"
 url = "2"
 x509-parser = "0.16"
 sha2 = "0.10"
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-rustls-platform-verifier = "0.7"
-rustls-webpki = "0.103"
-rustls-pki-types = "1"
 
 [dev-dependencies]
 kokofeed-http = { path = "../kokofeed-http", features = ["test-util"] }
@@ -31,3 +27,11 @@ tokio = { version = "1", features = ["rt", "macros"] }
 
 [lints]
 workspace = true
+
+# The verifier talks to the platform's own certificate machinery, which has no wasm build. The
+# browser client has no certificates to check and does not compile this module.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+rustls-webpki = "0.103"
+rustls-pki-types = "1"
