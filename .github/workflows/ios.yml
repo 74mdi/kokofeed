@@ -142,8 +142,10 @@ jobs:
 
   # A macOS job abandoned for want of a runner is not a pass, and a green tick over a run where
   # nothing ran is worse than a red one: it says the code is fine when nobody looked. On this
-  # account a queued macOS job is abandoned after about fifteen to seventeen minutes, so both
-  # attempts can end cancelled. This job makes that a failure.
+  # account a queued macOS job is abandoned by GitHub itself, with the annotation "The job was not
+  # acquired by Runner of type hosted even after multiple attempts": on v0.1.24 one attempt waited
+  # 22 minutes and the release's own call waited 63, so both attempts can end cancelled and the
+  # wait has no bound worth writing down here. This job makes that a failure.
   verdict:
     name: verdict
     needs: [build, build-again]
