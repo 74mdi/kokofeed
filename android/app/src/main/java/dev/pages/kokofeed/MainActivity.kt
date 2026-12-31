@@ -62,8 +62,25 @@ private const val REDIRECT = "dev.pages.kokofeed:/oauth/callback"
  * The core writes in plain words, so the sentence is the part before the first colon; everything
  * after it, and anything unexpected, goes to the log where the detail belongs.
  */
-private fun plainProblem(raw: String): String {
-    Log.w("kokofeed", "problem: $raw")
+/**
+ * The failure text as it may be written to the log: the same sentence, with anything that looks
+ * like a credential taken out first. The core's own words are what makes this line useful, and a
+ * line that carried a token would be worse than no line at all, so the shape decides rather than
+ * the intent of whoever wrote the message.
+ */
+internal fun redactedForLog(raw: String): String {
+    var text = raw
+    text = text.replace(Regex("(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]{8,}"), "$1<redacted>")
+    text = text.replace(
+        Regex("(?i)((?:access|refresh|id)_token|token|code|secret|password|authorization)([=:]\\s*)[^\\s&,;\"]{6,}"),
+        "$1$2<redacted>",
+    )
+    text = text.replace(Regex("[A-Za-z0-9._~+/=-]{40,}"), "<redacted>")
+    return text
+}
+
+private fun plainProblem(raw: String, where: String): String {
+    Log.w("kokofeed", "problem: $where: ${redactedForLog(raw)}")
     val text = raw.removePrefix("reason=").trim()
     return when {
         text.startsWith("could not reach the server") -> "Could not reach that server. Check the address, or try again in a moment."
@@ -214,14 +231,14 @@ class MainActivity : ComponentActivity() {
             cursor = if (page.isNull("next_cursor")) "" else page.getString("next_cursor")
         }
 
-        fun guarded(block: suspend () -> Unit) {
+        fun guarded(where: String = "request", block: suspend () -> Unit) {
             // Off the main thread: the certificate check talks to Java, and a network call there
             // is refused by the platform.
             scope.launch(Dispatchers.IO) {
                 try {
                     block()
                 } catch (e: Exception) {
-                    error = plainProblem(e.message ?: e.toString())
+                    error = plainProblem(e.message ?: e.toString(), where)
                 }
             }
         }
@@ -245,7 +262,7 @@ class MainActivity : ComponentActivity() {
         }
 
         fun removeAccount(id: String) {
-            guarded {
+            guarded("remove account") {
                 app.removeAccount(id)
                 accounts = JSONArray(app.accounts())
                 drafts.remove(id)
@@ -270,7 +287,7 @@ class MainActivity : ComponentActivity() {
             if (query.isEmpty()) return
             searching = true
             error = null
-            guarded {
+            guarded("search") {
                 try {
                     results = JSONObject(app.search(id, query, null))
                     resultsFor = query
@@ -281,7 +298,7 @@ class MainActivity : ComponentActivity() {
         }
 
         LaunchedEffect(active, accounts.length()) {
-            if (active != null) guarded { load(false) }
+            if (active != null) guarded("timeline") { load(false) }
         }
 
         LaunchedEffect(returned) {
@@ -295,7 +312,7 @@ class MainActivity : ComponentActivity() {
                 error = "That sign-in link arrived after the app had forgotten it. Start again."
                 return@LaunchedEffect
             }
-            guarded {
+            guarded("sign-in") {
                 if (which == "bluesky") app.finishBluesky(url) else app.finishMastodon(url)
                 accounts = JSONArray(app.accounts())
                 active = pickActive(idsOf(accounts), appearance.active)
@@ -364,7 +381,7 @@ class MainActivity : ComponentActivity() {
                     enabled = input.isNotBlank() && waiting == null && tlsProblem == null,
                     onClick = {
                         error = null
-                        guarded {
+                        guarded("sign-in") {
                             val url = if (mastodon) app.beginMastodon(input.trim()) else app.beginBluesky(input.trim())
                             waiting = if (mastodon) "mastodon" else "bluesky"
                             PendingSignIn.which = waiting
@@ -434,7 +451,7 @@ class MainActivity : ComponentActivity() {
                         enabled = draft.isNotBlank() && active != null,
                         onClick = {
                             val id = active ?: return@Button
-                            guarded {
+                            guarded("post") {
                                 app.publish(id, draft.trim(), "", "")
                                 draft = ""
                                 drafts.remove(id)
@@ -442,7 +459,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                     ) { Text("Post") }
-                    TextButton(onClick = { guarded { load(false) } }) { Text("Refresh") }
+                    TextButton(onClick = { guarded("timeline") { load(false) } }) { Text("Refresh") }
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -496,11 +513,11 @@ class MainActivity : ComponentActivity() {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         items.forEachIndexed { index, item ->
                             postRow(item) { action ->
-                                guarded { act(app, items, index, action) }
+                                guarded("action") { act(app, items, index, action) }
                             }
                         }
                         if (cursor.isNotEmpty()) {
-                            TextButton(onClick = { guarded { load(true) } }) { Text("Older posts") }
+                            TextButton(onClick = { guarded("timeline") { load(true) } }) { Text("Older posts") }
                         }
                     }
                 }
