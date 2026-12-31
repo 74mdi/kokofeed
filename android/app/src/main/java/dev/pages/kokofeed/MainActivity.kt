@@ -163,9 +163,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openBrowser(url: String) {
-        // The address the sign-in needs, in the log. An image with no browser to hand the
-        // callback back has to be driven by hand, and this is where that address comes from.
-        Log.i("kokofeed", "browser: $url")
         CustomTabsIntent.Builder().build().launchUrl(this, Uri.parse(url))
     }
 
