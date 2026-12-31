@@ -93,35 +93,19 @@ jobs:
           Click ($rect.Left + 541) ($rect.Top + 210)
           Start-Sleep -Seconds 3
           Shot "$env:RUNNER_TEMP\windows-line-cleared.png"
-          # The second failure shape: a server name that does not exist, asked for on the Mastodon
-          # tab. After the Export press the status line is one line, so the sign-in block sits
-          # higher than it did for the Import press: the tab row is at y 305 in that layout, and
-          # switching tabs may clear the line and lift the block again, so the field is clicked at
-          # both heights and the form is submitted with Enter rather than a button press.
+          # The second failure shape needs no typing: with nothing typed the address field holds
+          # no handle, so Continue has something to refuse. Keystrokes do not reach this window on
+          # the runner (SendKeys and SetForegroundWindow both did nothing), so the shape is chosen
+          # to need only a click. The frame is compared with the one before it: a missed click
+          # leaves an identical picture and the job fails rather than publishing a still frame.
           [Win]::SetForegroundWindow($h) | Out-Null
           Start-Sleep -Milliseconds 500
-          Click ($rect.Left + 154) ($rect.Top + 305)
-          Start-Sleep -Seconds 2
-          Click ($rect.Left + 332) ($rect.Top + 340)
-          Click ($rect.Left + 332) ($rect.Top + 314)
-          Start-Sleep -Milliseconds 500
-          # The window has to be the foreground window for keystrokes to reach it, and the field
-          # has to have focus; a click alone has not been enough on this runner.
-          [Win]::SetForegroundWindow($h) | Out-Null
-          Start-Sleep -Milliseconds 500
-          [System.Windows.Forms.SendKeys]::SendWait("^a")
-          [System.Windows.Forms.SendKeys]::SendWait("no-such-host.invalid")
-          Start-Sleep -Milliseconds 700
-          [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
-          Start-Sleep -Seconds 14
-          Shot "$env:RUNNER_TEMP\windows-address-line.png"
-          # The third shape needs no typing: with no account signed in, Refresh has nothing to
-          # refresh, and whatever it says about that is a failure line on a published binary.
-          # Typing into the address field has not reached the app on this runner yet, so the
-          # address frame above is kept as evidence of the attempt, not as a claim.
-          Click ($rect.Left + 499) ($rect.Top + 20)
+          Click ($rect.Left + 99) ($rect.Top + 352)
           Start-Sleep -Seconds 5
-          Shot "$env:RUNNER_TEMP\windows-refresh-line.png"
+          Shot "$env:RUNNER_TEMP\windows-empty-signin-line.png"
+          $c = (Get-FileHash "$env:RUNNER_TEMP\windows-empty-signin-line.png").Hash
+          $d = (Get-FileHash "$env:RUNNER_TEMP\windows-line-cleared.png").Hash
+          if ($c -eq $d) { Write-Error "the empty sign-in frame is the frame before it, so the click missed"; exit 1 }
           Stop-Process -Id $proc.Id -Force
           $a = (Get-FileHash "$env:RUNNER_TEMP\windows-error-line.png").Hash
           $b = (Get-FileHash "$env:RUNNER_TEMP\windows-line-cleared.png").Hash
@@ -133,8 +117,7 @@ jobs:
           path: |
             ${{ runner.temp }}/windows-error-line.png
             ${{ runner.temp }}/windows-line-cleared.png
-            ${{ runner.temp }}/windows-address-line.png
-            ${{ runner.temp }}/windows-refresh-line.png
+            ${{ runner.temp }}/windows-empty-signin-line.png
           if-no-files-found: warn
   macos:
     name: macos window (${{ inputs.tag }})
@@ -182,21 +165,14 @@ jobs:
           cliclick "c:$((x + 541)),$((y + 207))"
           sleep 3
           screencapture -x -R"$x,$y,900,1000" "$RUNNER_TEMP/macos-line-cleared.png" || screencapture -x "$RUNNER_TEMP/macos-line-cleared.png"
-          # The second failure shape: a server name that does not exist, asked for on the
-          # Mastodon tab. Import is pressed again first so the line on screen is the two-line
-          # failure the offsets below were measured with; after Export the block sits higher and
-          # the clicks would land on the wrong row.
-          cliclick "c:$((x + 601)),$((y + 207))"
-          sleep 3
-          cliclick "c:$((x + 154)),$((y + 378))"
-          sleep 1
-          cliclick "c:$((x + 319)),$((y + 414))"
-          sleep 1
-          cliclick "t:no-such-host.invalid"
-          sleep 1
-          cliclick "c:$((x + 57)),$((y + 452))"
-          sleep 14
-          screencapture -x -R"$x,$y,900,1000" "$RUNNER_TEMP/macos-address-line.png" || screencapture -x "$RUNNER_TEMP/macos-address-line.png"
+          # The second failure shape needs no typing: with nothing typed Continue has something to
+          # refuse. The frame is compared with the one before it so a missed click fails the job.
+          cliclick "c:$((x + 57)),$((y + 430))"
+          sleep 5
+          screencapture -x -R"$x,$y,900,1000" "$RUNNER_TEMP/macos-empty-signin-line.png" || screencapture -x "$RUNNER_TEMP/macos-empty-signin-line.png"
+          if cmp -s "$RUNNER_TEMP/macos-empty-signin-line.png" "$RUNNER_TEMP/macos-line-cleared.png"; then
+            echo "::error::the empty sign-in frame is the frame before it, so the click missed"; exit 1
+          fi
           ls -l "$RUNNER_TEMP"/*.png
           kill "$app" 2>/dev/null || true
       - uses: actions/upload-artifact@v4
@@ -206,5 +182,5 @@ jobs:
           path: |
             ${{ runner.temp }}/macos-error-line.png
             ${{ runner.temp }}/macos-line-cleared.png
-            ${{ runner.temp }}/macos-address-line.png
+            ${{ runner.temp }}/macos-empty-signin-line.png
           if-no-files-found: warn
