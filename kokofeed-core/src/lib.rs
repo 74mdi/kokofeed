@@ -15,12 +15,14 @@ mod accounts;
 mod hub;
 mod merge;
 mod people;
+mod redact;
 mod secrets;
 
 pub use accounts::{AccountBook, CoreError, Credentials};
 pub use hub::{Entropy, Hub, Interaction, Outgoing, UnifiedHome};
 pub use merge::{merge_home, MergedItem, MergedPage};
 pub use people::{Relation, SearchPage};
+pub use redact::redacted_for_log;
 pub use secrets::{FileSecrets, MemorySecrets, SecretError, SecretStore};
 
 #[cfg(test)]
