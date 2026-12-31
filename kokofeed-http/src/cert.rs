@@ -115,6 +115,13 @@ mod tests {
     const OBSERVED_UNKNOWN_ISSUER: &str = "reason=That server's certificate was refused: error \
         sending request: client error (Connect): invalid peer certificate: UnknownIssuer";
 
+    /// The app's own redacted log line, verbatim, from the walk on 31 December 2026 at 20:40Z: the
+    /// fixture's leaf replaced with one issued for 1 to 2 December 2026, so the server answered
+    /// with an expired certificate. Kept exactly as it arrived, for the same reason as the line
+    /// above: rustls's word for expiry is evidence here only because the app printed it.
+    const OBSERVED_EXPIRED: &str = "reason=That server's certificate was refused: error sending \
+        request: client error (Connect): invalid peer certificate: Expired";
+
     #[test]
     fn the_line_the_platform_printed_is_an_untrusted_issuer() {
         let refusal = classify(OBSERVED_UNKNOWN_ISSUER);
@@ -122,6 +129,15 @@ mod tests {
         assert!(refusal.also.is_empty());
         assert!(refusal.may_be_answered_by_a_saved_certificate());
         assert_eq!(refusal.words, OBSERVED_UNKNOWN_ISSUER);
+    }
+
+    #[test]
+    fn the_line_the_platform_printed_for_an_expired_leaf_is_expiry() {
+        let refusal = classify(OBSERVED_EXPIRED);
+        assert_eq!(refusal.class, RefusalClass::Expired);
+        assert!(refusal.also.is_empty());
+        assert!(!refusal.may_be_answered_by_a_saved_certificate());
+        assert_eq!(refusal.words, OBSERVED_EXPIRED);
     }
 
     #[test]
