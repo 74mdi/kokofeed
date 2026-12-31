@@ -320,6 +320,12 @@ class MainActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("Kokofeed", style = MaterialTheme.typography.titleMedium)
+            // Which core this screen is running. A stale library under fresh UI is the one thing
+            // a build reuses without saying so, and this is where it says so.
+            Text(
+                "core " + runCatching { app.coreBuildId() }.getOrDefault("unknown"),
+                style = MaterialTheme.typography.labelSmall,
+            )
             AppearanceRow(appearance) { next ->
                 appearance = next
                 saveAppearance(context, next)

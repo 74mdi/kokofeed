@@ -374,6 +374,15 @@ impl Kokofeed {
         json(&page)
     }
 
+    /// The core's own build id: the commit it was built from, with -dirty when that tree had
+    /// changes. A screen can show it beside the app's own, so a stale core under fresh UI is
+    /// visible to the person holding the phone rather than only in a build log.
+    pub fn core_build_id(&self) -> String {
+        option_env!("KOKOFEED_CORE_BUILD_ID")
+            .unwrap_or("unknown")
+            .to_owned()
+    }
+
     /// Every active account's home feed merged. `cursors` is the JSON the last call returned,
     /// or empty for the first page.
     pub async fn home(&self, cursors: String) -> Result<String, FfiError> {

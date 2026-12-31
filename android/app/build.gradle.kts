@@ -1,3 +1,4 @@
+import java.io.File
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -51,6 +52,46 @@ android {
     sourceSets["main"].java.srcDir("build/generated/uniffi")
     sourceSets["main"].jniLibs.srcDir("build/generated/jniLibs")
 }
+
+/**
+ * The native library and its Kotlin bindings come from scripts/build-android.sh. Without this the
+ * build reuses whatever android/app/build/generated already holds, which is how an APK ends up
+ * with week-old Rust under fresh Kotlin, and nothing in the app or the build says so.
+ *
+ * The script is the input check as well as the work: when no Rust source, Cargo file or lockfile
+ * has changed since it last ran, gradle skips it, so an offline build of the Kotlin alone stays
+ * fast. When the core has changed it runs, and a toolchain that cannot build says so in a sentence
+ * instead of showing a cargo error from a task nobody asked for.
+ */
+val repoRoot: File = rootProject.projectDir.parentFile
+val nativeLibrary = tasks.register<Exec>("nativeLibrary") {
+    description = "Builds the Android native library and its Kotlin bindings from the Rust core."
+    group = "build"
+    workingDir = repoRoot
+    commandLine("sh", "scripts/build-android.sh")
+    inputs.files(
+        fileTree(repoRoot) {
+            include("**/src/**/*.rs")
+            include("**/Cargo.toml")
+            include("Cargo.lock")
+            exclude("target/**")
+            exclude("android/**")
+        },
+    ).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(layout.buildDirectory.dir("generated"))
+    isIgnoreExitValue = true
+    doLast {
+        val code = executionResult.get().exitValue
+        if (code != 0) {
+            throw GradleException(
+                "The Android native library is out of date and scripts/build-android.sh did not build it (exit $code, output above). " +
+                    "Run it from the repository root: sh scripts/build-android.sh. It needs cargo-ndk (cargo install cargo-ndk --locked) and the Android NDK.",
+            )
+        }
+    }
+}
+
+tasks.named("preBuild") { dependsOn(nativeLibrary) }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.09.00"))
