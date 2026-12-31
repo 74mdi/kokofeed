@@ -48,6 +48,7 @@ jobs:
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
             [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
             [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, int extra);
+            [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, int extra);
             [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
           }
           "@
@@ -93,19 +94,40 @@ jobs:
           Click ($rect.Left + 541) ($rect.Top + 210)
           Start-Sleep -Seconds 3
           Shot "$env:RUNNER_TEMP\windows-line-cleared.png"
-          # The second failure shape needs no typing: with nothing typed the address field holds
-          # no handle, so Continue has something to refuse. Keystrokes do not reach this window on
-          # the runner (SendKeys and SetForegroundWindow both did nothing), so the shape is chosen
-          # to need only a click. The frame is compared with the one before it: a missed click
-          # leaves an identical picture and the job fails rather than publishing a still frame.
+          # The second failure shape: a server name that does not exist, asked for on the Mastodon
+          # tab. SendKeys did not reach this window, so the keys go in through keybd_event, which
+          # injects at the driver level the way the mouse clicks already do. The frame is compared
+          # with the one before it so a run where nothing happened cannot be published as a picture.
           [Win]::SetForegroundWindow($h) | Out-Null
           Start-Sleep -Milliseconds 500
-          Click ($rect.Left + 99) ($rect.Top + 352)
-          Start-Sleep -Seconds 5
-          Shot "$env:RUNNER_TEMP\windows-empty-signin-line.png"
-          $c = (Get-FileHash "$env:RUNNER_TEMP\windows-empty-signin-line.png").Hash
+          Click ($rect.Left + 154) ($rect.Top + 305)
+          Start-Sleep -Seconds 2
+          Click ($rect.Left + 332) ($rect.Top + 340)
+          Start-Sleep -Milliseconds 500
+          function Type-Keys($text) {
+            foreach ($ch in $text.ToCharArray()) {
+              $vk = 0
+              if ($ch -cmatch '[a-z]') { $vk = [int][char]([string]$ch).ToUpper() }
+              elseif ($ch -eq '-') { $vk = 0xBD }
+              elseif ($ch -eq '.') { $vk = 0xBE }
+              if ($vk -ne 0) {
+                [Win]::keybd_event([byte]$vk, 0, 0, 0)
+                Start-Sleep -Milliseconds 30
+                [Win]::keybd_event([byte]$vk, 0, 2, 0)
+                Start-Sleep -Milliseconds 30
+              }
+            }
+          }
+          Type-Keys "no-such-host.invalid"
+          Start-Sleep -Milliseconds 500
+          [Win]::keybd_event(0x0D, 0, 0, 0)
+          Start-Sleep -Milliseconds 100
+          [Win]::keybd_event(0x0D, 0, 2, 0)
+          Start-Sleep -Seconds 14
+          Shot "$env:RUNNER_TEMP\windows-address-line.png"
+          $c = (Get-FileHash "$env:RUNNER_TEMP\windows-address-line.png").Hash
           $d = (Get-FileHash "$env:RUNNER_TEMP\windows-line-cleared.png").Hash
-          if ($c -eq $d) { Write-Error "the empty sign-in frame is the frame before it, so the click missed"; exit 1 }
+          if ($c -eq $d) { Write-Error "the address frame is the frame before it, so nothing was typed"; exit 1 }
           Stop-Process -Id $proc.Id -Force
           $a = (Get-FileHash "$env:RUNNER_TEMP\windows-error-line.png").Hash
           $b = (Get-FileHash "$env:RUNNER_TEMP\windows-line-cleared.png").Hash
@@ -117,7 +139,7 @@ jobs:
           path: |
             ${{ runner.temp }}/windows-error-line.png
             ${{ runner.temp }}/windows-line-cleared.png
-            ${{ runner.temp }}/windows-empty-signin-line.png
+            ${{ runner.temp }}/windows-address-line.png
           if-no-files-found: warn
   macos:
     name: macos window (${{ inputs.tag }})
