@@ -189,21 +189,18 @@ impl TrustFile {
             .find(|entry| entry.port == port && entry.host.eq_ignore_ascii_case(host))
     }
 
-    /// The one entry for this host, whatever port, and None when there is more than one.
+    /// The entry for this host whose print is the leaf in front of us.
     ///
-    /// This exists because rustls's verifier is handed a host and never a port, so a stored entry
-    /// cannot be matched to the connection that way. Two entries for one host on different ports
-    /// cannot be told apart there, so neither answers and the connection is refused.
-    pub fn single_entry_for_host(&self, host: &str) -> Option<&TrustedCert> {
-        let mut found = self
-            .entries
-            .iter()
-            .filter(|entry| entry.host.eq_ignore_ascii_case(host));
-        let first = found.next()?;
-        match found.next() {
-            Some(_) => None,
-            None => Some(first),
-        }
+    /// rustls hands the verifier a host and never a port, so the port cannot be part of the match
+    /// there. It does not need to be: an entry asserts that this certificate belongs to this host,
+    /// and the port is how the entry got there rather than part of what it says. A leaf that matches
+    /// an entry for the host is a certificate the person already accepted for that host, and whoever
+    /// can present it holds that server's key.
+    pub fn matching_entry_for_host(&self, host: &str, fingerprint: &str) -> Option<&TrustedCert> {
+        self.entries.iter().find(|entry| {
+            entry.host.eq_ignore_ascii_case(host)
+                && entry.fingerprint.eq_ignore_ascii_case(fingerprint)
+        })
     }
 
     /// The decision for the certificate in front of us, using this file's entry for that host.
@@ -567,6 +564,34 @@ mod tests {
         let after = fs::read_to_string(&path).expect("read it again");
         assert!(after.contains("this line is not ours"), "{after}");
         assert_eq!(TrustFile::load(&path).entries().len(), 2);
+        clean(&path);
+    }
+
+    #[test]
+    fn a_host_matches_by_print_whatever_port_the_entry_was_recorded_on() {
+        let path = scratch("hosts");
+        let mut file = TrustFile::load(&path);
+        file.trust(
+            &presented("172.16.0.2", 8443, PRINT),
+            1_800_000_000,
+            "0.1.25",
+        )
+        .expect("trust on 8443");
+        file.trust(
+            &presented("172.16.0.2", 9443, OTHER),
+            1_800_000_001,
+            "0.1.25",
+        )
+        .expect("trust on 9443");
+        assert!(file.matching_entry_for_host("172.16.0.2", PRINT).is_some());
+        assert!(file.matching_entry_for_host("172.16.0.2", OTHER).is_some());
+        assert!(file
+            .matching_entry_for_host(
+                "172.16.0.2",
+                "0000000000000000000000000000000000000000000000000000000000000000"
+            )
+            .is_none());
+        assert!(file.matching_entry_for_host("172.16.0.9", PRINT).is_none());
         clean(&path);
     }
 

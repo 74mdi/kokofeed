@@ -261,14 +261,12 @@ impl ServerCertVerifier for RustlsPinned {
             not_before: 1,
             not_after: 0,
         });
-        // The trait carries no port, so a stored entry is matched on the host alone, and only when
-        // exactly one entry exists for it: two entries for one host on different ports cannot be
-        // told apart here, so neither answers.
-        let stored = self
-            .trust
-            .lock()
-            .ok()
-            .and_then(|file| file.single_entry_for_host(&host).cloned());
+        // The trait carries no port, so the match is host and print: an entry says this certificate
+        // belongs to this host, and the port is how it got there rather than part of what it says.
+        let stored = self.trust.lock().ok().and_then(|file| {
+            file.matching_entry_for_host(&host, &shown.fingerprint)
+                .cloned()
+        });
         match judge(&Question {
             platform_refusal: Some(&refusal),
             presented: &shown,
