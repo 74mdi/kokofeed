@@ -182,7 +182,7 @@
   {#if !ready}
     <p class="dim pad">Loading…</p>
   {:else if showSignIn}
-    <main class="pad" id="main">
+    <main class="pad signin" id="main">
       <h1>{accounts.length === 0 ? "Welcome to Kokofeed" : "Add an account"}</h1>
       {#if accounts.length === 0}
         <p class="dim lede">One timeline for Bluesky and Mastodon. No server of ours sits in between.</p>

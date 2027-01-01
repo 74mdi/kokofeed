@@ -563,3 +563,11 @@ The session ran without the system keyring, which was the open question about wh
 Two other things came out of the same run. The sign-ins file the running app created is mode 600 (`stat` on `/tmp/kf-cfg/secrets.kokofeed`), which settles the 0600 line this file had listed as unproven. And the desktop refused the fixture's certificate until `SSL_CERT_FILE` named the fixture CA, which is the platform path doing its job rather than a client setting.
 
 What this does not prove: anything about a machine whose keystore exists and answers slowly, and nothing here was run on a physical Windows or macOS machine.
+
+### The web client can be walked locally, and its sign-in card fills the window
+
+A web change could not be walked here before, which is why the web client lagged the phone and the desktop on accounts: the bundle is built with the `/app/` base path the deployed site uses, so serving `dist` at the root answers 404 for every asset, and the wasm core needs wasm-bindgen, which is a cargo install rather than something npm brings. `scripts/walk-web.sh` does the whole thing: builds the wasm core and the bundle from this tree, serves it through `web/scripts/serve-dist.mjs` so only the paths production answers are answered, and screenshots it in headless Chromium at a size you name, printing any console errors.
+
+A frame from that script is a picture of this tree and not of the deployed site, and it should be described that way wherever it is used.
+
+The first frame it took showed the sign-in card pinned to the top of an 1100 by 800 window with about a third of the page empty below it (`docs/img/web-signin-top-aligned.png`). The card is now centred in the space under the header, with `safe center` so a short window starts it at the top and scrolls rather than cutting the first line: at 1100 by 800 it sits in the middle (`docs/img/web-signin-centred.png`) and at 1100 by 520 it fills the height with the Continue button on screen (`docs/img/web-signin-short.png`).
