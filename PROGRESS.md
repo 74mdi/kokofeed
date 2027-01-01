@@ -585,3 +585,9 @@ Walked with `scripts/walk-web.sh` against the GoToSocial fixture, from a local b
 The iOS client still acts as one account: its switch, its composer and its timeline are the next client work, and none of it is proven, because there is no Mac here to build it and nothing on a phone to run it. It is written down as untested rather than left to be discovered as a surprise in a release.
 
 The fixture is symmetric now: neither account follows the other, so each home timeline holds only its own account's posts and the two account-switch frames are self-explanatory. The follow that used to sit between them was removed from the fixture on 1 January 2027 for exactly that reason.
+
+### A hashtag answer is not "nothing found"
+
+The desktop's search drew people and posts and nothing else, and it decided it had found nothing by asking whether those two lists were empty. A Mastodon search that answers with hashtags therefore drew "Nothing found for that." over an answer the server had given, which is the window claiming to know more than it does. The answer is drawn now, under a Hashtags label, and the empty line is asked of all three lists.
+
+The test came first: `a_hashtag_answer_is_not_nothing_found` failed against the old rule with "a hashtag answer is not an empty answer" before the rule was changed, and the client's 45 tests pass after it. The tag rows carry no press because there is no tag feed to open yet, and the line says so in the code rather than looking like a missing handler.

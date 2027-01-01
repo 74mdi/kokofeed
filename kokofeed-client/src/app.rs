@@ -336,6 +336,13 @@ fn shown_page<'a>(
     results
 }
 
+/// Whether a search answer holds nothing the window can draw. A hashtag answer is not nothing:
+/// the server found something, and saying "nothing found" over it is the window claiming to know
+/// more than it does.
+fn nothing_found(page: &SearchPage) -> bool {
+    page.people.is_empty() && page.posts.is_empty() && page.hashtags.is_empty()
+}
+
 fn build_hub(file_store: bool) -> Result<SharedHub, String> {
     let transport = NativeTransport::new().map_err(|e| e.to_string())?;
     // The Bluesky client id and redirect are set per sign-in. This one only names the app
@@ -1545,7 +1552,22 @@ signing in again.",
             for (index, post) in results.posts.iter().enumerate() {
                 list = list.push(self.post_view(Slot::Search(index), post, dim));
             }
-            if results.people.is_empty() && results.posts.is_empty() {
+            if !results.hashtags.is_empty() {
+                list = list.push(self.words("Hashtags").size(self.scaled(12)).color(dim));
+            }
+            for tag in &results.hashtags {
+                // Drawn rather than dropped: the server found this tag for the query, and a window
+                // that answers "nothing found" over it is claiming to know more than it does. The
+                // row carries no press because there is no tag feed to open yet.
+                list = list.push(
+                    row![self
+                        .words(format!("#{tag}"))
+                        .size(self.scaled(13))
+                        .color(dim)]
+                    .spacing(self.spaced(8)),
+                );
+            }
+            if nothing_found(results) {
                 list = list.push(self.words("Nothing found for that.").color(dim));
             }
         } else {
@@ -2097,6 +2119,31 @@ mod plain_problem_tests {
     fn an_ended_session_asks_for_a_new_sign_in() {
         let e = CoreError::Bluesky(kokofeed_atproto::AtprotoError::SessionEnded);
         assert!(plain_problem(&e).contains("sign in again"));
+    }
+
+    #[test]
+    fn a_hashtag_answer_is_not_nothing_found() {
+        use super::{nothing_found, SearchPage};
+        let page = SearchPage {
+            people: Vec::new(),
+            posts: Vec::new(),
+            hashtags: vec!["rust".to_owned()],
+            cursor: None,
+        };
+        assert!(
+            !nothing_found(&page),
+            "a hashtag answer is not an empty answer"
+        );
+        let empty = SearchPage {
+            people: Vec::new(),
+            posts: Vec::new(),
+            hashtags: Vec::new(),
+            cursor: None,
+        };
+        assert!(
+            nothing_found(&empty),
+            "an answer with nothing in it is nothing found"
+        );
     }
 
     #[test]
