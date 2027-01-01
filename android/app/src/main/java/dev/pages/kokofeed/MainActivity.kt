@@ -240,6 +240,11 @@ class MainActivity : ComponentActivity() {
         // The certificate the platform refused, in the words the core can show: subject, issuer,
         // dates and the print in groups of four. Empty when nothing has been refused.
         var refusedCert by remember { mutableStateOf("") }
+        // The certificates this app holds, and the host whose removal is waiting to be confirmed.
+        // A stored decision can only be undone from here, so the list is part of the feature rather
+        // than a settings extra.
+        var trusted by remember { mutableStateOf("[]") }
+        var confirmForget by remember { mutableStateOf<String?>(null) }
         var input by remember { mutableStateOf("") }
         var draft by remember { mutableStateOf("") }
         var mastodon by remember { mutableStateOf(false) }
@@ -332,6 +337,12 @@ class MainActivity : ComponentActivity() {
                     searching = false
                 }
             }
+        }
+
+        // The stored certificates are read when the screen first draws and whenever the account
+        // list changes, so the list is there before anyone presses anything.
+        LaunchedEffect(accounts.length()) {
+            trusted = app.trustedCertificates()
         }
 
         LaunchedEffect(active, accounts.length()) {
@@ -432,6 +443,7 @@ class MainActivity : ComponentActivity() {
                                     refused = false
                                     error = null
                                     errorDetail = null
+                                    trusted = app.trustedCertificates()
                                     load(false)
                                 }
                             },
@@ -503,6 +515,49 @@ class MainActivity : ComponentActivity() {
                 }
                 if (!adding) {
                     TextButton(onClick = { adding = true; error = null; errorDetail = null }) { Text("Add account") }
+                }
+                // The certificates a person accepted for one server each. The host and the print,
+                // not the port: the match is the host and the certificate, and a port on screen
+                // would say the trust is scoped to one when it is not.
+                run {
+                    val stored = runCatching { JSONArray(trusted) }.getOrNull()
+                    if (stored != null && stored.length() > 0) {
+                        Text(
+                            "This device trusts these certificates for their own server:",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        for (i in 0 until stored.length()) {
+                            val entry = stored.getJSONObject(i)
+                            val host = entry.optString("host")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.fillMaxWidth(0.7f)) {
+                                    Text(host, style = MaterialTheme.typography.bodySmall)
+                                    Text(entry.optString("grouped"), style = MaterialTheme.typography.labelSmall)
+                                }
+                                TextButton(onClick = { confirmForget = host }) { Text("Forget") }
+                            }
+                        }
+                    }
+                }
+                confirmForget?.let { host ->
+                    Column {
+                        Text(
+                            "Forget the certificate for $host? The next refresh will refuse that server again, until you trust it.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    guarded("forget") {
+                                        app.forgetCertificate(host)
+                                        trusted = app.trustedCertificates()
+                                        confirmForget = null
+                                    }
+                                },
+                            ) { Text("Forget") }
+                            TextButton(onClick = { confirmForget = null }) { Text("Keep") }
+                        }
+                    }
                 }
                 confirmRemove?.let { id ->
                     val handle = handleOf(accounts, id)

@@ -545,3 +545,11 @@ The decision, the trust file, the leaf reader, the classifier and the rustls ver
 What is proved: the config builds, the Android app compiles against the new constructor, the ordinary platform path is unchanged, and the decision itself is held to eleven tests, six of which fail when it is made permissive. What is not proved: that a stored certificate answers a refusal on the device.
 
 Also, the wasm break: 7d5cb5f pulled the platform verifier into the browser build and both browser jobs failed. The pre-push hook runs fmt and clippy on the host target and cannot see a target-specific break, so ci is what caught it. The four rustls crates are now dependencies of every target except wasm32.
+
+### A certificate can be forgotten, and the server refuses again
+
+The trust screen lists what the device holds: the host, the print in groups of four, and a Forget control on the same row. Forget asks first, in a sentence that says what will happen next, that the next refresh will refuse that server again until it is trusted. Keep leaves the entry alone. The host is shown and the port is not, because the match the verifier makes is the host and the certificate, and a port on screen would claim a scope the trust does not have.
+
+Walked on the device with the fixture CA removed. `docs/img/trusted-list-debug.png` is the list with the entry an earlier walk stored, `docs/img/trusted-forget-confirm-debug.png` is the question after Forget is pressed, and `docs/img/trust-refused-after-forget-debug.png` is the same app started again once the entry was gone: the trust file is empty, the list is gone from the screen, and the timeline is refused with the card. The CA was put back afterwards and the timeline loaded again.
+
+These frames are from a debug build, `dev.pages.kokofeed.debug`, so they are evidence about the screen and not about the published artifact.
