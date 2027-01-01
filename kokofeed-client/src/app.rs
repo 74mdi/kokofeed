@@ -4023,7 +4023,7 @@ mod relation_control_tests {
         assert_eq!(mute_choice(&plain), ("mute", Relation::Mute, false));
         assert_eq!(block_choice(&plain), ("block", Relation::Block, false));
         let done = viewer(false, true, true, false);
-        assert_eq!(done.muted && done.blocked, true);
+        assert!(done.muted && done.blocked);
         assert_eq!(mute_choice(&done), ("unmute", Relation::Unmute, true));
         assert_eq!(block_choice(&done), ("unblock", Relation::Unblock, true));
         // The words differ between the two controls, so a press can never be read as the other.
