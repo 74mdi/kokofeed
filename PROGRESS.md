@@ -537,3 +537,11 @@ Two accounts with a full handle each were wider than a 720 pixel screen, and the
 The row is a FlowRow now and wraps. `docs/img/chips-wrapped-debug.png` is from a debug build of 47c9432, not from a release APK, so it is evidence about the layout and not proof for the artifact that ships: the release APK carrying this change is not built yet. It shows both accounts, each with its own remove control, fully on screen.
 
 A debug build carries the application id suffix `.debug`, so it installs beside the signed release app instead of replacing it. Before that, testing a layout on the device meant uninstalling the release app first, which dropped the accounts signed in to it, and that was a reason to skip the test rather than anything about the change.
+
+### The pin exists and has never answered a verifier
+
+The decision, the trust file, the leaf reader, the classifier and the rustls verifier are in, with tests that fail when the decision is made permissive. What is not in is any way for a person to store a certificate: there is no trust screen yet, so the file is always empty on a real device, so the pin path has never run on a connection. A path that runs and cannot fail is the same shape as a check that cannot fail, and it is written down here rather than left for someone to discover.
+
+What is proved: the config builds, the Android app compiles against the new constructor, the ordinary platform path is unchanged, and the decision itself is held to eleven tests, six of which fail when it is made permissive. What is not proved: that a stored certificate answers a refusal on the device.
+
+Also, the wasm break: 7d5cb5f pulled the platform verifier into the browser build and both browser jobs failed. The pre-push hook runs fmt and clippy on the host target and cannot see a target-specific break, so ci is what caught it. The four rustls crates are now dependencies of every target except wasm32.
