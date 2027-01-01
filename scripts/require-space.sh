@@ -7,10 +7,12 @@
 # rather than the code, so the run has to be thrown away and started again. The check belongs before
 # the first compile, not after the first error.
 #
-# The number is what a cold build of this workspace writes, measured rather than guessed: target
-# reached 2.3G with the workspace test build alone, and the Android step adds the release libraries
-# for two architectures on top of that. The margin is for another project on the same volume growing
-# while this one builds.
+# The number is measured rather than guessed, from runs on this box on 1 January 2027. A gate that
+# started with 7.1G free ran every step and ended green with 3.5G free; gates that started with 6.1G
+# and with 5.4G both reached the android step and stopped there, because by then the test and wasm
+# steps had left about 2.6G and that step needs 3072M of its own. So a full gate needs about 7G at
+# the start, and asking for less does not make it fit: it only moves the refusal to the last step,
+# after ten minutes of building.
 #
 # Two gates wanting the same tree at the same time is normal, so the second one waits for the first
 # rather than refusing: a refusal would only mean someone runs it again. The wait is bounded, and
@@ -19,7 +21,7 @@
 # Usage: sh scripts/require-space.sh [need_mb]
 set -u
 cd "$(dirname "$0")/.." || exit 1
-need=${1:-4000}
+need=${1:-7000}
 lock=.gate-lock
 wait_seconds=${KOKOFEED_GATE_WAIT_SECONDS:-1800}
 
