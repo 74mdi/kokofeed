@@ -21,7 +21,7 @@
 # Usage: sh scripts/require-space.sh [need_mb]
 set -u
 cd "$(dirname "$0")/.." || exit 1
-need=${1:-7000}
+need=${1:-5000}
 lock=.gate-lock
 wait_seconds=${KOKOFEED_GATE_WAIT_SECONDS:-1800}
 

@@ -70,7 +70,7 @@ run() {
     "$@" >"$log" 2>&1
     code=$?
     if [ "$code" -eq 0 ]; then
-        echo "ok    $name"
+        echo "ok    $name ($(df -Pm . | awk 'NR == 2 {print $4}')M free)"
     else
         echo "FAIL  $name (exit $code), output in $log"
         failed=1
@@ -137,6 +137,14 @@ fi
 # only in Kotlin, so a change there can go red on a command the rest of this script never runs.
 # The NDK is found rather than assumed: scripts/build-android.sh needs it named, and the version
 # installed here is not the one it guesses.
+# The android step builds the FFI for two Android targets of its own and never reads the host build,
+# so the artifacts the earlier steps left are given back before it starts. They are the difference
+# between a gate that fits on this volume and one that stops at the last step: measured on 1 January
+# 2027, test and wasm left about 2.6G of host artifacts, and android then wanted 3072M of its own.
+if wanted android; then
+    rm -rf target/debug target/wasm32-unknown-unknown
+fi
+
 # The android step writes the native libraries for two architectures and the app on top of target,
 # and on a shared volume that is where a gate dies: gradle reaches scripts/build-android.sh, that
 # script refuses for room, and the run reads as a failure of the tree. The check is here instead, so
