@@ -165,7 +165,15 @@ private object Core {
     private var app: Kokofeed? = null
 
     fun get(context: android.content.Context): Kokofeed =
-        app ?: Kokofeed(AndroidSecrets(context.applicationContext), BLUESKY_CLIENT_ID, REDIRECT)
+        app ?: Kokofeed.withTrust(
+            AndroidSecrets(context.applicationContext),
+            BLUESKY_CLIENT_ID,
+            REDIRECT,
+            // The certificates a person accepted for one server, in this app's own config directory.
+            // Nothing exports it and nothing backs it up: a decision made on one phone is not a
+            // decision made on another.
+            java.io.File(context.applicationContext.filesDir, "trusted-certificates.jsonl").absolutePath,
+        )
             .also { app = it }
 }
 

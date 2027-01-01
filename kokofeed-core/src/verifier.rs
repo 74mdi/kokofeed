@@ -330,6 +330,61 @@ impl std::fmt::Display for Unreachable {
 
 impl std::error::Error for Unreachable {}
 
+/// The crypto provider, built once. rustls panics when a config's provider differs from the one its
+/// verifier was built with, and that panic arrives on a connection rather than at compile time, so
+/// there is one provider here and everything downstream is handed the same value.
+pub fn provider() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::ring::default_provider())
+}
+
+/// Why a TLS config could not be built.
+#[derive(Debug)]
+pub struct ConfigError {
+    pub reason: String,
+}
+
+impl std::fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "could not set up certificate checking: {}", self.reason)
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+/// A TLS config whose verification is the platform's, plus the pin the person may have stored.
+///
+/// `trust_path` is the file in the app's own config directory. It is read once, here: a trust
+/// decision made in the running app is written by the same code that reloads it.
+pub fn tls_config(trust_path: std::path::PathBuf) -> Result<rustls::ClientConfig, ConfigError> {
+    let provider = provider();
+    let platform =
+        rustls_platform_verifier::Verifier::new(provider.clone()).map_err(|error| ConfigError {
+            reason: error.to_string(),
+        })?;
+    let pinned = RustlsPinned::new(
+        Arc::new(platform),
+        crate::TrustFile::load(trust_path),
+        Arc::new(now_seconds),
+    );
+    let config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|error| ConfigError {
+            reason: error.to_string(),
+        })?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(pinned))
+        .with_no_client_auth();
+    Ok(config)
+}
+
+/// Seconds since the Unix epoch, for the validity window a pin has to check itself.
+fn now_seconds() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs() as i64)
+        .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

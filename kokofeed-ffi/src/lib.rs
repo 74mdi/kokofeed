@@ -177,6 +177,39 @@ pub fn post_plain_text(post: String) -> Result<String, FfiError> {
 impl Kokofeed {
     /// `bluesky_client_id` and `redirect_uri` are the app's own: the Android or iOS variant of
     /// the metadata file, and its custom-scheme redirect.
+    /// The same app, with certificate checking that can be answered by a certificate the person
+    /// accepted for one server. `trust_path` is a file in the app's own config directory; it is
+    /// readable, removable, and never leaves the device.
+    #[uniffi::constructor]
+    pub fn with_trust(
+        keystore: Arc<dyn Keystore>,
+        bluesky_client_id: String,
+        redirect_uri: String,
+        trust_path: String,
+    ) -> Result<Arc<Kokofeed>, FfiError> {
+        let config =
+            kokofeed_core::tls_config(std::path::PathBuf::from(&trust_path)).map_err(fail)?;
+        let transport = NativeTransport::with_tls(config.clone()).map_err(fail)?;
+        let app = OAuthClient {
+            client_id: bluesky_client_id.clone(),
+            redirect_uri: redirect_uri.clone(),
+        };
+        let hub = Hub::new(
+            NativeTransport::with_tls(config).map_err(fail)?,
+            AccountBook::new(ForeignStore(keystore)),
+            Arc::new(OsEntropy),
+            USER_AGENT,
+            app,
+        );
+        Ok(Arc::new(Kokofeed {
+            hub,
+            client: Client::new(transport, USER_AGENT),
+            bluesky_client_id,
+            redirect_uri,
+            pending: Mutex::new(None),
+        }))
+    }
+
     #[uniffi::constructor]
     pub fn new(
         keystore: Arc<dyn Keystore>,
