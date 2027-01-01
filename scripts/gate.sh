@@ -17,6 +17,10 @@
 # both.
 set -u
 cd "$(dirname "$0")/.." || exit 1
+
+# A build on a full volume dies halfway and leaves a half written archive behind, so the space
+# check is the first thing here rather than something learned from a failed run.
+sh scripts/require-space.sh || exit 1
 export PATH="$HOME/.cargo/bin:$PATH"
 export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0
 
