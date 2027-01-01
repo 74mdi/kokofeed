@@ -2,6 +2,13 @@ name: ci
 # The gate for merging. The iOS build is not here: macOS runners on this plan are
 # often cancelled before a step runs, and the release workflow requires that build
 # before it publishes. See README.md in this directory.
+#
+# The list of checks is scripts/gate.sh, not this file. Each job below asks the script for the one
+# step it needs with --only, and the full job runs the script with no flag, so a step that exists in
+# the script and no job asks for still runs, and a name asked for that the script does not define is
+# refused by the script rather than passing as an empty job. Two jobs are not on that list yet, and
+# the reason is in a comment on each: web needs node and a wasm-bindgen install, secrets needs a
+# gitleaks binary downloaded at run time.
 on:
   push:
     branches: [main]
@@ -18,16 +25,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        with: { components: "rustfmt, clippy" }
+        with: { components: "rustfmt, clippy", targets: "wasm32-unknown-unknown" }
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-      - run: cargo test --workspace --all-features --locked
+      - run: sh scripts/gate.sh --only fmt
+      - run: sh scripts/gate.sh --only clippy
+      - run: sh scripts/gate.sh --only test
       - name: protocol crates build for the browser
-        run: |
-          rustup target add wasm32-unknown-unknown
-          cargo check --locked --target wasm32-unknown-unknown -p kokofeed-model -p kokofeed-design -p kokofeed-http -p kokofeed-atproto -p kokofeed-mastodon -p kokofeed-core
+        run: sh scripts/gate.sh --only wasm
   web:
+    # Not a step of scripts/gate.sh: it needs node, a wasm-bindgen install and npm packages, and the
+    # gate is also run on a host that has none of those. It is listed here and nowhere else.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -53,11 +60,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/check-metadata.py
-      - run: python3 scripts/check-android-theme.py
-      - run: python3 scripts/check-theme-tokens.py
-      - run: python3 scripts/prose-check.py
+      - run: sh scripts/gate.sh --only metadata
+      - run: sh scripts/gate.sh --only android-theme
+      - run: sh scripts/gate.sh --only theme-tokens
+      - run: sh scripts/gate.sh --only prose
   secrets:
+    # Not a step of scripts/gate.sh: gitleaks is a binary downloaded at run time, and the gate has to
+    # pass on a host that cannot fetch it.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +81,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo install cargo-deny --locked
+      - run: sh scripts/gate.sh --only deny
 
   android:
     runs-on: ubuntu-latest
@@ -90,8 +102,28 @@ jobs:
         run: |
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           sh scripts/build-android.sh
-      - name: debug build
-        working-directory: android
+      - name: debug build and its JVM tests
         # The failure-sentence mapping lives in Kotlin and its tests only exist there, so the unit
         # tests build and run beside the debug build rather than in a job of their own.
-        run: gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest
+        run: sh scripts/gate.sh --only android
+  full:
+    # The authority: every step of scripts/gate.sh, in its order, with no flag. A step nobody asks
+    # for by name is still run here, so the list in the script cannot quietly shrink.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "rustfmt, clippy", targets: "wasm32-unknown-unknown" }
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - run: cargo install cargo-deny --locked
+      - run: cargo install cargo-ndk --locked
+      - name: native library and bindings
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          sh scripts/build-android.sh
+      - name: the whole gate
+        run: sh scripts/gate.sh
