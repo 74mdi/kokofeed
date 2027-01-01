@@ -10,8 +10,8 @@ use kokofeed_core::{AccountBook, Entropy, Hub, Interaction, Outgoing, Relation, 
 use kokofeed_design::{Density, FontChoice, Preset, Theme};
 use kokofeed_http::NativeTransport;
 use kokofeed_model::{
-    Account, AccountId, Block, FeedKind, FeedPage, Inline, Network, Post, Profile, ProfileView,
-    ProfileViewer, RemoteId, RichText, Thread, ThreadNode, ThreadReply,
+    Account, AccountId, Block, FeedKind, FeedPage, Inline, Network, Notification, NotificationKind,
+    Post, Profile, ProfileView, ProfileViewer, RemoteId, RichText, Thread, ThreadNode, ThreadReply,
 };
 
 use crate::keystore::Keystore;
@@ -131,6 +131,11 @@ pub enum Message {
     Draft(String),
     Publish,
     Published(Result<String, String>),
+    Notifications,
+    NotificationsLoaded(Result<Box<NotificationsPage>, String>),
+    MoreNotifications,
+    MoreNotificationsLoaded(Result<Box<NotificationsPage>, String>),
+    CloseNotifications,
     StartReply(Slot),
     ReplyText(String),
     SendReply,
@@ -186,6 +191,22 @@ struct OpenProfile {
     /// the profile does not put the window back on Posts without being asked.
     view: ProfileView,
     posts: Vec<Post>,
+    cursor: Option<String>,
+    loading: bool,
+}
+
+/// A page of notifications and the cursor for the next one.
+#[derive(Debug, Clone)]
+pub struct NotificationsPage {
+    items: Vec<Notification>,
+    cursor: Option<String>,
+}
+
+/// The notifications the window is showing: what came back, where to continue, and whether a
+/// request is out.
+#[derive(Debug, Clone)]
+struct OpenNotifications {
+    items: Vec<Notification>,
     cursor: Option<String>,
     loading: bool,
 }
@@ -262,6 +283,8 @@ enum ProblemKind {
     Search,
     /// A profile, its posts, and the follow button on it.
     Profile,
+    /// The notifications list and its paging.
+    Notifications,
     /// Publishing a post.
     Publish,
     /// The look: a theme file, the appearance settings.
@@ -361,6 +384,9 @@ pub struct App {
     busy: bool,
     draft: String,
     posting: bool,
+    /// The notifications the window is showing, if it is showing them. A page is kept whole so
+    /// that paging appends to what is on screen instead of replacing it.
+    notifications: Option<OpenNotifications>,
     /// The reply being written, if any. Kept apart from the draft above, so opening a reply does
     /// not throw away something already written to post on its own.
     reply: Option<ReplyDraft>,
@@ -468,6 +494,7 @@ impl App {
                 busy: false,
                 draft: String::new(),
                 posting: false,
+                notifications: None,
                 reply: None,
                 sent_reply: None,
                 items: Vec::new(),
@@ -1119,6 +1146,88 @@ signing in again.",
                 self.problem.raise(ProblemKind::Publish, e);
                 Task::none()
             }
+            Message::Notifications => {
+                let (Some(hub), Some(account)) = (
+                    self.hub.clone(),
+                    self.active_account().map(|a| a.id.clone()),
+                ) else {
+                    return Task::none();
+                };
+                self.problem.clear(ProblemKind::Notifications);
+                self.notifications = Some(OpenNotifications {
+                    items: Vec::new(),
+                    cursor: None,
+                    loading: true,
+                });
+                Task::perform(
+                    async move {
+                        let (items, cursor) = hub
+                            .notifications(&account, None)
+                            .await
+                            .map_err(|e| e.to_string())?;
+                        Ok(Box::new(NotificationsPage { items, cursor }))
+                    },
+                    Message::NotificationsLoaded,
+                )
+            }
+            Message::NotificationsLoaded(result) => {
+                match result {
+                    Ok(page) => {
+                        if let Some(open) = &mut self.notifications {
+                            open.items = page.items;
+                            open.cursor = page.cursor;
+                            open.loading = false;
+                        }
+                        self.problem.clear(ProblemKind::Notifications);
+                    }
+                    Err(e) => {
+                        if let Some(open) = &mut self.notifications {
+                            open.loading = false;
+                        }
+                        self.problem.raise(ProblemKind::Notifications, e);
+                    }
+                }
+                Task::none()
+            }
+            Message::MoreNotifications => {
+                let (Some(hub), Some(open)) = (self.hub.clone(), self.notifications.clone()) else {
+                    return Task::none();
+                };
+                let Some(cursor) = open.cursor.clone() else {
+                    return Task::none();
+                };
+                let Some(account) = self.active_account().map(|a| a.id.clone()) else {
+                    return Task::none();
+                };
+                self.problem.clear(ProblemKind::Notifications);
+                Task::perform(
+                    async move {
+                        let (items, cursor) = hub
+                            .notifications(&account, Some(&cursor))
+                            .await
+                            .map_err(|e| e.to_string())?;
+                        Ok(Box::new(NotificationsPage { items, cursor }))
+                    },
+                    Message::MoreNotificationsLoaded,
+                )
+            }
+            Message::MoreNotificationsLoaded(result) => {
+                match result {
+                    Ok(page) => {
+                        if let Some(open) = &mut self.notifications {
+                            open.items.extend(page.items);
+                            open.cursor = page.cursor;
+                        }
+                        self.problem.clear(ProblemKind::Notifications);
+                    }
+                    Err(e) => self.problem.raise(ProblemKind::Notifications, e),
+                }
+                Task::none()
+            }
+            Message::CloseNotifications => {
+                self.notifications = None;
+                Task::none()
+            }
             Message::StartReply(slot) => {
                 let Some((account, post)) = self.post_at(slot) else {
                     return Task::none();
@@ -1422,6 +1531,7 @@ signing in again.",
             row![
                 self.words("Kokofeed").size(self.scaled(18)),
                 container(self.words("")).width(Length::Fill),
+                button("notifications").on_press(Message::Notifications),
                 button("Refresh").on_press(Message::Refresh),
                 button("+ account").on_press(Message::AddAccount),
             ]
@@ -1475,6 +1585,8 @@ signing in again.",
         }
         if self.accounts.is_empty() || self.adding {
             page = page.push(self.sign_in_view(dim));
+        } else if self.notifications.is_some() {
+            page = page.push(self.notifications_view(dim));
         } else if self.profile.is_some() {
             page = page.push(self.profile_view(dim));
         } else if self.thread.is_some() {
@@ -1913,6 +2025,49 @@ signing in again.",
         }
         if open.cursor.is_some() {
             list = list.push(button("Older posts").on_press(Message::MoreProfile));
+        }
+        list.into()
+    }
+
+    /// What other people did, newest first: who did it, what they did, and the post it happened
+    /// to where the network sends one.
+    fn notifications_view(&self, dim: iced::Color) -> Element<'_, Message> {
+        let Some(open) = &self.notifications else {
+            return self.timeline_view(dim);
+        };
+        let mut list = Column::new().spacing(self.spaced(6));
+        let status = if open.loading {
+            "Loading notifications...".to_owned()
+        } else {
+            "Notifications".to_owned()
+        };
+        list = list.push(
+            row![
+                button(self.words("Back").size(self.scaled(12)))
+                    .on_press(Message::CloseNotifications),
+                self.words(status).size(self.scaled(11)).color(dim),
+            ]
+            .spacing(self.spaced(8))
+            .align_y(iced::Alignment::Center),
+        );
+        for note in &open.items {
+            let mut body = Column::new().spacing(self.spaced(2));
+            body = body.push(
+                self.words(notification_line(note.kind, note.actor.as_ref()))
+                    .size(self.scaled(13)),
+            );
+            if let Some(post) = &note.post {
+                body = body.push(rich_text(self.post_spans(&post.text)).size(self.scaled(12)));
+            }
+            list = list.push(container(body).padding([self.spaced(6), 0.0]));
+        }
+        // A list that did not load has no claim to being empty.
+        if open.items.is_empty() && !open.loading && !self.problem.about(ProblemKind::Notifications)
+        {
+            list = list.push(self.words("Nothing has happened yet.").color(dim));
+        }
+        if open.cursor.is_some() {
+            list = list.push(button("Older notifications").on_press(Message::MoreNotifications));
         }
         list.into()
     }
@@ -2514,6 +2669,37 @@ fn reply_prompt(post: &Post) -> String {
         .clone()
         .unwrap_or_else(|| post.author.handle.clone());
     format!("Replying to {name}")
+}
+
+/// Who did it, in the words the window uses for them. An account with no display name is named by
+/// its handle, and a notification with no actor says so rather than leaving a gap.
+fn notification_actor(actor: Option<&Profile>) -> String {
+    match actor {
+        Some(profile) => profile
+            .display_name
+            .clone()
+            .unwrap_or_else(|| profile.handle.clone()),
+        None => "Someone".to_owned(),
+    }
+}
+
+/// What a notification says in one line. Each kind has its own words, so two kinds never read the
+/// same, and a kind the app has no word for says what it is instead of being dropped.
+fn notification_line(kind: NotificationKind, actor: Option<&Profile>) -> String {
+    let who = notification_actor(actor);
+    match kind {
+        NotificationKind::Mention => format!("{who} mentioned you"),
+        NotificationKind::Reply => format!("{who} replied to your post"),
+        NotificationKind::Quote => format!("{who} quoted your post"),
+        NotificationKind::Like => format!("{who} liked your post"),
+        NotificationKind::Boost => format!("{who} boosted your post"),
+        NotificationKind::Follow => format!("{who} followed you"),
+        NotificationKind::FollowRequest => format!("{who} asked to follow you"),
+        NotificationKind::Poll => "A poll you voted in has ended".to_owned(),
+        NotificationKind::PostUpdate => format!("{who} edited a post"),
+        NotificationKind::NewPost => format!("{who} posted"),
+        NotificationKind::Other => format!("{who} did something this window has no word for"),
+    }
 }
 
 /// Said when the reply went out but the server's own thread answer does not hold it yet. The
@@ -3426,6 +3612,89 @@ mod thread_catch_up_tests {
         assert!(
             REPLY_NOT_IN_THREAD.contains("open the post again"),
             "the sentence has to say what to do: {REPLY_NOT_IN_THREAD}"
+        );
+    }
+}
+
+#[cfg(test)]
+mod notification_line_tests {
+    use super::*;
+    use kokofeed_model::{Network, ProfileViewer, RemoteId};
+
+    fn person(handle: &str, name: Option<&str>) -> Profile {
+        Profile {
+            network: Network::Mastodon,
+            remote_id: RemoteId("1".to_owned()),
+            handle: handle.to_owned(),
+            display_name: name.map(|n| n.to_owned()),
+            avatar_url: None,
+            banner_url: None,
+            bio: None,
+            followers: None,
+            following: None,
+            posts: None,
+            is_bot: false,
+            viewer: ProfileViewer::default(),
+            labels: Vec::new(),
+        }
+    }
+
+    fn every_kind() -> [NotificationKind; 11] {
+        [
+            NotificationKind::Mention,
+            NotificationKind::Reply,
+            NotificationKind::Quote,
+            NotificationKind::Like,
+            NotificationKind::Boost,
+            NotificationKind::Follow,
+            NotificationKind::FollowRequest,
+            NotificationKind::Poll,
+            NotificationKind::PostUpdate,
+            NotificationKind::NewPost,
+            NotificationKind::Other,
+        ]
+    }
+
+    #[test]
+    fn every_kind_has_its_own_words() {
+        let actor = person("ana", Some("Ana"));
+        let lines: Vec<String> = every_kind()
+            .iter()
+            .map(|kind| notification_line(*kind, Some(&actor)))
+            .collect();
+        let mut unique = lines.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(
+            unique.len(),
+            every_kind().len(),
+            "two kinds read the same, so a person cannot tell them apart: {lines:?}"
+        );
+        // Every kind that is about a person names that person. A poll has no actor.
+        for (kind, line) in every_kind().iter().zip(lines.iter()) {
+            if *kind == NotificationKind::Poll {
+                continue;
+            }
+            assert!(
+                line.contains("Ana"),
+                "{kind:?} reads {line:?} and does not say who did it"
+            );
+        }
+    }
+
+    #[test]
+    fn an_account_with_no_display_name_is_named_by_its_handle() {
+        assert_eq!(
+            notification_line(NotificationKind::Like, Some(&person("ana", None))),
+            "ana liked your post"
+        );
+    }
+
+    #[test]
+    fn a_notification_with_no_actor_still_reads() {
+        assert_eq!(
+            notification_line(NotificationKind::Follow, None),
+            "Someone followed you"
         );
     }
 }
