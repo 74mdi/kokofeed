@@ -1765,3 +1765,81 @@ fn a_refused_request_says_what_to_do_before_the_code() {
         );
     }
 }
+
+mod who_liked_tests {
+    use kokofeed_http::testing::{json_ok, status, ScriptedTransport, Step};
+    use kokofeed_http::{origin_from_input, Client};
+    use kokofeed_model::{AccountId, RemoteId};
+
+    use crate::MastodonApi;
+
+    fn api(steps: Vec<Step>) -> MastodonApi<ScriptedTransport> {
+        let client = Client::new(ScriptedTransport::new(steps), "kokofeed-test/0");
+        MastodonApi::new(
+            client,
+            origin_from_input("mastodon.social").unwrap(),
+            AccountId("acc1".to_owned()),
+            "secret-token".to_owned(),
+        )
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn who_liked_and_who_boosted_ask_about_that_post() {
+        let body = r#"[{"id":"5","username":"amy","acct":"amy","display_name":"Amy","note":"","followers_count":10},
+                   {"id":"6","username":"ana","acct":"ana@other.example","display_name":"","note":""}]"#;
+        let cases = [
+            (
+                "GET https://mastodon.social/api/v1/statuses/77/favourited_by?limit=40",
+                true,
+            ),
+            (
+                "GET https://mastodon.social/api/v1/statuses/77/reblogged_by?limit=40",
+                false,
+            ),
+        ];
+        for (line, likes) in cases {
+            let a = api(vec![Step::on(line, json_ok(body))]);
+            let post = RemoteId("77".to_owned());
+            let (people, cursor) = if likes {
+                a.favourited_by(&post, None).await.unwrap()
+            } else {
+                a.reblogged_by(&post, None).await.unwrap()
+            };
+            assert!(cursor.is_none(), "no Link header means no next page");
+            let names: Vec<String> = people.iter().map(|p| p.handle.clone()).collect();
+            assert_eq!(
+                names,
+                vec![
+                    "amy@mastodon.social".to_owned(),
+                    "ana@other.example".to_owned()
+                ],
+                "the accounts came back as {names:?}"
+            );
+            assert_eq!(people[0].display_name.as_deref(), Some("Amy"));
+            assert_eq!(
+                people[1].display_name, None,
+                "an empty display name is not a name"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn who_liked_carries_the_cursor_for_the_next_page() {
+        let link = r#"<https://mastodon.social/api/v1/statuses/77/favourited_by?limit=40&max_id=900>; rel="next""#;
+        let a = api(vec![Step::on(
+            "GET https://mastodon.social/api/v1/statuses/77/favourited_by?limit=40",
+            status(
+                200,
+                &[("content-type", "application/json"), ("link", link)],
+                "[]",
+            ),
+        )]);
+        let (people, cursor) = a
+            .favourited_by(&RemoteId("77".to_owned()), None)
+            .await
+            .unwrap();
+        assert!(people.is_empty());
+        assert_eq!(cursor.as_deref(), Some("900"));
+    }
+}

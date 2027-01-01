@@ -208,6 +208,12 @@ pub fn parse_statuses(json: &[u8], domain: &str) -> Result<ParsedStatuses, Masto
     Ok(ParsedStatuses { posts, skipped })
 }
 
+/// Read one page of accounts, for the endpoints that answer with a bare list of them.
+pub fn parse_accounts(json: &[u8], domain: &str) -> Result<Vec<Profile>, MastodonError> {
+    let wire: Vec<WireAccount> = serde_json::from_slice(json).map_err(|e| bad("accounts", e))?;
+    Ok(wire.iter().map(|a| map_account(a, domain)).collect())
+}
+
 /// Read one account.
 pub fn parse_account(json: &[u8], domain: &str) -> Result<Profile, MastodonError> {
     let wire: WireAccount = serde_json::from_slice(json).map_err(|e| bad("account", e))?;

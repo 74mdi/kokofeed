@@ -135,6 +135,25 @@ impl<'a, T: Transport> BlueskyApi<'a, T> {
         .await
     }
 
+    /// One page of the accounts who liked a post, and the cursor for the next page.
+    pub async fn liked_by(
+        &self,
+        uri: &str,
+        cursor: Option<&str>,
+    ) -> Result<(Vec<Profile>, Option<String>), AtprotoError> {
+        let mut params = vec![("uri", uri), ("limit", "50")];
+        if let Some(c) = cursor {
+            params.push(("cursor", c));
+        }
+        let answer: Value = self.client.query("app.bsky.feed.getLikes", &params).await?;
+        let people = people_who_liked(&answer);
+        let cursor = answer
+            .get("cursor")
+            .and_then(|c| c.as_str())
+            .map(|c| c.to_owned());
+        Ok((people, cursor))
+    }
+
     pub async fn likes(&self, actor: &str, cursor: Option<&str>) -> Result<FeedPage, AtprotoError> {
         self.feed_call(
             "app.bsky.feed.getActorLikes",
@@ -447,6 +466,23 @@ pub(crate) fn rfc3339(ms: i64) -> String {
 /// The filter a profile tab asks the server for. Bluesky takes the tab as one word on the same call,
 /// so the tab is a filter rather than a different feed. Posts keeps the author's own threads, which
 /// is what this feed drew before there were tabs.
+/// The people in an `app.bsky.feed.getLikes` answer, in the order the server sent them. A like
+/// whose actor this build cannot read is skipped rather than drawn as a blank row.
+pub(crate) fn people_who_liked(answer: &Value) -> Vec<Profile> {
+    answer
+        .get("likes")
+        .and_then(|l| l.as_array())
+        .map(|likes| {
+            likes
+                .iter()
+                .filter_map(|like| like.get("actor"))
+                .filter_map(|actor| serde_json::from_value::<ProfileView>(actor.clone()).ok())
+                .map(|view| map_profile(&view))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn author_filter(view: ProfileTab) -> &'static str {
     match view {
         ProfileTab::Posts => "posts_and_author_threads",

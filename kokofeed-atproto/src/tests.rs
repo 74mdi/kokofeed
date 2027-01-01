@@ -1720,3 +1720,40 @@ mod compose_tests {
         assert!(c.http().transport().requests().is_empty());
     }
 }
+
+#[test]
+fn a_likes_answer_names_the_people_who_liked() {
+    let answer = serde_json::json!({
+        "uri": "at://did:plc:abc/app.bsky.feed.post/1",
+        "likes": [
+            {
+                "createdAt": "2027-01-01T00:00:00Z",
+                "indexedAt": "2027-01-01T00:00:00Z",
+                "actor": {"did": "did:plc:one", "handle": "ana.example", "displayName": "Ana"}
+            },
+            {
+                "createdAt": "2027-01-01T00:00:01Z",
+                "actor": {"did": "did:plc:two", "handle": "koko.example"}
+            },
+            {"createdAt": "2027-01-01T00:00:02Z"}
+        ]
+    });
+    let people = crate::api::people_who_liked(&answer);
+    let names: Vec<String> = people.iter().map(|p| p.handle.clone()).collect();
+    assert_eq!(
+        names,
+        vec!["ana.example".to_owned(), "koko.example".to_owned()],
+        "the people who liked came back as {names:?}"
+    );
+    assert_eq!(people[0].display_name.as_deref(), Some("Ana"));
+    assert_eq!(
+        people[1].display_name, None,
+        "a like with no display name is not given one"
+    );
+}
+
+#[test]
+fn an_answer_with_no_likes_names_nobody() {
+    assert!(crate::api::people_who_liked(&serde_json::json!({"uri": "at://x"})).is_empty());
+    assert!(crate::api::people_who_liked(&serde_json::json!({"likes": []})).is_empty());
+}

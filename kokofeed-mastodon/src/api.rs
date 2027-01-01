@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::error::{http_error, MastodonError};
-use crate::mapping::{next_cursor, parse_account, parse_status, parse_statuses};
+use crate::mapping::{next_cursor, parse_account, parse_accounts, parse_status, parse_statuses};
 
 /// A post to publish.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -326,6 +326,47 @@ impl<T: Transport> MastodonApi<T> {
         let url = self.url(&["api", "v1", "polls", &poll.0, "votes"], &[])?;
         let req = self.json_request(Method::Post, &url, &Body { choices })?;
         self.send(req).await.map(|_| ())
+    }
+
+    /// One page of the accounts who favourited a post, and the cursor for older ones.
+    pub async fn favourited_by(
+        &self,
+        status: &RemoteId,
+        cursor: Option<&str>,
+    ) -> Result<(Vec<Profile>, Option<String>), MastodonError> {
+        self.accounts_page(
+            &["api", "v1", "statuses", &status.0, "favourited_by"],
+            cursor,
+        )
+        .await
+    }
+
+    /// One page of the accounts who boosted a post, and the cursor for older ones.
+    pub async fn reblogged_by(
+        &self,
+        status: &RemoteId,
+        cursor: Option<&str>,
+    ) -> Result<(Vec<Profile>, Option<String>), MastodonError> {
+        self.accounts_page(
+            &["api", "v1", "statuses", &status.0, "reblogged_by"],
+            cursor,
+        )
+        .await
+    }
+
+    /// The shape both of those endpoints answer in: a bare list of accounts and a Link header.
+    async fn accounts_page(
+        &self,
+        path: &[&str],
+        cursor: Option<&str>,
+    ) -> Result<(Vec<Profile>, Option<String>), MastodonError> {
+        let mut query = vec![("limit", "40".to_owned())];
+        if let Some(c) = cursor {
+            query.push(("max_id", c.to_owned()));
+        }
+        let res = self.get(path, &query).await?;
+        let people = parse_accounts(&res.body, &self.domain)?;
+        Ok((people, next_cursor(res.header("link"))))
     }
 
     /// One page of notifications and the cursor for older ones.

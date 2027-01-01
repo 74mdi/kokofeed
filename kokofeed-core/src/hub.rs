@@ -7,8 +7,8 @@ use kokofeed_atproto::{
 use kokofeed_http::{Client, Transport};
 use kokofeed_mastodon::{MastodonApi, MastodonError, NewPost};
 use kokofeed_model::{
-    Account, AccountId, FeedKind, FeedPage, Network, Notification, Post, ReplyRef, SessionState,
-    Thread,
+    Account, AccountId, FeedKind, FeedPage, Network, Notification, Post, Profile, ReplyRef,
+    SessionState, Thread,
 };
 use url::Url;
 
@@ -341,6 +341,49 @@ impl<T: Transport, S: SecretStore + 'static> Hub<T, S> {
                 let client = self.bluesky(id, *session, &dpop_key)?;
                 let api = BlueskyApi::new(&client, id.clone());
                 Ok(api.thread(&post.id.0).await?)
+            }
+            _ => Err(CoreError::Unsupported(
+                "this post belongs to a different network than the account",
+            )),
+        }
+    }
+
+    /// One page of the accounts who liked a post, and the cursor for the next page.
+    pub async fn liked_by(
+        &self,
+        id: &AccountId,
+        post: &Post,
+        cursor: Option<&str>,
+    ) -> Result<(Vec<Profile>, Option<String>), CoreError> {
+        let result = self.liked_by_inner(id, post, cursor).await;
+        if let Err(e) = &result {
+            self.note_failure(id, e);
+        }
+        result
+    }
+
+    async fn liked_by_inner(
+        &self,
+        id: &AccountId,
+        post: &Post,
+        cursor: Option<&str>,
+    ) -> Result<(Vec<Profile>, Option<String>), CoreError> {
+        match (self.book.credentials(id)?, post.network) {
+            (
+                Credentials::Mastodon {
+                    origin,
+                    access_token,
+                    ..
+                },
+                Network::Mastodon,
+            ) => {
+                let api = self.mastodon(id, &origin, access_token)?;
+                Ok(api.favourited_by(&post.id, cursor).await?)
+            }
+            (Credentials::Bluesky { session, dpop_key }, Network::Bluesky) => {
+                let client = self.bluesky(id, *session, &dpop_key)?;
+                let api = BlueskyApi::new(&client, id.clone());
+                Ok(api.liked_by(&post.id.0, cursor).await?)
             }
             _ => Err(CoreError::Unsupported(
                 "this post belongs to a different network than the account",

@@ -136,6 +136,11 @@ pub enum Message {
     MoreNotifications,
     MoreNotificationsLoaded(Result<Box<NotificationsPage>, String>),
     CloseNotifications,
+    LikedBy(Slot),
+    LikedByLoaded(Result<Box<PeoplePage>, String>),
+    MoreLikedBy,
+    MoreLikedByLoaded(Result<Box<PeoplePage>, String>),
+    CloseLikedBy,
     StartReply(Slot),
     ReplyText(String),
     SendReply,
@@ -200,6 +205,23 @@ struct OpenProfile {
 pub struct NotificationsPage {
     items: Vec<Notification>,
     cursor: Option<String>,
+}
+
+/// A page of people and the cursor for the next one.
+#[derive(Debug, Clone)]
+pub struct PeoplePage {
+    people: Vec<Profile>,
+    cursor: Option<String>,
+}
+
+/// The people who liked one post: what the list is about, who came back, where to continue, and
+/// whether a request is out.
+#[derive(Debug, Clone)]
+struct OpenLikedBy {
+    heading: String,
+    people: Vec<Profile>,
+    cursor: Option<String>,
+    loading: bool,
 }
 
 /// The notifications the window is showing: what came back, where to continue, and whether a
@@ -285,6 +307,8 @@ enum ProblemKind {
     Profile,
     /// The notifications list and its paging.
     Notifications,
+    /// The people who liked one post, and its paging.
+    LikedBy,
     /// Publishing a post.
     Publish,
     /// The look: a theme file, the appearance settings.
@@ -384,6 +408,10 @@ pub struct App {
     busy: bool,
     draft: String,
     posting: bool,
+    /// The people who liked one post, if the window is showing them.
+    liked_by: Option<OpenLikedBy>,
+    /// The account and post the list above belongs to, so paging asks about the same one.
+    liked_by_post: Option<(AccountId, Post)>,
     /// The notifications the window is showing, if it is showing them. A page is kept whole so
     /// that paging appends to what is on screen instead of replacing it.
     notifications: Option<OpenNotifications>,
@@ -494,6 +522,8 @@ impl App {
                 busy: false,
                 draft: String::new(),
                 posting: false,
+                liked_by: None,
+                liked_by_post: None,
                 notifications: None,
                 reply: None,
                 sent_reply: None,
@@ -1146,6 +1176,90 @@ signing in again.",
                 self.problem.raise(ProblemKind::Publish, e);
                 Task::none()
             }
+            Message::LikedBy(slot) => {
+                let (Some(hub), Some((account, post))) = (self.hub.clone(), self.post_at(slot))
+                else {
+                    return Task::none();
+                };
+                self.problem.clear(ProblemKind::LikedBy);
+                self.liked_by_post = Some((account.clone(), post.clone()));
+                self.liked_by = Some(OpenLikedBy {
+                    heading: liked_heading(&post),
+                    people: Vec::new(),
+                    cursor: None,
+                    loading: true,
+                });
+                Task::perform(
+                    async move {
+                        let (people, cursor) = hub
+                            .liked_by(&account, &post, None)
+                            .await
+                            .map_err(|e| e.to_string())?;
+                        Ok(Box::new(PeoplePage { people, cursor }))
+                    },
+                    Message::LikedByLoaded,
+                )
+            }
+            Message::LikedByLoaded(result) => {
+                match result {
+                    Ok(page) => {
+                        if let Some(open) = &mut self.liked_by {
+                            open.people = page.people;
+                            open.cursor = page.cursor;
+                            open.loading = false;
+                        }
+                        self.problem.clear(ProblemKind::LikedBy);
+                    }
+                    Err(e) => {
+                        if let Some(open) = &mut self.liked_by {
+                            open.loading = false;
+                        }
+                        self.problem.raise(ProblemKind::LikedBy, e);
+                    }
+                }
+                Task::none()
+            }
+            Message::MoreLikedBy => {
+                let (Some(hub), Some(open), Some((account, post))) = (
+                    self.hub.clone(),
+                    self.liked_by.clone(),
+                    self.liked_by_post.clone(),
+                ) else {
+                    return Task::none();
+                };
+                let Some(cursor) = open.cursor.clone() else {
+                    return Task::none();
+                };
+                self.problem.clear(ProblemKind::LikedBy);
+                Task::perform(
+                    async move {
+                        let (people, cursor) = hub
+                            .liked_by(&account, &post, Some(&cursor))
+                            .await
+                            .map_err(|e| e.to_string())?;
+                        Ok(Box::new(PeoplePage { people, cursor }))
+                    },
+                    Message::MoreLikedByLoaded,
+                )
+            }
+            Message::MoreLikedByLoaded(result) => {
+                match result {
+                    Ok(page) => {
+                        if let Some(open) = &mut self.liked_by {
+                            open.people.extend(page.people);
+                            open.cursor = page.cursor;
+                        }
+                        self.problem.clear(ProblemKind::LikedBy);
+                    }
+                    Err(e) => self.problem.raise(ProblemKind::LikedBy, e),
+                }
+                Task::none()
+            }
+            Message::CloseLikedBy => {
+                self.liked_by = None;
+                self.liked_by_post = None;
+                Task::none()
+            }
             Message::Notifications => {
                 let (Some(hub), Some(account)) = (
                     self.hub.clone(),
@@ -1585,6 +1699,8 @@ signing in again.",
         }
         if self.accounts.is_empty() || self.adding {
             page = page.push(self.sign_in_view(dim));
+        } else if self.liked_by.is_some() {
+            page = page.push(self.liked_by_view(dim));
         } else if self.notifications.is_some() {
             page = page.push(self.notifications_view(dim));
         } else if self.profile.is_some() {
@@ -2029,6 +2145,50 @@ signing in again.",
         list.into()
     }
 
+    /// The people who liked one post, named as the network names them.
+    fn liked_by_view(&self, dim: iced::Color) -> Element<'_, Message> {
+        let Some(open) = &self.liked_by else {
+            return self.timeline_view(dim);
+        };
+        let mut list = Column::new().spacing(self.spaced(6));
+        let status = if open.loading {
+            "Loading...".to_owned()
+        } else {
+            open.heading.clone()
+        };
+        list = list.push(
+            row![
+                button(self.words("Back").size(self.scaled(12))).on_press(Message::CloseLikedBy),
+                self.words(status).size(self.scaled(11)).color(dim),
+            ]
+            .spacing(self.spaced(8))
+            .align_y(iced::Alignment::Center),
+        );
+        for person in &open.people {
+            let name = person
+                .display_name
+                .clone()
+                .unwrap_or_else(|| person.handle.clone());
+            list = list.push(
+                row![
+                    self.words(name).size(self.scaled(13)),
+                    self.words(format!("@{}", person.handle))
+                        .size(self.scaled(11))
+                        .color(dim),
+                ]
+                .spacing(self.spaced(8)),
+            );
+        }
+        // A list that did not load has no claim to being empty.
+        if open.people.is_empty() && !open.loading && !self.problem.about(ProblemKind::LikedBy) {
+            list = list.push(self.words("Nobody is shown here yet.").color(dim));
+        }
+        if open.cursor.is_some() {
+            list = list.push(button("More").on_press(Message::MoreLikedBy));
+        }
+        list.into()
+    }
+
     /// What other people did, newest first: who did it, what they did, and the post it happened
     /// to where the network sends one.
     fn notifications_view(&self, dim: iced::Color) -> Element<'_, Message> {
@@ -2320,6 +2480,15 @@ signing in again.",
                 button(self.words("thread").size(self.scaled(12)))
                     .style(button::text)
                     .on_press(Message::OpenThread(index)),
+            );
+        }
+        // A count of zero has nobody behind it, so the control that shows who liked a post is
+        // drawn only when there is a name to show.
+        if offers_liked_by(post) {
+            actions = actions.push(
+                button(self.words("liked by").size(self.scaled(12)))
+                    .style(button::text)
+                    .on_press(Message::LikedBy(slot)),
             );
         }
         body = body.push(actions);
@@ -2669,6 +2838,22 @@ fn reply_prompt(post: &Post) -> String {
         .clone()
         .unwrap_or_else(|| post.author.handle.clone());
     format!("Replying to {name}")
+}
+
+/// The heading over the people who liked a post: the count the timeline already showed, said out
+/// loud, so the list and the number on the post cannot disagree about how many there are.
+fn liked_heading(post: &Post) -> String {
+    let count = post.counts.likes;
+    if count == 1 {
+        "Liked by 1 person".to_owned()
+    } else {
+        format!("Liked by {count} people")
+    }
+}
+
+/// Whether a post offers the list at all. A count of zero has nobody behind it.
+fn offers_liked_by(post: &Post) -> bool {
+    post.counts.likes > 0
 }
 
 /// Who did it, in the words the window uses for them. An account with no display name is named by
@@ -3696,5 +3881,73 @@ mod notification_line_tests {
             notification_line(NotificationKind::Follow, None),
             "Someone followed you"
         );
+    }
+}
+
+#[cfg(test)]
+mod liked_by_tests {
+    use super::*;
+    use kokofeed_model::{
+        Counts, Network, PostViewer, Profile, ProfileViewer, RemoteId, RichText, Timestamp,
+        Visibility,
+    };
+
+    fn post_with_likes(likes: u64) -> Post {
+        Post {
+            network: Network::Mastodon,
+            id: RemoteId("01POST".to_owned()),
+            cid: None,
+            url: None,
+            author: Profile {
+                network: Network::Mastodon,
+                remote_id: RemoteId("1".to_owned()),
+                handle: "koko".to_owned(),
+                display_name: None,
+                avatar_url: None,
+                banner_url: None,
+                bio: None,
+                followers: None,
+                following: None,
+                posts: None,
+                is_bot: false,
+                viewer: ProfileViewer::default(),
+                labels: Vec::new(),
+            },
+            created_at: Timestamp(0),
+            edited_at: None,
+            text: RichText::from_plain("a post"),
+            languages: Vec::new(),
+            content_warning: None,
+            media: Vec::new(),
+            card: None,
+            poll: None,
+            quote: None,
+            reply: None,
+            boosted_by: None,
+            visibility: Visibility::Public,
+            counts: Counts {
+                likes,
+                ..Counts::default()
+            },
+            viewer: PostViewer::default(),
+            labels: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn the_heading_says_the_number_the_post_already_showed() {
+        assert_eq!(liked_heading(&post_with_likes(1)), "Liked by 1 person");
+        assert_eq!(liked_heading(&post_with_likes(2)), "Liked by 2 people");
+        assert_eq!(liked_heading(&post_with_likes(0)), "Liked by 0 people");
+    }
+
+    #[test]
+    fn a_post_with_no_likes_offers_no_list() {
+        assert!(
+            !offers_liked_by(&post_with_likes(0)),
+            "a post with nobody behind it offered a list of who liked it"
+        );
+        assert!(offers_liked_by(&post_with_likes(1)));
+        assert!(offers_liked_by(&post_with_likes(9)));
     }
 }
