@@ -3,6 +3,7 @@
   import type { Account, HomeItem } from "./types";
   import * as core from "./lib/core";
   import { plainProblem } from "./lib/problem";
+  import { loadSetting, saveSetting } from "./lib/vault";
   import { applyAppearance, DEFAULT_APPEARANCE, loadAppearance, saveAppearance } from "./lib/appearance";
   import type { Appearance } from "./lib/appearance";
   import Display from "./lib/Display.svelte";
@@ -48,6 +49,10 @@
   // one did: a load that failed says nothing about whether the list is empty, and "Nothing here
   // yet." under an error is the page claiming to know something it does not.
   let loaded = $state(false);
+  // The account this page acts as. Every client that holds more than one account needs the answer
+  // on screen: the timeline is that account s, the composer starts there, and the line above the
+  // timeline says which one it is without opening anything.
+  let active = $state("");
   let adding = $state(false);
   let error = $state("");
   let appearance = $state<Appearance>(DEFAULT_APPEARANCE);
@@ -65,6 +70,24 @@
     }
   }
 
+  async function choose(id: string) {
+    active = id;
+    try {
+      await saveSetting("active", id);
+    } catch (e) {
+      error = plainProblem(e);
+    }
+  }
+
+  // A saved choice that no longer names an account falls back to the first one held, so a
+  // removed account cannot leave the page pointing at nothing.
+  async function settle(list: Account[]) {
+    if (list.some((a) => a.id === active)) return;
+    const saved = await loadSetting("active").catch(() => undefined);
+    const pick = list.find((a) => a.id === saved) ?? list[0];
+    active = pick ? pick.id : "";
+  }
+
   async function load(more: boolean) {
     loading = true;
     try {
@@ -79,6 +102,7 @@
         return `${who ? `@${who.handle}` : "An account"}: ${sentence}`;
       });
       accounts = core.accounts();
+      await settle(accounts);
       loaded = page.failures.length === 0;
     } catch (e) {
       error = plainProblem(e);
@@ -106,6 +130,7 @@
       return;
     }
     accounts = core.accounts();
+    await settle(accounts);
     await load(false);
   }
 
@@ -119,6 +144,7 @@
         history.replaceState(null, "", "/app/");
       }
       accounts = core.accounts();
+      await settle(accounts);
       ready = true;
       if (accounts.length > 0) await load(false);
     } catch (e) {
@@ -133,6 +159,10 @@
     }
   });
 
+  let who = $derived(accounts.find((a) => a.id === active));
+  // The timeline is the chosen account s, not every account s at once: a merged list makes the
+  // account switch invisible, which is the thing this change exists to fix.
+  let shown = $derived(active === "" ? items : items.filter((i) => i.account === active));
   let showSignIn = $derived(ready && (accounts.length === 0 || adding));
 </script>
 
@@ -174,6 +204,7 @@
     <Compose
       {accounts}
       replyTo={composing === "new" ? null : composing}
+      defaultAccount={active}
       onclose={() => (composing = null)}
       ondone={() => { composing = null; load(false); }}
     />
@@ -214,17 +245,20 @@
           onback={() => { view = "home"; open = null; }}
         />
       {:else}
-      <nav class="accounts">
+      <nav class="accounts" aria-label="Accounts">
         {#each accounts as a}
-          <span class="chip" title={a.server}>
-            @{a.handle}
+          <span class="chip" class:on={a.id === active} title={a.server}>
+            <button class="pick" onclick={() => choose(a.id)} aria-pressed={a.id === active} aria-label={`Act as ${a.handle}`}>@{a.handle}</button>
             <button onclick={() => signOut(a.id)} aria-label={`Remove ${a.handle}`}>×</button>
           </span>
         {/each}
         <button class="chip add" onclick={() => (adding = true)}>+ account</button>
       </nav>
+      {#if who}
+        <p class="acting">Posting as @{who.handle}</p>
+      {/if}
       {#each problems as p}<div class="alert">{p}</div>{/each}
-      {#each items as item (item.account + item.post.id)}
+      {#each shown as item (item.account + item.post.id)}
         <PostCard post={item.post} onact={(a) => act(item, a)} onreply={() => (composing = { account: item.account, post: item.post })} onopen={() => openThread(item)} />
       {:else}
         {#if loaded && !loading}<p class="dim pad">Nothing here yet.</p>{/if}

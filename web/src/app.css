@@ -53,6 +53,11 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px s
 .accounts { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
 .chip { background: var(--surface); border-radius: var(--radius-sm); padding: 2px var(--space-2); font-size: var(--text-sm); display: inline-flex; gap: var(--space-2); }
 .chip.add { color: var(--accent); }
+/* The account the page acts as is drawn as chosen, and its name is a control: pressing it switches,
+   which is the same press the line above the timeline names. */
+.chip.on { border: 1px solid var(--accent); color: var(--accent); }
+.chip .pick { min-height: 28px; padding: 0; color: inherit; background: none; border: 0; font: inherit; }
+.acting { margin: var(--space-2) var(--space-4) 0; color: var(--ink2); font-size: var(--text-sm); }
 article { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
 article header { display: flex; align-items: center; gap: var(--space-2); }
 .avatar { width: 32px; height: 32px; border-radius: var(--avatar-radius, var(--radius-sm)); background: var(--surface2); object-fit: cover; flex: none; }

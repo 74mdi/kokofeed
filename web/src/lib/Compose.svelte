@@ -7,18 +7,20 @@
   let {
     accounts,
     replyTo,
+    defaultAccount,
     onclose,
     ondone,
   }: {
     accounts: Account[];
     replyTo: { account: string; post: Post } | null;
+    defaultAccount?: string;
     onclose: () => void;
     ondone: () => void;
   } = $props();
 
   // The starting account is only the first choice; the person can change it.
   // svelte-ignore state_referenced_locally
-  let account = $state(replyTo?.account ?? accounts[0]?.id ?? "");
+  let account = $state(replyTo?.account ?? defaultAccount ?? accounts[0]?.id ?? "");
   let text = $state("");
   let warning = $state("");
   let busy = $state(false);
