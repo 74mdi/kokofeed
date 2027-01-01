@@ -9,6 +9,7 @@ mod theme;
 
 fn main() -> iced::Result {
     iced::application(app::App::boot, app::App::update, app::App::view)
+        .subscription(app::App::subscription)
         .title("Kokofeed")
         .theme(app::App::theme)
         .font(include_bytes!("../../design/fonts/PaperMono-Regular.subset.ttf").as_slice())

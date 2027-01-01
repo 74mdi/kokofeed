@@ -5,7 +5,7 @@ use iced::widget::text::Span;
 use iced::widget::{
     button, column, container, rich_text, row, scrollable, text, text_input, Column,
 };
-use iced::{Element, Length, Task};
+use iced::{Element, Length, Subscription, Task};
 use kokofeed_core::{AccountBook, Entropy, Hub, Interaction, Outgoing, Relation, SearchPage};
 use kokofeed_design::{Density, FontChoice, Preset, Theme};
 use kokofeed_http::NativeTransport;
@@ -131,6 +131,14 @@ pub enum Message {
     Draft(String),
     Publish,
     Published(Result<String, String>),
+    StartReply(Slot),
+    ReplyText(String),
+    SendReply,
+    Replied(Result<String, String>),
+    /// One tick, owed only while a reply has gone out and the thread has not been asked a second
+    /// time for it.
+    CatchUp,
+    CancelReply,
     Activate(AccountId),
     AskRemove(AccountId),
     KeepAccount,
@@ -180,6 +188,45 @@ struct OpenProfile {
     posts: Vec<Post>,
     cursor: Option<String>,
     loading: bool,
+}
+
+/// A reply being written: the account that will send it, the post it answers, what has been
+/// typed, and whether it is on its way.
+#[derive(Debug, Clone)]
+struct ReplyDraft {
+    account: AccountId,
+    post: Post,
+    text: String,
+    sending: bool,
+}
+
+/// A reply that has gone out and has not been seen in the thread yet.
+#[derive(Debug, Clone)]
+struct SentReply {
+    id: RemoteId,
+    /// Whether the one re-ask has been made. A thread answer that still does not hold the reply
+    /// after that is answered with a sentence, not with another ask.
+    reasked: bool,
+}
+
+/// What a thread answer means for a reply that has just gone out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CatchUp {
+    /// Nothing is outstanding, or the thread holds the reply.
+    Nothing,
+    /// The one re-ask is still owed.
+    AskAgain,
+    /// The re-ask has been made and the thread still does not hold it.
+    SayIt,
+}
+
+fn catch_up(sent: Option<&SentReply>, shown: bool) -> CatchUp {
+    match sent {
+        None => CatchUp::Nothing,
+        Some(_) if shown => CatchUp::Nothing,
+        Some(sent) if sent.reasked => CatchUp::SayIt,
+        Some(_) => CatchUp::AskAgain,
+    }
 }
 
 /// The thread the window is showing: the account it came from, the post that was opened, and every
@@ -314,6 +361,14 @@ pub struct App {
     busy: bool,
     draft: String,
     posting: bool,
+    /// The reply being written, if any. Kept apart from the draft above, so opening a reply does
+    /// not throw away something already written to post on its own.
+    reply: Option<ReplyDraft>,
+    /// The reply that has just gone out and that the thread on screen does not hold yet. The
+    /// server's own thread answer can lag behind the post it has just accepted, and a thread drawn
+    /// without the reply reads as a reply that went nowhere. One re-ask is owed while it is
+    /// outstanding, and after that the window says so rather than asking again.
+    sent_reply: Option<SentReply>,
     items: Vec<(AccountId, Post)>,
     cursors: HashMap<AccountId, String>,
     problems: Vec<String>,
@@ -413,6 +468,8 @@ impl App {
                 busy: false,
                 draft: String::new(),
                 posting: false,
+                reply: None,
+                sent_reply: None,
                 items: Vec::new(),
                 cursors: HashMap::new(),
                 problems: Vec::new(),
@@ -729,12 +786,41 @@ signing in again.",
                 )
             }
             Message::Thread(Ok(thread)) => {
+                let flat = flatten_thread(&thread);
+                let shown = self
+                    .sent_reply
+                    .as_ref()
+                    .is_some_and(|sent| thread_shows(&flat, &sent.id));
+                let settled = catch_up(self.sent_reply.as_ref(), shown);
                 if let Some(open) = &mut self.thread {
-                    open.flat = flatten_thread(&thread);
+                    open.flat = flat;
                     open.loading = false;
                 }
-                self.problem.clear(ProblemKind::Thread);
+                match settled {
+                    CatchUp::Nothing => {
+                        self.sent_reply = None;
+                        self.problem.clear(ProblemKind::Thread);
+                    }
+                    // The server's own thread answer can arrive before it holds the reply, so the
+                    // one re-ask is still owed and the window stays quiet until it has been made.
+                    CatchUp::AskAgain => {}
+                    CatchUp::SayIt => {
+                        self.sent_reply = None;
+                        self.problem
+                            .raise(ProblemKind::Thread, REPLY_NOT_IN_THREAD.to_owned());
+                    }
+                }
                 Task::none()
+            }
+            Message::CatchUp => {
+                let Some(sent) = &mut self.sent_reply else {
+                    return Task::none();
+                };
+                if sent.reasked {
+                    return Task::none();
+                }
+                sent.reasked = true;
+                self.reload_thread()
             }
             Message::Thread(Err(e)) => {
                 if let Some(open) = &mut self.thread {
@@ -745,6 +831,7 @@ signing in again.",
             }
             Message::CloseThread => {
                 self.thread = None;
+                self.sent_reply = None;
                 Task::none()
             }
             Message::SearchInput(value) => {
@@ -1005,21 +1092,17 @@ signing in again.",
                 ) else {
                     return Task::none();
                 };
-                let text = self.draft.trim().to_owned();
-                if text.is_empty() || self.posting {
+                if self.posting {
                     return Task::none();
                 }
-                self.posting = true;
-                self.problem.clear(ProblemKind::Publish);
                 let stamp = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map_or(0, |d| d.as_nanos());
-                let out = Outgoing {
-                    text,
-                    reply_to: None,
-                    content_warning: None,
-                    idempotency_key: format!("kokofeed-desktop-{stamp}"),
+                let Some(out) = post_outgoing(&self.draft, stamp) else {
+                    return Task::none();
                 };
+                self.posting = true;
+                self.problem.clear(ProblemKind::Publish);
                 Task::perform(
                     async move { hub.publish(&account, &out).await.map_err(|e| e.to_string()) },
                     Message::Published,
@@ -1033,6 +1116,96 @@ signing in again.",
             }
             Message::Published(Err(e)) => {
                 self.posting = false;
+                self.problem.raise(ProblemKind::Publish, e);
+                Task::none()
+            }
+            Message::StartReply(slot) => {
+                let Some((account, post)) = self.post_at(slot) else {
+                    return Task::none();
+                };
+                self.reply = Some(ReplyDraft {
+                    account,
+                    post,
+                    text: String::new(),
+                    sending: false,
+                });
+                self.problem.clear(ProblemKind::Publish);
+                Task::none()
+            }
+            Message::ReplyText(value) => {
+                if let Some(reply) = &mut self.reply {
+                    reply.text = value;
+                }
+                Task::none()
+            }
+            Message::CancelReply => {
+                self.reply = None;
+                Task::none()
+            }
+            Message::SendReply => {
+                let (Some(hub), Some(reply)) = (self.hub.clone(), self.reply.clone()) else {
+                    return Task::none();
+                };
+                if reply.sending {
+                    return Task::none();
+                }
+                let stamp = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_nanos());
+                let Some(out) = reply_outgoing(&reply, stamp) else {
+                    return Task::none();
+                };
+                if let Some(live) = &mut self.reply {
+                    live.sending = true;
+                }
+                self.problem.clear(ProblemKind::Publish);
+                Task::perform(
+                    async move {
+                        hub.publish(&reply.account, &out)
+                            .await
+                            .map_err(|e| e.to_string())
+                    },
+                    Message::Replied,
+                )
+            }
+            Message::Replied(Ok(id)) => {
+                let Some(hub) = self.hub.clone() else {
+                    return Task::none();
+                };
+                let Some(reply) = self.reply.take() else {
+                    return Task::none();
+                };
+                self.problem.clear(ProblemKind::Publish);
+                let account = reply.account;
+                let answered = reply.post;
+                self.sent_reply = Some(SentReply {
+                    id: RemoteId(id),
+                    reasked: false,
+                });
+                // A reply is a descendant of the post it answers, and only of that post. Standing
+                // in a thread about some other post and sending a reply to one of its ancestors
+                // would put the answer in a conversation the window is not showing, which reads as
+                // a reply that went nowhere. So the window shows the conversation it answered.
+                self.thread = Some(OpenThread {
+                    account: account.clone(),
+                    focus: answered.clone(),
+                    flat: Vec::new(),
+                    loading: true,
+                });
+                Task::perform(
+                    async move {
+                        hub.thread(&account, &answered)
+                            .await
+                            .map(Box::new)
+                            .map_err(|e| e.to_string())
+                    },
+                    Message::Thread,
+                )
+            }
+            Message::Replied(Err(e)) => {
+                if let Some(live) = &mut self.reply {
+                    live.sending = false;
+                }
                 self.problem.raise(ProblemKind::Publish, e);
                 Task::none()
             }
@@ -1227,6 +1400,18 @@ signing in again.",
         Task::none()
     }
 
+    /// One tick while a reply has gone out and the thread has not been asked a second time for it.
+    /// The subscription goes away as soon as the re-ask is made or the reply is seen, so the window
+    /// asks once and never polls.
+    pub fn subscription(&self) -> Subscription<Message> {
+        match &self.sent_reply {
+            Some(sent) if !sent.reasked => {
+                iced::time::every(std::time::Duration::from_secs(1)).map(|_| Message::CatchUp)
+            }
+            _ => Subscription::none(),
+        }
+    }
+
     pub fn view(&self) -> Element<'_, Message> {
         let dim = color(self.theme.colors.ink2);
         let mut page = Column::new()
@@ -1244,6 +1429,11 @@ signing in again.",
         );
         page = page.push(self.display_view(dim));
         page = page.push(self.theme_file_view());
+        // The reply box sits directly above the list, next to the post it answers, rather than up
+        // among the look's controls.
+        if let Some(reply) = &self.reply {
+            page = page.push(self.reply_box(reply, dim));
+        }
         // The standing line carries the fault and nothing else: the fact that the keystore did
         // not answer is what a person has to weigh. The offer and its single button live in the
         // sign-in panel, where the person is stuck.
@@ -1727,6 +1917,52 @@ signing in again.",
         list.into()
     }
 
+    /// The box for answering one post, drawn above whatever the window is showing so a reply can be
+    /// written with the post it answers still on screen.
+    fn reply_box<'a>(&'a self, reply: &'a ReplyDraft, dim: iced::Color) -> Element<'a, Message> {
+        let mut send = button(self.words(if reply.sending { "Sending..." } else { "Reply" }));
+        if !reply.sending && !reply.text.trim().is_empty() {
+            send = send.on_press(Message::SendReply);
+        }
+        column![
+            row![
+                self.words(reply_prompt(&reply.post))
+                    .size(self.scaled(11))
+                    .color(dim),
+                container(self.words("")).width(Length::Fill),
+                button(self.words("Cancel").size(self.scaled(12)))
+                    .style(button::text)
+                    .on_press(Message::CancelReply),
+            ]
+            .spacing(self.spaced(8))
+            .align_y(iced::Alignment::Center),
+            text_input("Write a reply", &reply.text)
+                .on_input(Message::ReplyText)
+                .on_submit(Message::SendReply),
+            row![container(self.words("")).width(Length::Fill), send,].spacing(self.spaced(6)),
+        ]
+        .spacing(self.spaced(6))
+        .into()
+    }
+
+    /// Asks for the open thread again, so a reply that just went out appears where it belongs.
+    fn reload_thread(&self) -> Task<Message> {
+        let (Some(hub), Some(open)) = (self.hub.clone(), self.thread.as_ref()) else {
+            return Task::none();
+        };
+        let account = open.account.clone();
+        let focus = open.focus.clone();
+        Task::perform(
+            async move {
+                hub.thread(&account, &focus)
+                    .await
+                    .map(Box::new)
+                    .map_err(|e| e.to_string())
+            },
+            Message::Thread,
+        )
+    }
+
     /// The open thread: the posts above the one that was opened, that post, and the replies under
     /// it, each reply indented one step further than the post it answers.
     fn thread_view(&self, dim: iced::Color) -> Element<'_, Message> {
@@ -1902,6 +2138,9 @@ signing in again.",
             "like".to_owned()
         };
         let mut actions = row![
+            button(self.words("reply").size(self.scaled(12)))
+                .style(button::text)
+                .on_press(Message::StartReply(slot)),
             button(self.words(boost_label).size(self.scaled(12)))
                 .style(if post.viewer.boosted {
                     button::primary
@@ -2236,6 +2475,59 @@ mod plain_problem_tests {
 }
 
 /// What the button on a profile says and does, from how the account already relates to the person.
+/// A post on its own, with the text trimmed. Nothing when there is no text, so an empty box cannot
+/// be sent as a post.
+fn post_outgoing(draft: &str, stamp: u128) -> Option<Outgoing> {
+    let text = draft.trim().to_owned();
+    if text.is_empty() {
+        return None;
+    }
+    Some(Outgoing {
+        text,
+        reply_to: None,
+        content_warning: None,
+        idempotency_key: format!("kokofeed-desktop-{stamp}"),
+    })
+}
+
+/// A reply, with the post it answers carried along. Nothing when there is no text, for the same
+/// reason as a post. The retry key says which kind of send it was, so a retried reply can never be
+/// answered with the post sent a moment earlier.
+fn reply_outgoing(reply: &ReplyDraft, stamp: u128) -> Option<Outgoing> {
+    let text = reply.text.trim().to_owned();
+    if text.is_empty() {
+        return None;
+    }
+    Some(Outgoing {
+        text,
+        reply_to: Some(reply.post.clone()),
+        content_warning: None,
+        idempotency_key: format!("kokofeed-desktop-reply-{stamp}"),
+    })
+}
+
+/// The line above the reply box: who is being answered.
+fn reply_prompt(post: &Post) -> String {
+    let name = post
+        .author
+        .display_name
+        .clone()
+        .unwrap_or_else(|| post.author.handle.clone());
+    format!("Replying to {name}")
+}
+
+/// Said when the reply went out but the server's own thread answer does not hold it yet. The
+/// window says so rather than drawing a thread that looks as though the reply was lost.
+const REPLY_NOT_IN_THREAD: &str = "Your reply went out. This thread has not caught up yet, so it is not shown here; open the post again to see it.";
+
+/// Whether a thread answer holds a post.
+fn thread_shows(flat: &[(u8, ThreadNode)], id: &RemoteId) -> bool {
+    flat.iter().any(|(_, node)| match node {
+        ThreadNode::Post { post } => &post.id == id,
+        _ => false,
+    })
+}
+
 /// The tabs a profile shows, in the order the window draws them.
 const PROFILE_TABS: [ProfileView; 3] =
     [ProfileView::Posts, ProfileView::Replies, ProfileView::Media];
@@ -2890,5 +3182,250 @@ mod profile_tab_tests {
         sentences.sort_unstable();
         sentences.dedup();
         assert_eq!(sentences.len(), 3, "two tabs say the same thing is missing");
+    }
+}
+
+#[cfg(test)]
+mod reply_tests {
+    use super::*;
+    use kokofeed_model::{
+        Counts, Network, PostViewer, Profile, ProfileViewer, RemoteId, Timestamp, Visibility,
+    };
+
+    fn who(handle: &str, name: Option<&str>) -> Profile {
+        Profile {
+            network: Network::Mastodon,
+            remote_id: RemoteId("1".to_owned()),
+            handle: handle.to_owned(),
+            display_name: name.map(|n| n.to_owned()),
+            avatar_url: None,
+            banner_url: None,
+            bio: None,
+            followers: None,
+            following: None,
+            posts: None,
+            is_bot: false,
+            viewer: ProfileViewer::default(),
+            labels: Vec::new(),
+        }
+    }
+
+    fn post(id: &str) -> Post {
+        Post {
+            network: Network::Mastodon,
+            id: RemoteId(id.to_owned()),
+            cid: None,
+            url: None,
+            author: who("ana", Some("Ana")),
+            created_at: Timestamp(0),
+            edited_at: None,
+            text: RichText::from_plain(id),
+            languages: Vec::new(),
+            content_warning: None,
+            media: Vec::new(),
+            card: None,
+            poll: None,
+            quote: None,
+            reply: None,
+            boosted_by: None,
+            visibility: Visibility::Public,
+            counts: Counts::default(),
+            viewer: PostViewer::default(),
+            labels: Vec::new(),
+        }
+    }
+
+    fn reply_to(post: Post, text: &str) -> ReplyDraft {
+        ReplyDraft {
+            account: AccountId("koko".to_owned()),
+            post,
+            text: text.to_owned(),
+            sending: false,
+        }
+    }
+
+    #[test]
+    fn a_reply_names_the_post_it_answers() {
+        let target = post("01TARGET");
+        let out = reply_outgoing(&reply_to(target.clone(), "  yes, that is the point  "), 7);
+        assert!(out.is_some(), "a reply with text is something to send");
+        let Some(out) = out else {
+            return;
+        };
+        assert_eq!(
+            out.reply_to.as_ref().map(|p| p.id.clone()),
+            Some(target.id.clone()),
+            "the reply did not name the post it answers, so it would go out as a post of its own"
+        );
+        assert_eq!(
+            out.reply_to.as_ref().map(|p| p.network),
+            Some(target.network),
+            "the reply named a post on another network"
+        );
+        assert_eq!(out.text, "yes, that is the point", "the text is trimmed");
+        assert!(
+            out.content_warning.is_none(),
+            "a reply carries no content warning of its own"
+        );
+    }
+
+    #[test]
+    fn a_reply_with_nothing_typed_is_not_sent() {
+        for blank in ["", "   ", "\n\t "] {
+            let out = reply_outgoing(&reply_to(post("01TARGET"), blank), 1);
+            assert!(
+                out.is_none(),
+                "a blank reply was made into a post: {blank:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_post_on_its_own_answers_nothing() {
+        let out = post_outgoing("  on its own  ", 3);
+        assert!(out.is_some(), "a post with text is something to send");
+        let Some(out) = out else {
+            return;
+        };
+        assert!(out.reply_to.is_none(), "a post of its own answered a post");
+        assert_eq!(out.text, "on its own");
+        assert!(post_outgoing("  ", 3).is_none(), "a blank post was sent");
+    }
+
+    #[test]
+    fn a_retried_reply_cannot_be_answered_with_the_post_before_it() {
+        let reply = reply_to(post("01TARGET"), "same words");
+        let answered = reply_outgoing(&reply, 42);
+        let alone = post_outgoing("same words", 42);
+        assert!(
+            answered.is_some() && alone.is_some(),
+            "both sends should be built"
+        );
+        let (Some(answered), Some(alone)) = (answered, alone) else {
+            return;
+        };
+        assert_ne!(
+            answered.idempotency_key, alone.idempotency_key,
+            "a reply and a post sent in the same instant shared a retry key, so a retried reply \
+             could be answered with the post before it"
+        );
+    }
+
+    #[test]
+    fn the_box_says_who_is_being_answered() {
+        assert_eq!(reply_prompt(&post("01TARGET")), "Replying to Ana");
+        let mut bare = post("01TARGET");
+        bare.author = who("ana", None);
+        assert_eq!(
+            reply_prompt(&bare),
+            "Replying to ana",
+            "an account with no display name is named by its handle"
+        );
+    }
+}
+
+#[cfg(test)]
+mod thread_catch_up_tests {
+    use super::*;
+    use kokofeed_model::{
+        Counts, Network, PostViewer, Profile, ProfileViewer, RemoteId, RichText, Timestamp,
+        Visibility,
+    };
+
+    fn post(id: &str) -> Post {
+        Post {
+            network: Network::Mastodon,
+            id: RemoteId(id.to_owned()),
+            cid: None,
+            url: None,
+            author: Profile {
+                network: Network::Mastodon,
+                remote_id: RemoteId("1".to_owned()),
+                handle: "koko".to_owned(),
+                display_name: None,
+                avatar_url: None,
+                banner_url: None,
+                bio: None,
+                followers: None,
+                following: None,
+                posts: None,
+                is_bot: false,
+                viewer: ProfileViewer::default(),
+                labels: Vec::new(),
+            },
+            created_at: Timestamp(0),
+            edited_at: None,
+            text: RichText::from_plain(id),
+            languages: Vec::new(),
+            content_warning: None,
+            media: Vec::new(),
+            card: None,
+            poll: None,
+            quote: None,
+            reply: None,
+            boosted_by: None,
+            visibility: Visibility::Public,
+            counts: Counts::default(),
+            viewer: PostViewer::default(),
+            labels: Vec::new(),
+        }
+    }
+
+    fn shown(id: &str) -> (u8, ThreadNode) {
+        (
+            0,
+            ThreadNode::Post {
+                post: Box::new(post(id)),
+            },
+        )
+    }
+
+    #[test]
+    fn a_thread_is_checked_for_the_reply_that_just_went_out() {
+        let flat = vec![shown("01ROOT"), shown("01OTHER")];
+        assert!(
+            thread_shows(&flat, &RemoteId("01OTHER".to_owned())),
+            "a post that is in the thread was reported missing"
+        );
+        assert!(
+            !thread_shows(&flat, &RemoteId("01NEW".to_owned())),
+            "a reply that the thread does not hold was reported as shown, so the window would \
+             stay quiet about a thread that is missing it"
+        );
+        // A gap where a post used to be is not the reply, and neither is an empty thread.
+        let with_gap = vec![shown("01ROOT"), (1, ThreadNode::Deleted)];
+        assert!(!thread_shows(&with_gap, &RemoteId("01NEW".to_owned())));
+        assert!(!thread_shows(&[], &RemoteId("01NEW".to_owned())));
+    }
+
+    #[test]
+    fn one_re_ask_is_owed_and_then_the_window_says_so() {
+        let sent = |reasked| SentReply {
+            id: RemoteId("01NEW".to_owned()),
+            reasked,
+        };
+        // Nothing outstanding: a thread answer is only a thread answer.
+        assert_eq!(catch_up(None, false), CatchUp::Nothing);
+        assert_eq!(catch_up(None, true), CatchUp::Nothing);
+        // The first answer already holds the reply, so nothing more is asked.
+        assert_eq!(catch_up(Some(&sent(false)), true), CatchUp::Nothing);
+        // It does not, so the one re-ask is still owed and the window says nothing yet.
+        assert_eq!(catch_up(Some(&sent(false)), false), CatchUp::AskAgain);
+        // After the re-ask, a thread that still does not hold it gets the sentence, and no third
+        // ask: the window says what is true instead of polling the server.
+        assert_eq!(catch_up(Some(&sent(true)), false), CatchUp::SayIt);
+        assert_eq!(catch_up(Some(&sent(true)), true), CatchUp::Nothing);
+    }
+
+    #[test]
+    fn the_sentence_says_the_reply_went_out() {
+        assert!(
+            REPLY_NOT_IN_THREAD.contains("went out"),
+            "the sentence has to say the reply left: {REPLY_NOT_IN_THREAD}"
+        );
+        assert!(
+            REPLY_NOT_IN_THREAD.contains("open the post again"),
+            "the sentence has to say what to do: {REPLY_NOT_IN_THREAD}"
+        );
     }
 }
