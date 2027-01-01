@@ -11,7 +11,7 @@ use kokofeed_design::{Density, FontChoice, Preset, Theme};
 use kokofeed_http::NativeTransport;
 use kokofeed_model::{
     Account, AccountId, Block, FeedKind, FeedPage, Inline, Network, Post, Profile, ProfileView,
-    ProfileViewer, RichText, Thread, ThreadNode, ThreadReply,
+    ProfileViewer, RemoteId, RichText, Thread, ThreadNode, ThreadReply,
 };
 
 use crate::keystore::Keystore;
@@ -122,6 +122,7 @@ pub enum Message {
     Searched(Result<Box<SearchPage>, String>),
     OpenProfile(Box<Profile>),
     ProfileLoaded(Result<Box<LoadedProfile>, String>),
+    ProfileTab(ProfileView),
     MoreProfile,
     MoreProfileLoaded(Result<Box<FeedPage>, String>),
     Relate(Relation),
@@ -161,6 +162,9 @@ pub enum Slot {
 #[derive(Debug, Clone)]
 pub struct LoadedProfile {
     profile: Profile,
+    /// The tab this answer belongs to. Two tabs can be in flight at once, and the slower answer
+    /// must not draw itself under the tab the person has since pressed.
+    view: ProfileView,
     posts: Vec<Post>,
     cursor: Option<String>,
 }
@@ -170,6 +174,9 @@ pub struct LoadedProfile {
 struct OpenProfile {
     account: AccountId,
     profile: Profile,
+    /// Which of this person's lists the window is showing. It outlives a refresh, so reloading
+    /// the profile does not put the window back on Posts without being asked.
+    view: ProfileView,
     posts: Vec<Post>,
     cursor: Option<String>,
     loading: bool,
@@ -793,6 +800,7 @@ signing in again.",
                 self.profile = Some(OpenProfile {
                     account: account.clone(),
                     profile,
+                    view: ProfileView::Posts,
                     posts: Vec::new(),
                     cursor: None,
                     loading: true,
@@ -804,18 +812,12 @@ signing in again.",
                             .await
                             .map_err(|e| e.to_string())?;
                         let page = hub
-                            .fetch(
-                                &account,
-                                &FeedKind::Profile {
-                                    id: who,
-                                    view: ProfileView::Posts,
-                                },
-                                None,
-                            )
+                            .fetch(&account, &profile_feed(&who, ProfileView::Posts), None)
                             .await
                             .map_err(|e| e.to_string())?;
                         Ok(Box::new(LoadedProfile {
                             profile: fresh,
+                            view: ProfileView::Posts,
                             posts: page.posts,
                             cursor: page.next_cursor,
                         }))
@@ -827,10 +829,16 @@ signing in again.",
                 match result {
                     Ok(loaded) => {
                         if let Some(open) = &mut self.profile {
+                            // The person's details are the same on every tab, so they are
+                            // always worth keeping. The posts are not: they belong to the tab
+                            // that asked, and a slower answer for a tab that has since been
+                            // left would put its posts under the wrong name.
                             open.profile = loaded.profile;
-                            open.posts = loaded.posts;
-                            open.cursor = loaded.cursor;
-                            open.loading = false;
+                            if open.view == loaded.view {
+                                open.posts = loaded.posts;
+                                open.cursor = loaded.cursor;
+                                open.loading = false;
+                            }
                         }
                         self.problem.clear(ProblemKind::Profile);
                     }
@@ -852,20 +860,14 @@ signing in again.",
                 };
                 let account = open.account;
                 let who = open.profile.remote_id;
+                let view = open.view;
                 self.problem.clear(ProblemKind::Profile);
                 Task::perform(
                     async move {
-                        hub.fetch(
-                            &account,
-                            &FeedKind::Profile {
-                                id: who,
-                                view: ProfileView::Posts,
-                            },
-                            Some(&cursor),
-                        )
-                        .await
-                        .map(Box::new)
-                        .map_err(|e| e.to_string())
+                        hub.fetch(&account, &profile_feed(&who, view), Some(&cursor))
+                            .await
+                            .map(Box::new)
+                            .map_err(|e| e.to_string())
                     },
                     Message::MoreProfileLoaded,
                 )
@@ -882,6 +884,42 @@ signing in again.",
                     Err(e) => self.problem.raise(ProblemKind::Profile, e),
                 }
                 Task::none()
+            }
+            Message::ProfileTab(view) => {
+                let (Some(hub), Some(open)) = (self.hub.clone(), self.profile.clone()) else {
+                    return Task::none();
+                };
+                let Some(view) = tab_press(open.view, view) else {
+                    return Task::none();
+                };
+                let account = open.account;
+                let person = open.profile;
+                let who = person.remote_id.clone();
+                if let Some(live) = &mut self.profile {
+                    live.view = view;
+                    // The list on screen was drawn for the tab that asked for it, so pressing
+                    // another tab empties it instead of showing one tab's posts under another
+                    // tab's name while the request is out.
+                    live.posts.clear();
+                    live.cursor = None;
+                    live.loading = true;
+                }
+                self.problem.clear(ProblemKind::Profile);
+                Task::perform(
+                    async move {
+                        let page = hub
+                            .fetch(&account, &profile_feed(&who, view), None)
+                            .await
+                            .map_err(|e| e.to_string())?;
+                        Ok(Box::new(LoadedProfile {
+                            profile: person,
+                            view,
+                            posts: page.posts,
+                            cursor: page.next_cursor,
+                        }))
+                    },
+                    Message::ProfileLoaded,
+                )
             }
             Message::Relate(action) => {
                 let (Some(hub), Some(open)) = (self.hub.clone(), self.profile.clone()) else {
@@ -913,6 +951,7 @@ signing in again.",
                         let account = open.account;
                         let network = open.profile.network;
                         let who = open.profile.remote_id;
+                        let view = open.view;
                         // The account answer the refetch below brings back carries no
                         // relationship, so on its own it would put the button back to what it
                         // said before the press. The press's own answer is the newer one.
@@ -930,18 +969,12 @@ signing in again.",
                                     .map_err(|e| e.to_string())?;
                                 fresh.viewer = known;
                                 let page = hub
-                                    .fetch(
-                                        &account,
-                                        &FeedKind::Profile {
-                                            id: who,
-                                            view: ProfileView::Posts,
-                                        },
-                                        None,
-                                    )
+                                    .fetch(&account, &profile_feed(&who, ProfileView::Posts), None)
                                     .await
                                     .map_err(|e| e.to_string())?;
                                 Ok(Box::new(LoadedProfile {
                                     profile: fresh,
+                                    view,
                                     posts: page.posts,
                                     cursor: page.next_cursor,
                                 }))
@@ -1669,12 +1702,24 @@ signing in again.",
         if let Some(note) = pending_note(&person.viewer) {
             list = list.push(self.words(note).size(self.scaled(11)).color(dim));
         }
+        let mut tabs = row![]
+            .spacing(self.spaced(6))
+            .align_y(iced::Alignment::Center);
+        for view in PROFILE_TABS {
+            let tab = if view == open.view {
+                button(self.words(tab_label(view)).size(self.scaled(12))).style(button::primary)
+            } else {
+                button(self.words(tab_label(view)).size(self.scaled(12))).style(button::text)
+            };
+            tabs = tabs.push(tab.on_press(Message::ProfileTab(view)));
+        }
+        list = list.push(tabs);
         for (index, post) in open.posts.iter().enumerate() {
             list = list.push(self.post_view(Slot::Profile(index), post, dim));
         }
         // Same rule as the timeline: a profile that did not load has no claim to being empty.
         if open.posts.is_empty() && !open.loading && !self.problem.about(ProblemKind::Profile) {
-            list = list.push(self.words("No posts here yet.").color(dim));
+            list = list.push(self.words(empty_tab(open.view)).color(dim));
         }
         if open.cursor.is_some() {
             list = list.push(button("Older posts").on_press(Message::MoreProfile));
@@ -2191,6 +2236,44 @@ mod plain_problem_tests {
 }
 
 /// What the button on a profile says and does, from how the account already relates to the person.
+/// The tabs a profile shows, in the order the window draws them.
+const PROFILE_TABS: [ProfileView; 3] =
+    [ProfileView::Posts, ProfileView::Replies, ProfileView::Media];
+
+/// What a tab is called on screen.
+fn tab_label(view: ProfileView) -> &'static str {
+    match view {
+        ProfileView::Posts => "Posts",
+        ProfileView::Replies => "Replies",
+        ProfileView::Media => "Media",
+    }
+}
+
+/// The feed one tab asks for. The tab is part of the feed, so pressing a tab is a different
+/// request and not the same list under another name.
+fn profile_feed(id: &RemoteId, view: ProfileView) -> FeedKind {
+    FeedKind::Profile {
+        id: id.clone(),
+        view,
+    }
+}
+
+/// The tab a press asks for, or none when the press is on the tab already showing: asking again
+/// would spend a request to redraw the list that is already there.
+fn tab_press(current: ProfileView, pressed: ProfileView) -> Option<ProfileView> {
+    (current != pressed).then_some(pressed)
+}
+
+/// What a tab says when it has nothing to draw. Each tab names what it was looking for, so an
+/// empty Replies tab is not read as an account with nothing to say.
+fn empty_tab(view: ProfileView) -> &'static str {
+    match view {
+        ProfileView::Posts => "No posts here yet.",
+        ProfileView::Replies => "No replies here yet.",
+        ProfileView::Media => "No media here yet.",
+    }
+}
+
 fn follow_choice(viewer: &ProfileViewer) -> (&'static str, Relation) {
     if viewer.following {
         ("unfollow", Relation::Unfollow)
@@ -2692,5 +2775,120 @@ mod account_switch_tests {
         // No page yet, whatever the field holds.
         assert!(shown_page("ana", "ana", None).is_none());
         assert!(shown_page("", "", None).is_none());
+    }
+}
+
+#[cfg(test)]
+mod profile_tab_tests {
+    use super::*;
+
+    fn who() -> RemoteId {
+        RemoteId("01KOKOPROFILE".to_owned())
+    }
+
+    fn asked_about(feed: &FeedKind) -> Option<RemoteId> {
+        match feed {
+            FeedKind::Profile { id, .. } => Some(id.clone()),
+            _ => None,
+        }
+    }
+
+    fn view_of(feed: &FeedKind) -> Option<ProfileView> {
+        match feed {
+            FeedKind::Profile { view, .. } => Some(*view),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn each_profile_tab_asks_for_its_own_feed() {
+        let posts = profile_feed(&who(), ProfileView::Posts);
+        let replies = profile_feed(&who(), ProfileView::Replies);
+        let media = profile_feed(&who(), ProfileView::Media);
+        assert_ne!(
+            posts, replies,
+            "the replies tab asked for the posts tab's feed"
+        );
+        assert_ne!(posts, media, "the media tab asked for the posts tab's feed");
+        assert_ne!(
+            replies, media,
+            "the media tab asked for the replies tab's feed"
+        );
+        // The three differ by the tab alone. A feed that changed who was asked about would make
+        // the test above pass while the window showed a different person's posts.
+        for feed in [&posts, &replies, &media] {
+            assert_eq!(
+                asked_about(feed),
+                Some(who()),
+                "the tab changed who the window asked about"
+            );
+        }
+        assert_eq!(view_of(&posts), Some(ProfileView::Posts));
+        assert_eq!(view_of(&replies), Some(ProfileView::Replies));
+        assert_eq!(view_of(&media), Some(ProfileView::Media));
+    }
+
+    #[test]
+    fn a_press_on_the_tab_already_showing_asks_for_nothing() {
+        for view in PROFILE_TABS {
+            assert_eq!(
+                tab_press(view, view),
+                None,
+                "{} asked the server again for the list already on screen",
+                tab_label(view)
+            );
+        }
+    }
+
+    #[test]
+    fn a_press_on_another_tab_asks_for_that_tab() {
+        for current in PROFILE_TABS {
+            for pressed in PROFILE_TABS {
+                let asked = tab_press(current, pressed);
+                if current == pressed {
+                    assert!(asked.is_none(), "{} asked for itself", tab_label(current));
+                } else {
+                    assert_eq!(
+                        asked,
+                        Some(pressed),
+                        "{} did not switch to {}",
+                        tab_label(current),
+                        tab_label(pressed)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_tabs_are_three_different_words() {
+        let labels: Vec<&str> = PROFILE_TABS.iter().map(|view| tab_label(*view)).collect();
+        assert_eq!(
+            labels,
+            vec!["Posts", "Replies", "Media"],
+            "the strip reads in this order"
+        );
+        let mut unique = labels.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), 3, "two tabs carry the same word: {labels:?}");
+    }
+
+    #[test]
+    fn an_empty_tab_says_what_it_was_looking_for() {
+        for view in PROFILE_TABS {
+            let sentence = empty_tab(view);
+            assert!(
+                sentence
+                    .to_lowercase()
+                    .contains(&tab_label(view).to_lowercase()),
+                "{sentence} does not name the {} tab",
+                tab_label(view)
+            );
+        }
+        let mut sentences: Vec<&str> = PROFILE_TABS.iter().map(|view| empty_tab(*view)).collect();
+        sentences.sort_unstable();
+        sentences.dedup();
+        assert_eq!(sentences.len(), 3, "two tabs say the same thing is missing");
     }
 }
