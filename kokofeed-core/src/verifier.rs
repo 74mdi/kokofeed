@@ -91,7 +91,7 @@ pub struct PinnedVerifier<I: InnerVerify, N: NameCheck> {
     trust: std::sync::Mutex<crate::TrustFile>,
     now: i64,
     /// The certificate the last refusal was about, so a screen can show it.
-    last_presented: std::sync::Mutex<Option<Presented>>,
+    refused: Arc<RefusalLog>,
     /// How many times a stored entry was consulted. A test asserts this stays at zero when the
     /// platform accepted, because a pin that is read on a good connection is a pin that can only do
     /// harm.
@@ -105,7 +105,7 @@ impl<I: InnerVerify, N: NameCheck> PinnedVerifier<I, N> {
             names,
             trust: std::sync::Mutex::new(trust),
             now,
-            last_presented: std::sync::Mutex::new(None),
+            refused: Arc::new(RefusalLog::default()),
             lookups: std::sync::atomic::AtomicUsize::new(0),
         }
     }
@@ -115,10 +115,7 @@ impl<I: InnerVerify, N: NameCheck> PinnedVerifier<I, N> {
     }
 
     pub fn last_presented(&self) -> Option<Presented> {
-        self.last_presented
-            .lock()
-            .ok()
-            .and_then(|held| held.clone())
+        self.refused.last()
     }
 
     /// The whole decision for one connection.
@@ -131,9 +128,7 @@ impl<I: InnerVerify, N: NameCheck> PinnedVerifier<I, N> {
             // A leaf this cannot read is a refusal, and the platform's words are kept.
             return Judgement::Refused(classify(&refusal));
         };
-        if let Ok(mut held) = self.last_presented.lock() {
-            *held = Some(shown.clone());
-        }
+        self.refused.record(shown.clone());
         let validity = crate::validity_from_der(leaf).unwrap_or(Validity {
             not_before: 1,
             not_after: 0,
@@ -169,31 +164,42 @@ impl<I: InnerVerify, N: NameCheck> PinnedVerifier<I, N> {
 /// refusal this feature exists to answer, so they are delegated rather than answered here.
 pub struct RustlsPinned {
     inner: Arc<dyn ServerCertVerifier>,
-    trust: Mutex<crate::TrustFile>,
+    trust: Arc<Mutex<crate::TrustFile>>,
     clock: Arc<dyn Fn() -> i64 + Send + Sync>,
-    last_presented: Mutex<Option<Presented>>,
+    refused: Arc<RefusalLog>,
+}
+
+/// The certificate the last refusal was about, shared with whoever shows it on a screen.
+#[derive(Debug, Default)]
+pub struct RefusalLog {
+    last: Mutex<Option<Presented>>,
+}
+
+impl RefusalLog {
+    pub fn record(&self, presented: Presented) {
+        if let Ok(mut held) = self.last.lock() {
+            *held = Some(presented);
+        }
+    }
+
+    pub fn last(&self) -> Option<Presented> {
+        self.last.lock().ok().and_then(|held| held.clone())
+    }
 }
 
 impl RustlsPinned {
     pub fn new(
         inner: Arc<dyn ServerCertVerifier>,
-        trust: crate::TrustFile,
+        trust: Arc<Mutex<crate::TrustFile>>,
         clock: Arc<dyn Fn() -> i64 + Send + Sync>,
+        refused: Arc<RefusalLog>,
     ) -> RustlsPinned {
         RustlsPinned {
             inner,
-            trust: Mutex::new(trust),
+            trust,
             clock,
-            last_presented: Mutex::new(None),
+            refused,
         }
-    }
-
-    /// The certificate the last refusal was about, so a screen can show it.
-    pub fn last_presented(&self) -> Option<Presented> {
-        self.last_presented
-            .lock()
-            .ok()
-            .and_then(|held| held.clone())
     }
 }
 
@@ -228,16 +234,9 @@ impl ServerCertVerifier for RustlsPinned {
         ocsp_response: &[u8],
         now: UnixTime,
     ) -> Result<ServerCertVerified, Error> {
-        if let Ok(verified) = self.inner.verify_server_cert(
-            end_entity,
-            intermediates,
-            server_name,
-            ocsp_response,
-            now,
-        ) {
-            return Ok(verified);
-        }
-        let refusal = match self.inner.verify_server_cert(
+        // The platform's answer first, and its own error kept: a refusal this wrapper does not
+        // answer must reach the screen in the words the platform used, not in words of ours.
+        let error = match self.inner.verify_server_cert(
             end_entity,
             intermediates,
             server_name,
@@ -245,18 +244,15 @@ impl ServerCertVerifier for RustlsPinned {
             now,
         ) {
             Ok(verified) => return Ok(verified),
-            Err(error) => format!("{error}"),
+            Err(error) => error,
         };
+        let refusal = format!("{error}");
         let host = host_of(server_name);
         let leaf = end_entity.as_ref();
         let Ok(shown) = Presented::from_der(&host, 0, leaf) else {
-            return Err(Error::InvalidCertificate(
-                rustls::CertificateError::BadEncoding,
-            ));
+            return Err(error);
         };
-        if let Ok(mut held) = self.last_presented.lock() {
-            *held = Some(shown.clone());
-        }
+        self.refused.record(shown.clone());
         let validity = crate::validity_from_der(leaf).unwrap_or(Validity {
             not_before: 1,
             not_after: 0,
@@ -276,12 +272,8 @@ impl ServerCertVerifier for RustlsPinned {
             stored: stored.as_ref(),
         }) {
             Judgement::Pinned => Ok(ServerCertVerified::assertion()),
-            Judgement::PlatformAccepted => Err(Error::InvalidCertificate(
-                rustls::CertificateError::Other(rustls::OtherError(Arc::new(Unreachable))),
-            )),
-            Judgement::Refused(_) => Err(Error::InvalidCertificate(
-                rustls::CertificateError::Other(rustls::OtherError(Arc::new(RefusedByPolicy))),
-            )),
+            // Both other answers are the platform's refusal, in the platform's words.
+            Judgement::PlatformAccepted | Judgement::Refused(_) => Err(error),
         }
     }
 
@@ -308,28 +300,6 @@ impl ServerCertVerifier for RustlsPinned {
     }
 }
 
-#[derive(Debug)]
-struct RefusedByPolicy;
-
-impl std::fmt::Display for RefusedByPolicy {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("the certificate was refused")
-    }
-}
-
-impl std::error::Error for RefusedByPolicy {}
-
-#[derive(Debug)]
-struct Unreachable;
-
-impl std::fmt::Display for Unreachable {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("the certificate was refused")
-    }
-}
-
-impl std::error::Error for Unreachable {}
-
 /// The crypto provider, built once. rustls panics when a config's provider differs from the one its
 /// verifier was built with, and that panic arrives on a connection rather than at compile time, so
 /// there is one provider here and everything downstream is handed the same value.
@@ -351,20 +321,28 @@ impl std::fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
-/// A TLS config whose verification is the platform's, plus the pin the person may have stored.
-///
-/// `trust_path` is the file in the app's own config directory. It is read once, here: a trust
-/// decision made in the running app is written by the same code that reloads it.
-pub fn tls_config(trust_path: std::path::PathBuf) -> Result<rustls::ClientConfig, ConfigError> {
+/// A TLS config whose verification is the platform's, plus the pin the person may have stored, and
+/// the two handles an app needs: the file it can write a decision into, and the log of what was last
+/// refused so a screen can show it.
+pub struct PinnedTls {
+    pub config: rustls::ClientConfig,
+    pub trust: Arc<Mutex<crate::TrustFile>>,
+    pub refused: Arc<RefusalLog>,
+}
+
+pub fn tls_config(trust_path: std::path::PathBuf) -> Result<PinnedTls, ConfigError> {
     let provider = provider();
     let platform =
         rustls_platform_verifier::Verifier::new(provider.clone()).map_err(|error| ConfigError {
             reason: error.to_string(),
         })?;
+    let trust = Arc::new(Mutex::new(crate::TrustFile::load(trust_path)));
+    let refused = Arc::new(RefusalLog::default());
     let pinned = RustlsPinned::new(
         Arc::new(platform),
-        crate::TrustFile::load(trust_path),
+        trust.clone(),
         Arc::new(now_seconds),
+        refused.clone(),
     );
     let config = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
@@ -374,7 +352,11 @@ pub fn tls_config(trust_path: std::path::PathBuf) -> Result<rustls::ClientConfig
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(pinned))
         .with_no_client_auth();
-    Ok(config)
+    Ok(PinnedTls {
+        config,
+        trust,
+        refused,
+    })
 }
 
 /// Seconds since the Unix epoch, for the validity window a pin has to check itself.
@@ -723,8 +705,9 @@ mod tests {
             Arc::new(FakeInner {
                 refuse_signature: false,
             }),
-            trust_with(PRINT),
+            Arc::new(Mutex::new(trust_with(PRINT))),
             Arc::new(|| 1_800_000_000),
+            Arc::new(RefusalLog::default()),
         );
         assert_eq!(
             wrapper.supported_verify_schemes(),

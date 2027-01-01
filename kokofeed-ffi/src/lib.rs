@@ -125,6 +125,10 @@ pub struct Kokofeed {
     bluesky_client_id: String,
     redirect_uri: String,
     pending: Mutex<Option<Pending>>,
+    /// The certificates a person accepted, and the last one the platform refused, when this app was
+    /// built with the pin. None for the constructor that predates it.
+    trust: Option<Arc<Mutex<kokofeed_core::TrustFile>>>,
+    refused: Option<Arc<kokofeed_core::RefusalLog>>,
 }
 
 impl Kokofeed {
@@ -187,15 +191,15 @@ impl Kokofeed {
         redirect_uri: String,
         trust_path: String,
     ) -> Result<Arc<Kokofeed>, FfiError> {
-        let config =
+        let pinned =
             kokofeed_core::tls_config(std::path::PathBuf::from(&trust_path)).map_err(fail)?;
-        let transport = NativeTransport::with_tls(config.clone()).map_err(fail)?;
+        let transport = NativeTransport::with_tls(pinned.config.clone()).map_err(fail)?;
         let app = OAuthClient {
             client_id: bluesky_client_id.clone(),
             redirect_uri: redirect_uri.clone(),
         };
         let hub = Hub::new(
-            NativeTransport::with_tls(config).map_err(fail)?,
+            NativeTransport::with_tls(pinned.config).map_err(fail)?,
             AccountBook::new(ForeignStore(keystore)),
             Arc::new(OsEntropy),
             USER_AGENT,
@@ -207,6 +211,8 @@ impl Kokofeed {
             bluesky_client_id,
             redirect_uri,
             pending: Mutex::new(None),
+            trust: Some(pinned.trust),
+            refused: Some(pinned.refused),
         }))
     }
 
@@ -234,6 +240,8 @@ impl Kokofeed {
             bluesky_client_id,
             redirect_uri,
             pending: Mutex::new(None),
+            trust: None,
+            refused: None,
         }))
     }
 
@@ -645,5 +653,109 @@ mod tests {
         assert_eq!(store.get("k").unwrap(), Some(b"v".to_vec()));
         store.remove("k").unwrap();
         assert_eq!(store.get("k").unwrap(), None);
+    }
+}
+
+/// The certificate the platform refused last, in the words a screen shows, or an empty string when
+/// nothing has been refused. The print is grouped in fours, which is how a person compares it.
+#[uniffi::export]
+impl Kokofeed {
+    pub fn last_refused(&self) -> String {
+        let Some(refused) = self.refused.as_ref() else {
+            return String::new();
+        };
+        let Some(shown) = refused.last() else {
+            return String::new();
+        };
+        serde_json::json!({
+            "host": shown.host,
+            "subject": shown.subject,
+            "issuer": shown.issuer,
+            "not_before": shown.not_before,
+            "not_after": shown.not_after,
+            "fingerprint": shown.fingerprint,
+            "grouped": kokofeed_core::grouped(&shown.fingerprint),
+        })
+        .to_string()
+    }
+
+    /// Accept the certificate the platform refused last, for its host. Returns the stored entry as
+    /// JSON, or an error when there is nothing to accept.
+    pub fn trust_last_refused(&self) -> Result<String, FfiError> {
+        let refused = self
+            .refused
+            .as_ref()
+            .and_then(|log| log.last())
+            .ok_or_else(|| FfiError::Failed {
+                reason: "there is no refused certificate to accept".to_owned(),
+            })?;
+        let trust = self.trust.as_ref().ok_or_else(|| FfiError::Failed {
+            reason: "this build has no place to keep an accepted certificate".to_owned(),
+        })?;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_secs() as i64)
+            .unwrap_or(0);
+        let build = kokofeed_core::redacted_for_log(&self.core_build_id());
+        let mut file = trust.lock().map_err(|_| FfiError::Failed {
+            reason: "the accepted certificates could not be read".to_owned(),
+        })?;
+        let entry = file.trust(&refused, now, &build).map_err(fail)?;
+        let stored = serde_json::json!({
+            "host": entry.host,
+            "port": entry.port,
+            "fingerprint": entry.fingerprint,
+            "grouped": kokofeed_core::grouped(&entry.fingerprint),
+        })
+        .to_string();
+        Ok(stored)
+    }
+
+    /// Every certificate this app holds, as JSON, for a screen that lists them.
+    pub fn trusted_certificates(&self) -> String {
+        let Some(trust) = self.trust.as_ref() else {
+            return "[]".to_owned();
+        };
+        let Ok(file) = trust.lock() else {
+            return "[]".to_owned();
+        };
+        let listed: Vec<serde_json::Value> = file
+            .entries()
+            .iter()
+            .map(|entry| {
+                serde_json::json!({
+                    "host": entry.host,
+                    "port": entry.port,
+                    "subject": entry.subject,
+                    "fingerprint": entry.fingerprint,
+                    "grouped": kokofeed_core::grouped(&entry.fingerprint),
+                    "trusted_at": entry.trusted_at,
+                })
+            })
+            .collect();
+        serde_json::Value::Array(listed).to_string()
+    }
+
+    /// Forget the certificate stored for this host. True when one was there.
+    pub fn forget_certificate(&self, host: String) -> Result<bool, FfiError> {
+        let trust = self.trust.as_ref().ok_or_else(|| FfiError::Failed {
+            reason: "this build has no accepted certificates to forget".to_owned(),
+        })?;
+        let mut file = trust.lock().map_err(|_| FfiError::Failed {
+            reason: "the accepted certificates could not be read".to_owned(),
+        })?;
+        let mut removed = false;
+        let hosts: Vec<u16> = file
+            .entries()
+            .iter()
+            .filter(|entry| entry.host == host)
+            .map(|entry| entry.port)
+            .collect();
+        for port in hosts {
+            if file.forget(&host, port).map_err(fail)? {
+                removed = true;
+            }
+        }
+        Ok(removed)
     }
 }

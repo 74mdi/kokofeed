@@ -237,6 +237,9 @@ class MainActivity : ComponentActivity() {
         // screen rather than sitting above it: a composer that invites a post to a server the app
         // has just refused to talk to is the same defect as a button that cannot work.
         var refused by remember { mutableStateOf(false) }
+        // The certificate the platform refused, in the words the core can show: subject, issuer,
+        // dates and the print in groups of four. Empty when nothing has been refused.
+        var refusedCert by remember { mutableStateOf("") }
         var input by remember { mutableStateOf("") }
         var draft by remember { mutableStateOf("") }
         var mastodon by remember { mutableStateOf(false) }
@@ -254,6 +257,7 @@ class MainActivity : ComponentActivity() {
             cursor = if (page.isNull("next_cursor")) "" else page.getString("next_cursor")
             // A page that arrived is the refusal being over, so the screen stops saying it is.
             refused = false
+            refusedCert = ""
             error = null
             errorDetail = null
         }
@@ -270,6 +274,7 @@ class MainActivity : ComponentActivity() {
                     errorDetail = plainDetail(raw)
                     refused = raw.removePrefix("reason=").trim().lowercase()
                         .startsWith("that server's certificate was refused")
+                    refusedCert = if (refused) app.lastRefused() else ""
                 }
             }
         }
@@ -401,6 +406,39 @@ class MainActivity : ComponentActivity() {
             // the person who runs the server, and it is what makes the refusal checkable.
             errorDetail?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall)
+            }
+            // The certificate itself, before any button: a person deciding whether to trust a
+            // server has to see what it presented, and the print is what they compare.
+            if (refused && refusedCert.isNotEmpty()) {
+                val cert = remember(refusedCert) { JSONObject(refusedCert) }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "Certificate for " + cert.optString("host"),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text("Subject: " + cert.optString("subject"), style = MaterialTheme.typography.bodySmall)
+                    Text("Issuer: " + cert.optString("issuer"), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Valid " + cert.optString("not_before") + " to " + cert.optString("not_after"),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(cert.optString("grouped"), style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                guarded("trust") {
+                                    app.trustLastRefused()
+                                    refusedCert = ""
+                                    refused = false
+                                    error = null
+                                    errorDetail = null
+                                    load(false)
+                                }
+                            },
+                        ) { Text("Trust this certificate") }
+                        TextButton(onClick = { refusedCert = "" }) { Text("Cancel") }
+                    }
+                }
             }
             if (accounts.length() == 0 || adding) {
                 Text("Sign in", style = MaterialTheme.typography.titleLarge)

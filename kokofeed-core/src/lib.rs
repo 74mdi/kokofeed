@@ -33,8 +33,8 @@ pub use trust::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use verifier::{
-    judge, provider, tls_config, ConfigError, InnerVerify, Judgement, NameCheck, PinnedVerifier,
-    Question, RustlsPinned,
+    judge, provider, tls_config, ConfigError, InnerVerify, Judgement, NameCheck, PinnedTls,
+    PinnedVerifier, Question, RefusalLog, RustlsPinned,
 };
 
 #[cfg(test)]
