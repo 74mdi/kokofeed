@@ -645,3 +645,15 @@ Not proved: no Bluesky walk, because the fixture is Mastodon only, so its notifi
 The iOS client still has one account: no switch, no composer bound to a chosen account, no timeline of its own account's choosing. Nothing in this repository has compiled or run it on this host, because there is no swift or swiftc here, and the macos-later workflow builds it but cannot run it, so a green build there would prove a compile and nothing about the behaviour. It is written down as a limit rather than patched for that reason: code nobody can build or run is not progress, and a compile proof from a runner does not make blind code right.
 
 What it would take to close it: a machine or a runner that can run the app, then the same shape the desktop and the web client already carry, with the switch proved by what appears in the other account's own view rather than by what the first one stops showing.
+
+### A like names the people behind it
+
+A like was a number and nothing else: the window could draw "like 3" with no way to find out who those three were. Both networks have the endpoint and neither client used it, so this is new in three layers. `kokofeed-mastodon` asks `/api/v1/statuses/<id>/favourited_by` and `/reblogged_by`; `kokofeed-atproto` asks `app.bsky.feed.getLikes` and maps each like's actor to a profile; the hub returns the page and its cursor for either network, and refuses a post from a different network than the account in the same words it uses for threads.
+
+In the window a post with at least one like carries a liked by control, and it opens the list: "Liked by 1 person" over the names and handles, with More when the server has another page. A post with no likes draws no control at all, because a count of zero has nobody behind it and an empty list would be the window pretending otherwise.
+
+Tested: mastodon asserts the exact URL each of the two endpoints asks for and that the answer maps to profiles, including an account whose display name is empty getting none; atproto asserts the mapping of a getLikes answer, including a like with no actor being skipped rather than drawn as a blank row; the client asserts the heading says the number the post already showed and that a post with no likes offers no list. 74 mastodon tests, 63 atproto tests and 63 client tests pass.
+
+Walked on the fixture from a debug build of this tree, koko signed in: `docs/img/desktop-liked-by-control.png` shows liked by on the one post that has a like and on none of the four that have none, and `docs/img/desktop-liked-by.png` shows the list it opens, "Liked by 1 person" with ana's name and handle.
+
+Not proved: no Bluesky walk, because the fixture is Mastodon only, so `getLikes` rests on its mapping test. Who boosted a post has a client request and no control in the window yet. The list was walked with one name, so a second page and the More button were never fetched in a frame.
