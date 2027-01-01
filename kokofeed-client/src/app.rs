@@ -2110,14 +2110,31 @@ signing in again.",
         } else {
             follow.style(button::text)
         };
+        let (mute_label, mute_action, muted) = mute_choice(&person.viewer);
+        let (block_label, block_action, blocked) = block_choice(&person.viewer);
+        let mute = button(self.words(mute_label).size(self.scaled(12)))
+            .style(if muted { button::primary } else { button::text })
+            .on_press(Message::Relate(mute_action));
+        let block = button(self.words(block_label).size(self.scaled(12)))
+            .style(if blocked {
+                button::primary
+            } else {
+                button::text
+            })
+            .on_press(Message::Relate(block_action));
         list = list.push(
             row![
                 container(self.words("")).width(Length::Fill),
                 follow.on_press(Message::Relate(action)),
+                mute,
+                block,
             ]
             .spacing(self.spaced(8)),
         );
         if let Some(note) = pending_note(&person.viewer) {
+            list = list.push(self.words(note).size(self.scaled(11)).color(dim));
+        }
+        if let Some(note) = block_note(&person.viewer) {
             list = list.push(self.words(note).size(self.scaled(11)).color(dim));
         }
         let mut tabs = row![]
@@ -2944,6 +2961,39 @@ fn follow_choice(viewer: &ProfileViewer) -> (&'static str, Relation) {
         ("cancel request", Relation::Unfollow)
     } else {
         ("follow", Relation::Follow)
+    }
+}
+
+/// The label, the action and whether the control is drawn as pressed, for muting this person. A
+/// person you have muted gets the control that undoes it in the same place, so the state is
+/// something the window shows rather than something the person has to remember.
+fn mute_choice(viewer: &ProfileViewer) -> (&'static str, Relation, bool) {
+    if viewer.muted {
+        ("unmute", Relation::Unmute, true)
+    } else {
+        ("mute", Relation::Mute, false)
+    }
+}
+
+/// The same three things for blocking, which is the heavier of the two: it is drawn as pressed when
+/// the account is blocked, so a block is never invisible in the window that made it.
+fn block_choice(viewer: &ProfileViewer) -> (&'static str, Relation, bool) {
+    if viewer.blocked {
+        ("unblock", Relation::Unblock, true)
+    } else {
+        ("block", Relation::Block, false)
+    }
+}
+
+/// What the window says about a block, in either direction, because each one changes what the
+/// person can see and neither is obvious from a pressed button.
+fn block_note(viewer: &ProfileViewer) -> Option<&'static str> {
+    if viewer.blocked {
+        Some("You have blocked this account, so its posts are kept out of your timelines.")
+    } else if viewer.blocked_by {
+        Some("This account has blocked you, so some of what it posts may not reach you.")
+    } else {
+        None
     }
 }
 
@@ -3949,5 +3999,71 @@ mod liked_by_tests {
         );
         assert!(offers_liked_by(&post_with_likes(1)));
         assert!(offers_liked_by(&post_with_likes(9)));
+    }
+}
+
+#[cfg(test)]
+mod relation_control_tests {
+    use super::*;
+
+    fn viewer(following: bool, muted: bool, blocked: bool, blocked_by: bool) -> ProfileViewer {
+        ProfileViewer {
+            following,
+            requested: false,
+            followed_by: false,
+            muted,
+            blocked,
+            blocked_by,
+        }
+    }
+
+    #[test]
+    fn muting_and_blocking_each_draw_their_own_words() {
+        let plain = viewer(false, false, false, false);
+        assert_eq!(mute_choice(&plain), ("mute", Relation::Mute, false));
+        assert_eq!(block_choice(&plain), ("block", Relation::Block, false));
+        let done = viewer(false, true, true, false);
+        assert_eq!(done.muted && done.blocked, true);
+        assert_eq!(mute_choice(&done), ("unmute", Relation::Unmute, true));
+        assert_eq!(block_choice(&done), ("unblock", Relation::Unblock, true));
+        // The words differ between the two controls, so a press can never be read as the other.
+        assert_ne!(mute_choice(&plain).0, block_choice(&plain).0);
+        assert_ne!(mute_choice(&done).0, block_choice(&done).0);
+    }
+
+    #[test]
+    fn a_pressed_control_is_the_one_that_undoes_it() {
+        // Each state pairs its label with the action that reverses it, in both directions.
+        let on = viewer(true, true, true, true);
+        assert_eq!(mute_choice(&on).1, Relation::Unmute);
+        assert_eq!(block_choice(&on).1, Relation::Unblock);
+        let off = viewer(false, false, false, false);
+        assert_eq!(mute_choice(&off).1, Relation::Mute);
+        assert_eq!(block_choice(&off).1, Relation::Block);
+    }
+
+    #[test]
+    fn a_block_is_never_silent_in_either_direction() {
+        assert!(block_note(&viewer(false, false, false, false)).is_none());
+        let mine = block_note(&viewer(false, false, true, false));
+        assert!(
+            mine.is_some_and(|n| n.contains("You have blocked")),
+            "a block the person made says nothing: {mine:?}"
+        );
+        let theirs = block_note(&viewer(false, false, false, true));
+        assert!(
+            theirs.is_some_and(|n| n.contains("has blocked you")),
+            "a block against the person says nothing: {theirs:?}"
+        );
+        assert_ne!(mine, theirs, "the two directions read the same");
+    }
+
+    #[test]
+    fn a_mute_is_a_pressed_control_and_not_a_sentence() {
+        // Muting is lighter than blocking and needs no sentence of its own: the pressed control
+        // says it. The two must not both speak.
+        let muted = viewer(false, true, false, false);
+        assert!(block_note(&muted).is_none());
+        assert!(mute_choice(&muted).2);
     }
 }
