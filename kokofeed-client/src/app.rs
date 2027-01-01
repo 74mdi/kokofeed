@@ -10,8 +10,8 @@ use kokofeed_core::{AccountBook, Entropy, Hub, Interaction, Outgoing, Relation, 
 use kokofeed_design::{Density, FontChoice, Preset, Theme};
 use kokofeed_http::NativeTransport;
 use kokofeed_model::{
-    Account, AccountId, Block, FeedKind, FeedPage, Inline, Network, Post, Profile, ProfileViewer,
-    RichText, Thread, ThreadNode, ThreadReply,
+    Account, AccountId, Block, FeedKind, FeedPage, Inline, Network, Post, Profile, ProfileView,
+    ProfileViewer, RichText, Thread, ThreadNode, ThreadReply,
 };
 
 use crate::keystore::Keystore;
@@ -804,7 +804,14 @@ signing in again.",
                             .await
                             .map_err(|e| e.to_string())?;
                         let page = hub
-                            .fetch(&account, &FeedKind::Profile { id: who }, None)
+                            .fetch(
+                                &account,
+                                &FeedKind::Profile {
+                                    id: who,
+                                    view: ProfileView::Posts,
+                                },
+                                None,
+                            )
                             .await
                             .map_err(|e| e.to_string())?;
                         Ok(Box::new(LoadedProfile {
@@ -848,10 +855,17 @@ signing in again.",
                 self.problem.clear(ProblemKind::Profile);
                 Task::perform(
                     async move {
-                        hub.fetch(&account, &FeedKind::Profile { id: who }, Some(&cursor))
-                            .await
-                            .map(Box::new)
-                            .map_err(|e| e.to_string())
+                        hub.fetch(
+                            &account,
+                            &FeedKind::Profile {
+                                id: who,
+                                view: ProfileView::Posts,
+                            },
+                            Some(&cursor),
+                        )
+                        .await
+                        .map(Box::new)
+                        .map_err(|e| e.to_string())
                     },
                     Message::MoreProfileLoaded,
                 )
@@ -916,7 +930,14 @@ signing in again.",
                                     .map_err(|e| e.to_string())?;
                                 fresh.viewer = known;
                                 let page = hub
-                                    .fetch(&account, &FeedKind::Profile { id: who }, None)
+                                    .fetch(
+                                        &account,
+                                        &FeedKind::Profile {
+                                            id: who,
+                                            view: ProfileView::Posts,
+                                        },
+                                        None,
+                                    )
                                     .await
                                     .map_err(|e| e.to_string())?;
                                 Ok(Box::new(LoadedProfile {

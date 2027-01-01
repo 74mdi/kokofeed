@@ -170,7 +170,7 @@ impl<T: Transport, S: SecretStore + 'static> Hub<T, S> {
                     FeedKind::Home => api.timeline(cursor).await?,
                     FeedKind::CustomFeed { uri } => api.custom_feed(&uri.0, cursor).await?,
                     FeedKind::List { id } => api.list_feed(&id.0, cursor).await?,
-                    FeedKind::Profile { id } => api.author_feed(&id.0, cursor).await?,
+                    FeedKind::Profile { id, view } => api.author_feed(&id.0, *view, cursor).await?,
                     FeedKind::Likes => api.likes(&did, cursor).await?,
                     FeedKind::Hashtag { tag } => {
                         api.search_posts(&format!("#{tag}"), cursor).await?

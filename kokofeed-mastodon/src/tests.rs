@@ -846,7 +846,9 @@ mod mapping_tests {
 mod api_tests {
     use kokofeed_http::testing::{json_ok, status, ScriptedTransport, Step};
     use kokofeed_http::{origin_from_input, Client};
-    use kokofeed_model::{AccountId, FeedKind, NotificationKind, RemoteId, ThreadNode, Visibility};
+    use kokofeed_model::{
+        AccountId, FeedKind, NotificationKind, ProfileView, RemoteId, ThreadNode, Visibility,
+    };
 
     use crate::{MastodonApi, MastodonError, NewPoll, NewPost};
 
@@ -907,8 +909,23 @@ mod api_tests {
             (
                 FeedKind::Profile {
                     id: RemoteId("12".to_owned()),
+                    view: ProfileView::Posts,
                 },
-                "GET https://mastodon.social/api/v1/accounts/12/statuses?limit=5",
+                "GET https://mastodon.social/api/v1/accounts/12/statuses?limit=5&exclude_replies=true",
+            ),
+            (
+                FeedKind::Profile {
+                    id: RemoteId("12".to_owned()),
+                    view: ProfileView::Replies,
+                },
+                "GET https://mastodon.social/api/v1/accounts/12/statuses?limit=5&exclude_replies=false&exclude_reblogs=true",
+            ),
+            (
+                FeedKind::Profile {
+                    id: RemoteId("12".to_owned()),
+                    view: ProfileView::Media,
+                },
+                "GET https://mastodon.social/api/v1/accounts/12/statuses?limit=5&exclude_replies=true&only_media=true",
             ),
         ];
         for (kind, line) in cases {

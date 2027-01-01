@@ -5,8 +5,8 @@ use std::collections::HashMap;
 
 use kokofeed_http::{Client, Method, Request, Response, Transport};
 use kokofeed_model::{
-    AccountId, FeedKind, FeedPage, Notification, NotificationKind, Post, Profile, RemoteId, Thread,
-    ThreadNode, ThreadReply, Timestamp, Visibility,
+    AccountId, FeedKind, FeedPage, Notification, NotificationKind, Post, Profile, ProfileView,
+    RemoteId, Thread, ThreadNode, ThreadReply, Timestamp, Visibility,
 };
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -196,7 +196,10 @@ impl<T: Transport> MastodonApi<T> {
             FeedKind::Federated => vec!["api", "v1", "timelines", "public"],
             FeedKind::List { id } => vec!["api", "v1", "timelines", "list", id.0.as_str()],
             FeedKind::Hashtag { tag } => vec!["api", "v1", "timelines", "tag", tag.as_str()],
-            FeedKind::Profile { id } => vec!["api", "v1", "accounts", id.0.as_str(), "statuses"],
+            FeedKind::Profile { id, view } => {
+                query.extend(profile_params(*view));
+                vec!["api", "v1", "accounts", id.0.as_str(), "statuses"]
+            }
             FeedKind::Bookmarks => vec!["api", "v1", "bookmarks"],
             FeedKind::Likes => vec!["api", "v1", "favourites"],
             FeedKind::CustomFeed { .. } => {
@@ -456,5 +459,53 @@ pub(crate) fn build_thread(focus: Post, ancestors: Vec<Post>, descendants: Vec<P
             post: Box::new(focus),
         },
         replies,
+    }
+}
+
+/// What a profile tab asks the server for. Mastodon hides replies and media behind query flags on
+/// the same endpoint, so the tab is a query rather than a different feed.
+fn profile_params(view: ProfileView) -> Vec<(&'static str, String)> {
+    match view {
+        ProfileView::Posts => vec![("exclude_replies", "true".to_owned())],
+        ProfileView::Replies => vec![
+            ("exclude_replies", "false".to_owned()),
+            ("exclude_reblogs", "true".to_owned()),
+        ],
+        ProfileView::Media => vec![
+            ("exclude_replies", "true".to_owned()),
+            ("only_media", "true".to_owned()),
+        ],
+    }
+}
+
+#[cfg(test)]
+mod profile_tab_tests {
+    use super::*;
+
+    /// The three tabs are three queries on one endpoint, and a tab that asked the same thing as
+    /// another would look right on screen and show the wrong posts.
+    #[test]
+    fn a_profile_tab_asks_for_its_own_query() {
+        let posts = profile_params(ProfileView::Posts);
+        let replies = profile_params(ProfileView::Replies);
+        let media = profile_params(ProfileView::Media);
+        assert_eq!(posts, vec![("exclude_replies", "true".to_owned())]);
+        assert_eq!(
+            replies,
+            vec![
+                ("exclude_replies", "false".to_owned()),
+                ("exclude_reblogs", "true".to_owned()),
+            ]
+        );
+        assert_eq!(
+            media,
+            vec![
+                ("exclude_replies", "true".to_owned()),
+                ("only_media", "true".to_owned()),
+            ]
+        );
+        assert_ne!(posts, replies);
+        assert_ne!(posts, media);
+        assert_ne!(replies, media);
     }
 }

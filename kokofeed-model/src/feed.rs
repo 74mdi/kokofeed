@@ -24,9 +24,26 @@ pub enum FeedKind {
     },
     Profile {
         id: RemoteId,
+        /// Which of that account's posts. Older saved feeds carry no view, and Posts is what they
+        /// meant.
+        #[serde(default)]
+        view: ProfileView,
     },
     Bookmarks,
     Likes,
+}
+
+/// Which of a profile's posts a feed asks for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProfileView {
+    /// The account's own posts.
+    #[default]
+    Posts,
+    /// The account's replies, which some servers hide from the posts tab.
+    Replies,
+    /// Only the posts that carry media.
+    Media,
 }
 
 /// Which accounts a timeline shows.

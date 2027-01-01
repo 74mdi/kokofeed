@@ -5,7 +5,8 @@ use std::collections::HashMap;
 
 use kokofeed_http::Transport;
 use kokofeed_model::{
-    AccountId, FeedPage, Notification, NotificationKind, Post, Profile, RemoteId, Thread, Timestamp,
+    AccountId, FeedPage, Notification, NotificationKind, Post, Profile, ProfileView as ProfileTab,
+    RemoteId, Thread, Timestamp,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -119,6 +120,7 @@ impl<'a, T: Transport> BlueskyApi<'a, T> {
     pub async fn author_feed(
         &self,
         actor: &str,
+        view: ProfileTab,
         cursor: Option<&str>,
     ) -> Result<FeedPage, AtprotoError> {
         self.feed_call(
@@ -126,7 +128,7 @@ impl<'a, T: Transport> BlueskyApi<'a, T> {
             vec![
                 ("actor", actor),
                 ("limit", "50"),
-                ("filter", "posts_and_author_threads"),
+                ("filter", author_filter(view)),
             ],
             cursor,
         )
@@ -440,4 +442,41 @@ pub(crate) fn rfc3339(ms: i64) -> String {
         rest % 3600 / 60,
         rest % 60
     )
+}
+
+/// The filter a profile tab asks the server for. Bluesky takes the tab as one word on the same call,
+/// so the tab is a filter rather than a different feed. Posts keeps the author's own threads, which
+/// is what this feed drew before there were tabs.
+fn author_filter(view: ProfileTab) -> &'static str {
+    match view {
+        ProfileTab::Posts => "posts_and_author_threads",
+        ProfileTab::Replies => "posts_with_replies",
+        ProfileTab::Media => "posts_with_media",
+    }
+}
+
+#[cfg(test)]
+mod profile_tab_tests {
+    use super::*;
+
+    /// The three tabs are three filters on one call. A tab whose filter repeated another's would
+    /// draw the same posts under a different name.
+    #[test]
+    fn a_profile_tab_asks_for_its_own_filter() {
+        assert_eq!(author_filter(ProfileTab::Posts), "posts_and_author_threads");
+        assert_eq!(author_filter(ProfileTab::Replies), "posts_with_replies");
+        assert_eq!(author_filter(ProfileTab::Media), "posts_with_media");
+        assert_ne!(
+            author_filter(ProfileTab::Posts),
+            author_filter(ProfileTab::Replies)
+        );
+        assert_ne!(
+            author_filter(ProfileTab::Posts),
+            author_filter(ProfileTab::Media)
+        );
+        assert_ne!(
+            author_filter(ProfileTab::Replies),
+            author_filter(ProfileTab::Media)
+        );
+    }
 }
