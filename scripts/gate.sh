@@ -137,7 +137,19 @@ fi
 # only in Kotlin, so a change there can go red on a command the rest of this script never runs.
 # The NDK is found rather than assumed: scripts/build-android.sh needs it named, and the version
 # installed here is not the one it guesses.
-if wanted android; then
+# The android step writes the native libraries for two architectures and the app on top of target,
+# and on a shared volume that is where a gate dies: gradle reaches scripts/build-android.sh, that
+# script refuses for room, and the run reads as a failure of the tree. The check is here instead, so
+# the line carries both numbers and says which of the two it is.
+free_mb() {
+    df -Pm . | awk 'NR == 2 {print $4}'
+}
+android_need=${KOKOFEED_ANDROID_NEED_MB:-3072}
+if wanted android && [ "$(free_mb)" -lt "$android_need" ]; then
+    echo "FAIL  android needs ${android_need}M free and $(free_mb)M is free, so it was not started."
+    echo "      this is the volume rather than the tree: free space and run the gate again"
+    failed=1
+elif wanted android; then
     sdk=${ANDROID_HOME:-/opt/android-sdk}
     if [ -z "${ANDROID_NDK_HOME:-}" ] && [ -d "$sdk/ndk" ]; then
         newest=$(ls "$sdk/ndk" 2>/dev/null | sort -V | tail -1)
