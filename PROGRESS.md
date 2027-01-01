@@ -591,3 +591,13 @@ The fixture is symmetric now: neither account follows the other, so each home ti
 The desktop's search drew people and posts and nothing else, and it decided it had found nothing by asking whether those two lists were empty. A Mastodon search that answers with hashtags therefore drew "Nothing found for that." over an answer the server had given, which is the window claiming to know more than it does. The answer is drawn now, under a Hashtags label, and the empty line is asked of all three lists.
 
 The test came first: `a_hashtag_answer_is_not_nothing_found` failed against the old rule with "a hashtag answer is not an empty answer" before the rule was changed, and the client's 45 tests pass after it. The tag rows carry no press because there is no tag feed to open yet, and the line says so in the code rather than looking like a missing handler.
+
+### One writer per tree, and a clear that either works or stops
+
+Two gates overlapping on the same tree is normal on a shared box, and the space check made it worse: the second gate's `rm -rf target` printed "cannot remove target/debug/deps: Directory not empty" and carried on, so one run pulled the build out from under another and left a tree that was neither the old build nor a clean one.
+
+The check takes a lock now, a `.gate-lock` file at the repo root holding the pid. A second gate waits for it with a bounded timeout rather than refusing, says once which pid it is waiting for, and on timeout stops with one sentence saying the volume is contended, who holds it, and that nothing was cleared or started. A lock left behind by a killed run is recognised by its pid no longer being alive and taken over.
+
+The clear is a hard failure now. If `rm -rf target` does not succeed, or target is still there afterwards, the gate stops and says so instead of proceeding.
+
+Proved three ways: a holder that releases after twelve seconds made the check wait and then pass; a holder that outlasted a five second timeout made it stop with the sentence and exit 1; and a directory inside target made read-only made the clear fail, which stopped the gate with the contended-volume sentence instead of a warning.

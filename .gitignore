@@ -20,3 +20,4 @@ ios/Frameworks/
 ios/Kokofeed.xcodeproj/
 ios/Kokofeed/Info.plist
 android/.kotlin/
+.gate-lock
