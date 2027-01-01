@@ -146,7 +146,9 @@ if wanted android; then
             export ANDROID_NDK_HOME
         fi
     fi
-    run android sh -c 'cd android && gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest'
+    # The native library is built here too, not assumed to be there: ci builds it before its
+    # gradle step, and a gate that skips it can pass on a native build older than the tree.
+    run android sh -c 'sh scripts/build-android.sh && cd android && gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest'
 fi
 
 # The release workflow's first step is scripts/release-notes.py against the tag being cut, and it

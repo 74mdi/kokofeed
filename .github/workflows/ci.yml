@@ -98,13 +98,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
       - run: cargo install cargo-ndk --locked
-      - name: native library and bindings
-        run: |
-          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          sh scripts/build-android.sh
-      - name: debug build and its JVM tests
+      - name: native library, debug build and its JVM tests
         # The failure-sentence mapping lives in Kotlin and its tests only exist there, so the unit
-        # tests build and run beside the debug build rather than in a job of their own.
+        # tests build and run beside the debug build rather than in a job of their own. The step
+        # builds the native library first, so a stale one cannot pass as the tree.
         run: sh scripts/gate.sh --only android
   full:
     # The authority: every step of scripts/gate.sh, in its order, with no flag. A step nobody asks
@@ -123,9 +120,5 @@ jobs:
         with: { gradle-version: "8.9" }
       - run: cargo install cargo-deny --locked
       - run: cargo install cargo-ndk --locked
-      - name: native library and bindings
-        run: |
-          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          sh scripts/build-android.sh
       - name: the whole gate
         run: sh scripts/gate.sh
