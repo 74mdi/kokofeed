@@ -570,7 +570,7 @@ A web change could not be walked here before, which is why the web client lagged
 
 A frame from that script is a picture of this tree and not of the deployed site, and it should be described that way wherever it is used.
 
-The first frame it took showed the sign-in card pinned to the top of an 1100 by 800 window with about a third of the page empty below it (`docs/img/web-signin-top-aligned.png`). The card is now centred in the space under the header, with `safe center` so a short window starts it at the top and scrolls rather than cutting the first line: at 1100 by 800 it sits in the middle (`docs/img/web-signin-centred.png`) and at 1100 by 520 it fills the height with the Continue button on screen (`docs/img/web-signin-short.png`).
+The first frame it took showed the sign-in card pinned to the top of an 1100 by 800 window with about a third of the page empty below it (`docs/img/web-signin-top-aligned.png`). The card is now centred in the space under the header, with `safe center` so a short window starts it at the top and scrolls rather than cutting the first line: at 1100 by 800 it sits in the middle (`docs/img/web-signin-centred.png`), at 1100 by 520 it fills the height with the Continue button on screen (`docs/img/web-signin-short.png`), at 1100 by 400 the button is still on screen and the explanation under it scrolls (`docs/img/web-signin-shortest.png`), and at 390 by 700, a phone in a browser, it is centred with everything visible (`docs/img/web-signin-phone.png`). Four sizes, all from a local build of main.
 
 ### The web client acts as one account, and says which
 
