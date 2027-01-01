@@ -639,3 +639,9 @@ Every kind has its own words, so a like never reads as a boost, and a kind this 
 Tested: three new client tests, 61 in all. Every kind reads differently and every kind that is about a person names that person; a handle stands in for a missing display name; a notification with no actor still reads. Walked on the GoToSocial fixture from a debug build of this tree, koko signed in, after ana boosted, liked and asked to follow koko through the fixture's own API: `docs/img/desktop-notifications.png` shows "ana boosted your post" and "ana liked your post", each with the post they happened to, then "ana asked to follow you" with no post, and Older notifications under them.
 
 Not proved: no Bluesky walk, because the fixture is Mastodon only, so its notifications rest on the request the network's own tests assert. The list shows no time and no read state. A notification whose post carries media draws only the post's text. Paging is drawn but was not walked, so the second page was never fetched in a frame.
+
+### The iOS client acts as one account, and that is a stated limit
+
+The iOS client still has one account: no switch, no composer bound to a chosen account, no timeline of its own account's choosing. Nothing in this repository has compiled or run it on this host, because there is no swift or swiftc here, and the macos-later workflow builds it but cannot run it, so a green build there would prove a compile and nothing about the behaviour. It is written down as a limit rather than patched for that reason: code nobody can build or run is not progress, and a compile proof from a runner does not make blind code right.
+
+What it would take to close it: a machine or a runner that can run the app, then the same shape the desktop and the web client already carry, with the switch proved by what appears in the other account's own view rather than by what the first one stops showing.
