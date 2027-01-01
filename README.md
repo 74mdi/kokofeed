@@ -8,7 +8,7 @@ The screenshots are the real web components rendered with sample posts, not a si
 
 ## Status
 
-Pre-release (`0.1.0-alpha.4`). Read [PROGRESS.md](PROGRESS.md) for the exact state of each part. The short version:
+Pre-release. The newest build is on the [releases page](https://github.com/74mdi/kokofeed/releases). Read [PROGRESS.md](PROGRESS.md) for the exact state of each part. The short version:
 
 - **Run against a real account:** Bluesky sign-in, home timeline and paging, token refresh, like and unlike, search, profile lookup and notifications, through the Rust core in a scripted run. Nothing else has touched a live account.
 - **Tested with scripted responses only:** posting, follow, mute and block, threads, Mastodon end to end. No Mastodon account has been used.
